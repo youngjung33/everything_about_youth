@@ -48,20 +48,6 @@ export function roleRank(role: AdminRole): number {
   return ROLE_RANK[role];
 }
 
-const ROLE_ACTIONS: Record<AdminRole, ReadonlySet<AdminAction>> = {
-  viewer: new Set(["sync_view", "password_change_self"]),
-  operator: new Set(["sync_view", "sync_trigger", "password_change_self"]),
-  admin: new Set([
-    "sync_view",
-    "sync_trigger",
-    "password_change_self",
-    "account_list",
-    "account_create",
-    "account_update",
-  ]),
-  super: new Set(ADMIN_ACTIONS),
-};
-
 /** 이 등급이 작업을 할 수 있는지 (역할 템플릿만; 실제는 effective permissions 사용) */
 export function canAdmin(role: AdminRole, action: AdminAction): boolean {
   return canAdminPermission(permissionsForRole(role), action);

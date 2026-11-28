@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { permissionsForRole } from "@/features/admin/domain/permissions";
+import { permissionsForRole, type AccountsFieldPermissions, type AccessLevel } from "@/features/admin/domain/permissions";
 import { toAdminAccountApiItem } from "@/features/admin/presentation/admin-account-api";
 import type { AdminSessionView } from "@/features/admin/application/use-cases/verify-admin-session";
 
-function actor(over: Partial<AdminSessionView["permissions"]["accounts"]> = {}): AdminSessionView {
+function actor(over: { page?: AccessLevel; fields?: Partial<AccountsFieldPermissions> } = {}): AdminSessionView {
   const perms = permissionsForRole("admin");
   if (over.page) perms.accounts.page = over.page;
   if (over.fields) Object.assign(perms.accounts.fields, over.fields);

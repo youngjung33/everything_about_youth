@@ -4,8 +4,10 @@ import { mapAdminAccountError, requireAdminApi } from "@/features/admin/presenta
 import { parseAdminRole } from "@/features/admin/domain/role";
 import type { AdminPermissionsOverride } from "@/features/admin/domain/permissions";
 import { apiHandler, respond } from "@/common/presentation/api/respond";
+import { parseJsonBody } from "@/common/presentation/api/validate";
 import { z } from "zod";
 import { ApiError } from "@/common/presentation/api/errors";
+import { adminPermissionsOverrideSchema } from "@/features/admin/presentation/admin-permissions-override-zod";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -14,14 +16,14 @@ const patchSchema = z.object({
   role: z.string().optional(),
   disabled: z.boolean().optional(),
   newPassword: z.string().min(6).optional(),
-  permissionsOverride: z.record(z.unknown()).nullable().optional(),
+  permissionsOverride: adminPermissionsOverrideSchema,
   clearPermissionsOverride: z.boolean().optional(),
 });
 
 export const PATCH = apiHandler(async (request, ctx: { params: Promise<{ loginId: string }> }) => {
   const session = await requireAdminApi(request, "account_update");
   const { loginId } = await ctx.params;
-  const body = patchSchema.parse(await request.json());
+  const body = await parseJsonBody(request, patchSchema);
   const patch: {
     role?: import("@/features/admin/domain/role").AdminRole;
     disabled?: boolean;

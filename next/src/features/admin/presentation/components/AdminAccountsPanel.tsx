@@ -52,9 +52,10 @@ export function AdminAccountsPanel(props: {
   const [listSortUi, setListSortUi] = useState<AdminTableTriSortState<AdminAccountSortField>>({ active: false });
   const [permSort, setPermSort] = useState<AdminSortOrder | null>(null);
 
-  const listSort = listSortUi.active
-    ? { field: listSortUi.key, order: listSortUi.order }
-    : DEFAULT_ADMIN_ACCOUNT_LIST_SORT;
+  const listSort = useMemo(
+    () => (listSortUi.active ? { field: listSortUi.key, order: listSortUi.order } : DEFAULT_ADMIN_ACCOUNT_LIST_SORT),
+    [listSortUi],
+  );
 
   const ACCOUNT_SORT_DEFAULT: Partial<Record<AdminAccountSortField, AdminSortOrder>> = {
     loginId: "asc",

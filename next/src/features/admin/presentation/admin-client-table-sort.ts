@@ -41,21 +41,31 @@ export function useAdminClientTableSort<T, K extends string>(props: {
     setSort((prev) => cycleAdminTableTriSort(prev, col, firstOrderForKey));
   };
 
-  const sorted = useMemo(() => {
-    if (!sort.active) return rows;
-    const sign = sort.order === "asc" ? 1 : -1;
-    return [...rows].sort((a, b) => {
-      const av = compare(a, sort.key);
-      const bv = compare(b, sort.key);
-      if (typeof av === "boolean" && typeof bv === "boolean") {
-        if (av === bv) return 0;
-        return ((av ? 1 : 0) - (bv ? 1 : 0)) * sign;
-      }
-      if (typeof av === "string" && typeof bv === "string") return av.localeCompare(bv, "ko") * sign;
-      if (av === bv) return 0;
-      return (av < bv ? -1 : 1) * sign;
-    });
-  }, [rows, compare, sort]);
+  const sorted = useMemo(
+    () => sortAdminClientTableRows(rows, sort, compare),
+    [rows, compare, sort],
+  );
 
   return { sort, setSortKey, sorted };
+}
+
+/** 훅·단위 테스트 공용 정렬 */
+export function sortAdminClientTableRows<T, K extends string>(
+  rows: T[],
+  sort: AdminClientTableSortState<K>,
+  compare: AdminClientSortCompare<T, K>,
+): T[] {
+  if (!sort.active) return rows;
+  const sign = sort.order === "asc" ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const av = compare(a, sort.key);
+    const bv = compare(b, sort.key);
+    if (typeof av === "boolean" && typeof bv === "boolean") {
+      if (av === bv) return 0;
+      return ((av ? 1 : 0) - (bv ? 1 : 0)) * sign;
+    }
+    if (typeof av === "string" && typeof bv === "string") return av.localeCompare(bv, "ko") * sign;
+    if (av === bv) return 0;
+    return (av < bv ? -1 : 1) * sign;
+  });
 }

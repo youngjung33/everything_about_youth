@@ -46,7 +46,7 @@ export interface AdminPermissions {
 export type AdminPermissionsOverride = {
   dashboard?: AccessLevel;
   passwordSelf?: AccessLevel;
-  accounts?: Partial<AccountsPermissions> & { fields?: Partial<AccountsFieldPermissions> };
+  accounts?: Partial<Omit<AccountsPermissions, "fields">> & { fields?: Partial<AccountsFieldPermissions> };
   sync?: Partial<Record<AdminSyncSection, Partial<SyncSectionPermissions>>>;
 };
 
@@ -61,13 +61,6 @@ const VIEW_SYNC = (): SyncSectionPermissions => ({
   page: "view",
   viewSources: true,
   viewRuns: true,
-  triggerSync: false,
-});
-
-const NONE_SYNC = (): SyncSectionPermissions => ({
-  page: "none",
-  viewSources: false,
-  viewRuns: false,
   triggerSync: false,
 });
 

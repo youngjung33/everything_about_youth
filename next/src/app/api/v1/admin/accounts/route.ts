@@ -6,8 +6,11 @@ import { toAdminAccountApiItem } from "@/features/admin/presentation/admin-accou
 import { adminDevDiagnosticsEnabled } from "@/features/admin/presentation/admin-dev-diagnostics";
 import { parseAdminAccountListSort } from "@/features/admin/presentation/admin-account-list-sort";
 import { apiHandler, respond } from "@/common/presentation/api/respond";
+import { parseJsonBody } from "@/common/presentation/api/validate";
 import { z } from "zod";
 import { ApiError } from "@/common/presentation/api/errors";
+import { adminPermissionsOverrideSchema } from "@/features/admin/presentation/admin-permissions-override-zod";
+import type { AdminPermissionsOverride } from "@/features/admin/domain/permissions";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -36,12 +39,12 @@ const createSchema = z.object({
   loginId: z.string().min(2),
   password: z.string().min(6),
   role: z.string(),
-  permissionsOverride: z.record(z.unknown()).nullable().optional(),
+  permissionsOverride: adminPermissionsOverrideSchema,
 });
 
 export const POST = apiHandler(async (request) => {
   const session = await requireAdminApi(request, "account_create");
-  const body = createSchema.parse(await request.json());
+  const body = await parseJsonBody(request, createSchema);
   const role = parseAdminRole(body.role);
   if (!role) throw new ApiError("BAD_REQUEST");
   try {
@@ -52,7 +55,7 @@ export const POST = apiHandler(async (request) => {
         password: body.password,
         role,
         createdBy: session.loginId,
-        permissionsOverride: (body.permissionsOverride as import("@/features/admin/domain/permissions").AdminPermissionsOverride) ?? null,
+        permissionsOverride: (body.permissionsOverride ?? null) as AdminPermissionsOverride | null,
       },
       getCommonContainer().clock.now().toISOString(),
     );

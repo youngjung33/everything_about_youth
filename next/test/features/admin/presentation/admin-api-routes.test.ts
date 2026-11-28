@@ -96,6 +96,20 @@ describe("admin API routes", () => {
     }
   });
 
+  it("accounts GET order 잘못되면 400", async () => {
+    const h = setupAdminIntegration();
+    try {
+      const cookie = await h.bootstrapAndLogin();
+      const res = await adminAccountsGet(
+        new Request("http://localhost/api/v1/admin/accounts?sort=loginId&order=up", { headers: { cookie } }),
+        undefined,
+      );
+      expect(res.status).toBe(400);
+    } finally {
+      teardownAdminIntegration(h.conn);
+    }
+  });
+
   it("accounts GET sort·order 가 응답 meta 에 반영된다", async () => {
     const h = setupAdminIntegration();
     try {
@@ -147,6 +161,73 @@ describe("admin API routes", () => {
       expect(res.status).toBe(400);
       const body = await readBody<{ error: { code: string } }>(res);
       expect(body.error.code).toBe("ADMIN_WEAK_PASSWORD");
+    } finally {
+      teardownAdminIntegration(h.conn);
+    }
+  });
+
+  it("accounts POST role 잘못되면 400", async () => {
+    const h = setupAdminIntegration();
+    try {
+      const cookie = await h.bootstrapAndLogin();
+      const res = await adminAccountsPost(
+        new Request("http://localhost/api/v1/admin/accounts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", cookie },
+          body: JSON.stringify({ loginId: "badrole", password: "secret12", role: "emperor" }),
+        }),
+        undefined,
+      );
+      expect(res.status).toBe(400);
+    } finally {
+      teardownAdminIntegration(h.conn);
+    }
+  });
+
+  it("accounts POST permissionsOverride 잘못된 형식이면 400", async () => {
+    const h = setupAdminIntegration();
+    try {
+      const cookie = await h.bootstrapAndLogin();
+      const res = await adminAccountsPost(
+        new Request("http://localhost/api/v1/admin/accounts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", cookie },
+          body: JSON.stringify({
+            loginId: "ovbad",
+            password: "secret12",
+            role: "viewer",
+            permissionsOverride: { dashboard: "up" },
+          }),
+        }),
+        undefined,
+      );
+      expect(res.status).toBe(400);
+    } finally {
+      teardownAdminIntegration(h.conn);
+    }
+  });
+
+  it("accounts PATCH permissionsOverride Zod 거절이면 400", async () => {
+    const h = setupAdminIntegration();
+    try {
+      const cookie = await h.bootstrapAndLogin();
+      await adminAccountsPost(
+        new Request("http://localhost/api/v1/admin/accounts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", cookie },
+          body: JSON.stringify({ loginId: "patchtgt", password: "secret12", role: "viewer" }),
+        }),
+        undefined,
+      );
+      const res = await adminAccountPatch(
+        new Request("http://localhost/api/v1/admin/accounts/patchtgt", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", cookie },
+          body: JSON.stringify({ permissionsOverride: { dashboard: "up" } }),
+        }),
+        { params: Promise.resolve({ loginId: "patchtgt" }) },
+      );
+      expect(res.status).toBe(400);
     } finally {
       teardownAdminIntegration(h.conn);
     }

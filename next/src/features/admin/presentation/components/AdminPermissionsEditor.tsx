@@ -4,6 +4,7 @@ import {
   ADMIN_SYNC_SECTIONS,
   type AccessLevel,
   type AdminPermissions,
+  type AccountsFieldPermissions,
   type AdminPermissionsOverride,
   type AdminSyncSection,
   permissionsForRole,
@@ -80,11 +81,11 @@ function toOverride(role: AdminRole, effective: AdminPermissions): AdminPermissi
   const accountsDiff: AdminPermissionsOverride["accounts"] = {};
   if (effective.accounts.page !== base.accounts.page) accountsDiff.page = effective.accounts.page;
   if (effective.accounts.create !== base.accounts.create) accountsDiff.create = effective.accounts.create;
-  const fields: NonNullable<AdminPermissionsOverride["accounts"]>["fields"] = {};
-  for (const key of Object.keys(base.accounts.fields) as (keyof typeof base.accounts.fields)[]) {
+  const fields: Partial<AccountsFieldPermissions> = {};
+  for (const key of Object.keys(base.accounts.fields) as (keyof AccountsFieldPermissions)[]) {
     if (effective.accounts.fields[key] !== base.accounts.fields[key]) fields[key] = effective.accounts.fields[key];
   }
-  if (Object.keys(fields).length) accountsDiff.fields = fields;
+  if (Object.keys(fields).length > 0) accountsDiff.fields = fields;
   if (Object.keys(accountsDiff).length) o.accounts = accountsDiff;
   const sync: AdminPermissionsOverride["sync"] = {};
   for (const id of ADMIN_SYNC_SECTIONS) {

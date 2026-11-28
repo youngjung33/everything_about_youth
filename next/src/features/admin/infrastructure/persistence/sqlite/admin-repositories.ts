@@ -47,6 +47,7 @@ export function createAdminRepositories(db: SqliteDb, clock: Clock): {
   accounts: AdminAccountRepository;
   sessions: AdminSessionRepository;
 } {
+  void clock; // 컨테이너·테스트와 시그니처 맞춤; 세션 만료는 호출부 now 기준
   const accounts: AdminAccountRepository = {
     count() {
       const row = db.select({ count: sql<number>`count(*)` }).from(adminAccounts).get();

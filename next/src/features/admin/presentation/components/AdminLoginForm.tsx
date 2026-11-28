@@ -40,11 +40,25 @@ export function AdminLoginForm(props: { nextPath: string }) {
     <form className="filters" onSubmit={submit}>
       <label className="field">
         <span>아이디</span>
-        <input type="text" name="loginId" autoComplete="username" value={loginId} onChange={(e) => setLoginId(e.target.value)} />
+        <input
+          type="text"
+          name="loginId"
+          autoComplete="username"
+          suppressHydrationWarning
+          value={loginId}
+          onChange={(e) => setLoginId(e.target.value)}
+        />
       </label>
       <label className="field">
         <span>비밀번호</span>
-        <input type="password" name="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <input
+          type="password"
+          name="password"
+          autoComplete="current-password"
+          suppressHydrationWarning
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
       </label>
       {error && <p className="hint" style={{ color: "var(--danger)" }}>{error}</p>}
       <button type="submit" className="btn primary" disabled={busy}>

@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { openSqlite, runMigrations } from "@/common/infrastructure/persistence/sqlite/client";
 import { systemClock } from "@/common/application/system";
 import { AdminAccountError } from "@/features/admin/application/admin-errors";
-import { CreateAdminAccount, UpdateAdminAccount } from "@/features/admin/application/use-cases/manage-admin-accounts";
+import {
+  CreateAdminAccount,
+  ListAdminAccounts,
+  UpdateAdminAccount,
+} from "@/features/admin/application/use-cases/manage-admin-accounts";
 import { ensureBootstrapAdmin } from "@/features/admin/application/use-cases/ensure-bootstrap-admin";
 import { hashAdminPassword } from "@/features/admin/domain/password";
 import { permissionsForRole } from "@/features/admin/domain/permissions";
@@ -278,7 +282,7 @@ describe("UpdateAdminAccount", () => {
     conn.close();
   });
 
-  it("super 가 super 가 resetPassword 로 다른 계정 비밀번호를 바꾼다", async () => {
+  it("super 가 resetPassword 로 다른 계정 비밀번호를 바꾼다", async () => {
     const conn = openSqlite(":memory:");
     runMigrations(conn.db);
     const { accounts } = createAdminRepositories(conn.db, systemClock);
@@ -288,7 +292,90 @@ describe("UpdateAdminAccount", () => {
     await update.execute(superActor(), "tgt", { newPassword: "newpass9" }, "t");
     const hash = await accounts.findPasswordHash("tgt");
     const { verifyAdminPassword } = await import("@/features/admin/domain/password");
-    expect(verifyAdminPassword("newpass9", hash!)).toBe(true); // happy path
+    expect(verifyAdminPassword("newpass9", hash!)).toBe(true);
+    conn.close();
+  });
+});
+
+describe("ListAdminAccounts", () => {
+  it("DB에 계정이 없으면 빈 배열", async () => {
+    const conn = openSqlite(":memory:");
+    runMigrations(conn.db);
+    const { accounts } = createAdminRepositories(conn.db, systemClock);
+    const list = new ListAdminAccounts(accounts);
+    await expect(list.execute()).resolves.toEqual([]);
+    conn.close();
+  });
+
+  it("createdAt desc 면 최신 생성 계정이 먼저", async () => {
+    const conn = openSqlite(":memory:");
+    runMigrations(conn.db);
+    const { accounts } = createAdminRepositories(conn.db, systemClock);
+    await accounts.insert(
+      {
+        loginId: "old",
+        role: "viewer",
+        disabled: false,
+        isRoot: false,
+        permissionsOverride: null,
+        createdAt: "2020-01-01T00:00:00.000Z",
+        updatedAt: "2020-01-01T00:00:00.000Z",
+        createdBy: null,
+      },
+      hashAdminPassword("secret12"),
+    );
+    await accounts.insert(
+      {
+        loginId: "new",
+        role: "viewer",
+        disabled: false,
+        isRoot: false,
+        permissionsOverride: null,
+        createdAt: "2025-01-01T00:00:00.000Z",
+        updatedAt: "2025-01-01T00:00:00.000Z",
+        createdBy: null,
+      },
+      hashAdminPassword("secret12"),
+    );
+    const list = new ListAdminAccounts(accounts);
+    const rows = await list.execute({ field: "createdAt", order: "desc" });
+    expect(rows.map((r) => r.loginId)).toEqual(["new", "old"]);
+    conn.close();
+  });
+
+  it("loginId asc 기본 정렬로 목록을 반환한다", async () => {
+    const conn = openSqlite(":memory:");
+    runMigrations(conn.db);
+    const { accounts } = createAdminRepositories(conn.db, systemClock);
+    await accounts.insert(
+      {
+        loginId: "zebra",
+        role: "viewer",
+        disabled: false,
+        isRoot: false,
+        permissionsOverride: null,
+        createdAt: "t",
+        updatedAt: "t",
+        createdBy: null,
+      },
+      hashAdminPassword("secret12"),
+    );
+    await accounts.insert(
+      {
+        loginId: "alpha",
+        role: "viewer",
+        disabled: false,
+        isRoot: false,
+        permissionsOverride: null,
+        createdAt: "t",
+        updatedAt: "t",
+        createdBy: null,
+      },
+      hashAdminPassword("secret12"),
+    );
+    const list = new ListAdminAccounts(accounts);
+    const rows = await list.execute();
+    expect(rows.map((r) => r.loginId)).toEqual(["alpha", "zebra"]);
     conn.close();
   });
 });
