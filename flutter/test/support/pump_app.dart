@@ -8,6 +8,7 @@ import 'package:everything_about_youth/core/bootstrap/bootstrap_task.dart';
 import 'package:everything_about_youth/core/feature/feature_flags.dart';
 import 'package:everything_about_youth/core/feature/feature_module.dart';
 import 'package:everything_about_youth/core/network/api_client.dart';
+import 'package:everything_about_youth/core/notifications/deadline_notification_provider.dart';
 import 'package:everything_about_youth/core/notifications/deadline_notification_service.dart';
 import 'package:everything_about_youth/features/housing/data/saved_notice_reminder_prefs.dart';
 import 'package:everything_about_youth/features/housing/data/mapping_housing_repository.dart';
@@ -15,7 +16,6 @@ import 'package:everything_about_youth/features/housing/data/profile_store.dart'
 import 'package:everything_about_youth/features/housing/data/saved_notice_store.dart';
 import 'package:everything_about_youth/features/housing/housing_container.dart';
 import 'package:everything_about_youth/features/housing/presentation/providers.dart';
-import 'package:everything_about_youth/features/housing/presentation/saved_notice_reminder_sync.dart';
 import 'package:everything_about_youth/core/providers/core_providers.dart';
 import 'package:everything_about_youth/core/security/cipher_key_store.dart';
 import 'package:everything_about_youth/core/security/field_cipher.dart';

@@ -122,7 +122,7 @@ class _DetailBody extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              ServiceCopy.financeDetailVerificationFooter,
+              ServiceCopy.jobsDetailVerificationFooter,
               style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.outline),
             ),
             const SizedBox(height: 24),

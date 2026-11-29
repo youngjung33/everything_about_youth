@@ -1,29 +1,25 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/notifications/deadline_notification_service.dart';
+import '../../../core/notifications/deadline_notification_provider.dart';
 import 'providers.dart';
 import 'saved_posting_reminder_logic.dart';
 
-final jobsDeadlineNotificationServiceProvider = Provider<DeadlineNotificationService>((ref) {
-  if (kIsWeb) return NoopDeadlineNotificationService();
-  return LocalDeadlineNotificationService();
-});
-
+/// 관심 채용 알림을 시작 작업에서 맞춘다.
 Future<void> syncSavedPostingRemindersBootstrap(Ref ref) async {
   final list = await ref.read(savedPostingListProvider.future);
   await applySavedPostingReminders(
     prefs: ref.read(jobsContainerProvider).reminderPrefs,
-    service: ref.read(jobsDeadlineNotificationServiceProvider),
+    service: ref.read(deadlineNotificationServiceProvider),
     list: list,
   );
 }
 
+/// 관심 채용 알림을 화면 동작 뒤에 맞춘다.
 Future<void> syncSavedPostingReminders(WidgetRef ref) async {
   final list = await ref.read(savedPostingListProvider.future);
   await applySavedPostingReminders(
     prefs: ref.read(jobsContainerProvider).reminderPrefs,
-    service: ref.read(jobsDeadlineNotificationServiceProvider),
+    service: ref.read(deadlineNotificationServiceProvider),
     list: list,
   );
 }

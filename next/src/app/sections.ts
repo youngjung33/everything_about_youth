@@ -26,7 +26,7 @@ export const SECTIONS: Section[] = [
     description: "주거·생활비·취업 연계 공공 지원을 모아 보고, 내 조건으로 신청 가능 여부를 확인합니다.",
     href: BENEFITS_BASE,
   },
-  // finance·jobs·living 은 Flutter 앱·API 1차 구현. Next 공개 UI는 관리·sync 위주. 루트 README 참고.
+  // 다섯 섹션 모두 공개 목록·상세가 있다. 수집 조작은 관리자 sync.
   {
     id: "finance",
     title: "청년 주거·자금",

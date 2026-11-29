@@ -19,15 +19,16 @@ class FakeReminderPrefs implements SavedNoticeReminderPrefsStore {
 }
 
 class RecordingNotificationService implements DeadlineNotificationService {
-  var cancelAllCalls = 0;
+  final cancelledScopes = <String>[];
+  String? lastScope;
   var permissionCalls = 0;
   List<SavedNoticeReminderTarget> lastTargets = const [];
 
   @override
-  Future<void> cancelAll() async => cancelAllCalls++;
+  Future<void> cancelScope(String scope) async => cancelledScopes.add(scope);
 
   @override
-  Future<void> initialize({void Function(String noticeId)? onOpenNotice}) async {}
+  Future<void> initialize({void Function(String payload)? onOpenNotice}) async {}
 
   @override
   Future<bool> requestPermission() async {
@@ -36,7 +37,8 @@ class RecordingNotificationService implements DeadlineNotificationService {
   }
 
   @override
-  Future<void> syncSavedNotices(Iterable<SavedNoticeReminderTarget> targets) async {
+  Future<void> syncSavedNotices(String scope, Iterable<SavedNoticeReminderTarget> targets) async {
+    lastScope = scope;
     lastTargets = [...targets];
   }
 }
@@ -48,12 +50,13 @@ SavedNoticeList _list(List<String> ids) => SavedNoticeList(
 );
 
 void main() {
-  test('알림이 꺼져 있으면 cancelAll 만 하고 sync 하지 않는다', () async {
+  test('알림이 꺼져 있으면 그 섹션만 취소하고 sync 하지 않는다', () async {
     final prefs = FakeReminderPrefs(enabled: false);
     final service = RecordingNotificationService();
     await applySavedNoticeReminders(prefs: prefs, service: service, list: _list(['n1']));
-    expect(service.cancelAllCalls, 1);
+    expect(service.cancelledScopes, [housingReminderScope]);
     expect(service.permissionCalls, 0);
+    expect(service.lastScope, isNull);
     expect(service.lastTargets, isEmpty);
   });
 
@@ -64,7 +67,8 @@ void main() {
       service: service,
       list: _list(['a', 'b']),
     );
-    expect(service.cancelAllCalls, 0);
+    expect(service.cancelledScopes, isEmpty);
+    expect(service.lastScope, housingReminderScope);
     expect(service.permissionCalls, 1);
     expect(service.lastTargets, hasLength(2));
     expect(service.lastTargets.first.id, 'a');

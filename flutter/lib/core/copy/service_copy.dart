@@ -9,6 +9,9 @@ abstract final class ServiceCopy {
   static const financeDetailVerificationFooter =
       '위 내용은 수집·정리한 참고 정보입니다. 한도·금리·서류 등 최종 확인은 기관 공식 안내에서 하세요.';
 
+  static const jobsDetailVerificationFooter =
+      '위 내용은 수집·정리한 참고 정보입니다. 모집 요강·자격·제출 서류 등 최종 확인은 기관 공식 안내에서 하세요.';
+
   static const homeDisclaimer = '자격 판정은 참고용입니다. 앱 본문을 확인한 뒤, 필요하면 기관 공식 안내로 검증하세요.';
 
   static const footerDisclaimer =

@@ -8,6 +8,7 @@ import 'package:everything_about_youth/core/bootstrap/bootstrap_task.dart';
 import 'package:everything_about_youth/core/feature/feature_flags.dart';
 import 'package:everything_about_youth/core/feature/feature_module.dart';
 import 'package:everything_about_youth/core/network/api_client.dart';
+import 'package:everything_about_youth/core/notifications/deadline_notification_provider.dart';
 import 'package:everything_about_youth/core/notifications/deadline_notification_service.dart';
 import 'package:everything_about_youth/features/jobs/data/mapping_jobs_repository.dart';
 import 'package:everything_about_youth/features/jobs/data/profile_store.dart';
@@ -16,7 +17,6 @@ import 'package:everything_about_youth/features/jobs/data/saved_posting_store.da
 import 'package:everything_about_youth/features/jobs/jobs_container.dart';
 import 'package:everything_about_youth/features/jobs/jobs_module.dart';
 import 'package:everything_about_youth/features/jobs/presentation/providers.dart';
-import 'package:everything_about_youth/features/jobs/presentation/saved_posting_reminder_sync.dart';
 import 'package:everything_about_youth/core/providers/core_providers.dart';
 import 'package:everything_about_youth/core/security/cipher_key_store.dart';
 import 'package:everything_about_youth/core/security/field_cipher.dart';
@@ -100,7 +100,7 @@ Future<ProviderContainer> pumpJobsApp(
         ),
         featureConfigCacheProvider.overrideWithValue(cache ?? MemoryFeatureConfigCache()),
         bootstrapMinDurationProvider.overrideWithValue(Duration.zero),
-        jobsDeadlineNotificationServiceProvider.overrideWithValue(NoopDeadlineNotificationService()),
+        deadlineNotificationServiceProvider.overrideWithValue(NoopDeadlineNotificationService()),
       ],
       child: EveryThingAboutYouthApp(initialLocation: location),
     ),
