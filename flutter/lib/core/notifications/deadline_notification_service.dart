@@ -164,8 +164,7 @@ class LocalDeadlineNotificationService implements DeadlineNotificationService {
         if (payload != null && payload.isNotEmpty) onOpenNotice?.call(payload);
       },
     );
-    // 예전 housing 전용 채널에 남아 있던 예약을 비운다. 각 섹션 bootstrap 이 다시 건다.
-    await _backend.cancelAll();
+    // 기동 때 예약을 비우지 않는다. 섹션 sync 가 새 알림을 건 뒤 빠진 id 만 지운다.
     _initialized = true;
   }
 
@@ -185,7 +184,7 @@ class LocalDeadlineNotificationService implements DeadlineNotificationService {
   Future<void> syncSavedNotices(String scope, Iterable<SavedNoticeReminderTarget> targets) async {
     _requireScope(scope);
     _requireReady();
-    await _cancelIds(_idsFor(scope));
+    final previous = _idsFor(scope);
     final now = tz.TZDateTime.now(tz.local);
     final next = <int>{};
     for (final item in targets) {
@@ -193,6 +192,8 @@ class LocalDeadlineNotificationService implements DeadlineNotificationService {
       await _scheduleStart(scope, item, now, next);
       await _scheduleDeadline(scope, item, now, next);
     }
+    // 새 예약이 올라간 뒤에만 빠지는 id 를 지운다. 중간에 죽어도 방금 건 알림은 남는다.
+    await _cancelIds(previous.difference(next));
     _memoryIds[scope] = next;
     await _writeIds(scope, next);
   }

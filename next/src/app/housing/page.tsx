@@ -1,5 +1,7 @@
 import { todayInKst } from "@/common/domain/date";
+import { PublicCatalogDisabled } from "@/common/presentation/public-catalog";
 import { getHousingContainer } from "@/features/housing/housing-container";
+import { getFeatureFlags } from "@/features/registry";
 import { FilterForm } from "@/features/housing/presentation/components/FilterForm";
 import { NoticeCard } from "@/features/housing/presentation/components/NoticeCard";
 import { Pagination } from "@/features/housing/presentation/components/Pagination";
@@ -11,6 +13,9 @@ export const dynamic = "force-dynamic";
 
 /** 임대주택 공고 검색·목록 페이지. */
 export default async function HomePage(props: PageProps<"/housing">) {
+  if (!(await getFeatureFlags().isEnabled("housing"))) {
+    return <PublicCatalogDisabled title="임대주택" />;
+  }
   const raw = await props.searchParams;
   const parsed = parseSearchParams(raw);
   const container = getHousingContainer();

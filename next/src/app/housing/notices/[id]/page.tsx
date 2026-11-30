@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { todayInKst } from "@/common/domain/date";
+import { PublicCatalogDisabled } from "@/common/presentation/public-catalog";
 import { DETAIL_VERIFICATION_FOOTER, MISSING_SUMMARY_BODY } from "@/common/presentation/service-copy";
 import { HOUSING_TYPE_LABELS, NOTICE_STATUS_LABELS, SOURCE_LABELS, SUPPLY_TYPE_LABELS } from "@/features/housing/domain/enums";
 import { VERDICT_LABELS } from "@/features/housing/domain/eligibility/evaluate";
@@ -9,12 +10,16 @@ import { regionLabel } from "@/features/housing/presentation/region-label";
 import { formatArea, formatDate, formatDday, formatPeriod, formatWon } from "@/common/presentation/format";
 import { HOUSING_BASE } from "@/features/housing/presentation/routes";
 import { parseSearchParams } from "@/features/housing/presentation/search-params";
+import { getFeatureFlags } from "@/features/registry";
 
 /** 요청마다 최신 데이터·기능 플래그를 반영한다(정적 캐시 없음). */
 export const dynamic = "force-dynamic";
 
 /** 임대주택 공고 상세 페이지. */
 export default async function NoticeDetailPage(props: PageProps<"/housing/notices/[id]">) {
+  if (!(await getFeatureFlags().isEnabled("housing"))) {
+    return <PublicCatalogDisabled title="임대주택" />;
+  }
   const { id } = await props.params;
   const raw = await props.searchParams;
   const parsed = parseSearchParams(raw);

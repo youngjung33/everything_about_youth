@@ -13,6 +13,7 @@ class RecordingBackend implements DeadlineAlarmBackend {
   String? channelId;
   String? channelName;
   final scheduled = <int, String>{};
+  final calls = <String>[];
   var cancelAllCalls = 0;
 
   @override
@@ -31,11 +32,13 @@ class RecordingBackend implements DeadlineAlarmBackend {
 
   @override
   Future<void> cancel(int id) async {
+    calls.add('cancel');
     scheduled.remove(id);
   }
 
   @override
   Future<void> cancelAll() async {
+    calls.add('cancelAll');
     cancelAllCalls++;
     scheduled.clear();
   }
@@ -50,6 +53,7 @@ class RecordingBackend implements DeadlineAlarmBackend {
     required String channelId,
     required String channelName,
   }) async {
+    calls.add('schedule');
     scheduled[id] = payload;
   }
 }
@@ -103,7 +107,32 @@ void main() {
       await service.initialize();
       expect(backend.channelId, 'saved_deadlines');
       expect(backend.channelName, isNot(contains('임대주택')));
-      expect(backend.cancelAllCalls, 1);
+    });
+
+    test('초기화가 cancelAll 로 기존 예약을 비우면 실패', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('deadlineNotifications.ids.housing', ['999']);
+      backend.scheduled[999] = 'housing\nstale';
+      await service.initialize();
+      expect(backend.cancelAllCalls, 0);
+      expect(backend.scheduled[999], 'housing\nstale');
+    });
+
+    test('sync 가 새 예약보다 먼저 기존 알림을 취소하면 실패', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('deadlineNotifications.ids.housing', ['999']);
+      backend.scheduled[999] = 'housing\nstale';
+      await service.initialize();
+      await service.syncSavedNotices('housing', const [
+        SavedNoticeReminderTarget(id: 'same', title: '항목', applicationStart: '2099-06-01', applicationEnd: '2099-06-20'),
+      ]);
+      final firstCancel = backend.calls.indexOf('cancel');
+      final firstSchedule = backend.calls.indexOf('schedule');
+      expect(backend.calls, isNot(contains('cancelAll')));
+      expect(firstSchedule, greaterThanOrEqualTo(0));
+      expect(firstCancel, greaterThan(firstSchedule));
+      expect(backend.scheduled.containsKey(999), isFalse);
+      expect(backend.scheduled.values.any((payload) => payload.startsWith('housing\n')), isTrue);
     });
 
     test('지난 마감은 예약하지 않는다', () async {

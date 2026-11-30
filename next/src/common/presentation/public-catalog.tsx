@@ -5,6 +5,16 @@ import { MISSING_SUMMARY_BODY } from "./service-copy";
 
 export { catalogPage };
 
+/** 없는 상세 id 의 404. 섹션마다 not-found.tsx 가 이 화면을 쓴다. */
+export function PublicCatalogNotFound(props: { message: string; listHref: string }) {
+  return (
+    <div className="empty">
+      <p>{props.message}</p>
+      <Link href={props.listHref}>목록으로 돌아가기</Link>
+    </div>
+  );
+}
+
 /** 꺼진 섹션 안내. */
 export function PublicCatalogDisabled(props: { title: string }) {
   return (

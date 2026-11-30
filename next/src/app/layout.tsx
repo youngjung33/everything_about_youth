@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SECTIONS } from "./sections";
+import { enabledSections } from "./enabled-sections";
 import "./globals.css";
 
 /** 브라우저 탭 제목·설명(Next Metadata). */
@@ -9,8 +9,9 @@ export const metadata: Metadata = {
   description: "한국 청년이 이용할 수 있는 정보를 한 곳에서 모아봅니다.",
 };
 
-/** 전역 HTML 셸·상단 네비게이션. */
-export default function RootLayout({ children }: LayoutProps<"/">) {
+/** 전역 HTML 셸·상단 네비게이션. 꺼진 섹션 링크는 그리지 않는다. */
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const sections = await enabledSections();
   return (
     <html lang="ko">
       <body>
@@ -20,7 +21,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               청년의 모든 것
             </Link>
             <nav>
-              {SECTIONS.map((s) => (
+              {sections.map((s) => (
                 <Link key={s.id} href={s.href}>
                   {s.title}
                 </Link>

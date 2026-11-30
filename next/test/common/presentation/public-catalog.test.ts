@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { sectionsEnabled } from "@/app/enabled-sections";
 import { catalogPage } from "@/common/presentation/catalog-page";
 import { SECTIONS } from "@/app/sections";
 
@@ -22,12 +23,52 @@ describe("공개 목록 페이지 번호", () => {
   });
 });
 
+describe("켜진 섹션만 내비에 남긴다", () => {
+  it("켜진 id 가 없으면 링크가 없다", () => {
+    expect(sectionsEnabled(SECTIONS, new Set())).toEqual([]);
+  });
+
+  it("꺼진 섹션과 모르는 id 는 빠진다", () => {
+    const visible = sectionsEnabled(SECTIONS, new Set(["benefits", "jobs", "unknown"]));
+    expect(visible.map((section) => section.id)).toEqual(["benefits", "jobs"]);
+  });
+
+  it("다섯 섹션이 모두 켜지면 등록 순서를 유지한다", () => {
+    const visible = sectionsEnabled(SECTIONS, new Set(SECTIONS.map((section) => section.id)));
+    expect(visible.map((section) => section.id)).toEqual(SECTIONS.map((section) => section.id));
+  });
+});
+
 describe("공개 섹션 페이지", () => {
   it("목록 href 에 page.tsx 가 없으면 실패", () => {
     for (const section of SECTIONS) {
       const page = path.join(root, "src", "app", section.href.replace(/^\//, ""), "page.tsx");
       expect(fs.existsSync(page), section.href).toBe(true);
     }
+  });
+
+  it("없는 상세 id 의 not-found.tsx 가 없으면 실패", () => {
+    const files = [
+      "src/app/housing/notices/[id]/not-found.tsx",
+      "src/app/benefits/programs/[id]/not-found.tsx",
+      "src/app/finance/schemes/[id]/not-found.tsx",
+      "src/app/jobs/postings/[id]/not-found.tsx",
+      "src/app/living/guides/[id]/not-found.tsx",
+    ];
+    for (const rel of files) {
+      expect(fs.existsSync(path.join(root, rel)), rel).toBe(true);
+    }
+  });
+
+  it("임대주택 공개 페이지가 기능 플래그를 안 보면 실패", () => {
+    const list = fs.readFileSync(path.join(root, "src/app/housing/page.tsx"), "utf8");
+    const detail = fs.readFileSync(path.join(root, "src/app/housing/notices/[id]/page.tsx"), "utf8");
+    const layout = fs.readFileSync(path.join(root, "src/app/layout.tsx"), "utf8");
+    const home = fs.readFileSync(path.join(root, "src/app/page.tsx"), "utf8");
+    expect(list).toContain('isEnabled("housing")');
+    expect(detail).toContain('isEnabled("housing")');
+    expect(layout).toContain("enabledSections");
+    expect(home).toContain("enabledSections");
   });
 
   it("혜택·자금·일자리·생활 상세 page.tsx 가 있다", () => {

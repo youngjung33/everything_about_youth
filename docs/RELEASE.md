@@ -14,9 +14,8 @@
 
 ## 출시 순서 (권장)
 
-1. **CHANGELOG.md** `[Unreleased]` 를 새 버전 섹션으로 옮기고 날짜를 적는다.
-2. `pubspec.yaml` 버전·빌드 번호를 올린다.
-3. release 빌드 (API 주소·환경 필수):
+1. `pubspec.yaml` 버전·빌드 번호를 올린다.
+2. release 빌드 (API 주소·환경 필수):
 
    ```bash
    cd flutter
@@ -25,9 +24,9 @@
      --dart-define=APP_ENV=prod
    ```
 
-4. 스토어에 업로드·심사를 기다린다.
-5. **심사 통과 후** 서버 `APP_MIN_VERSION` 을 새 버전으로 올리고 재배포한다. (먼저 올리면 업데이트할 곳이 없는 사용자가 막힌다.)
-6. git tag: `git tag v1.2.3` && `git push origin v1.2.3`
+3. 스토어에 업로드·심사를 기다린다.
+4. **심사 통과 후** 서버 `APP_MIN_VERSION` 을 새 버전으로 올리고 재배포한다. (먼저 올리면 업데이트할 곳이 없는 사용자가 막힌다.)
+5. git tag: `git tag v1.2.3` && `git push origin v1.2.3`
 
 ## 1차 마무리 — 배포 전 체크리스트 (자동 + 수동)
 
