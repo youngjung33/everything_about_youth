@@ -3,7 +3,6 @@ import { openSqlite, runMigrations } from "@/common/infrastructure/persistence/s
 import { systemClock } from "@/common/application/system";
 import { LogoutAdmin } from "@/features/admin/application/use-cases/logout-admin";
 import { VerifyAdminSession } from "@/features/admin/application/use-cases/verify-admin-session";
-import { AdminSessionError } from "@/features/admin/application/admin-errors";
 import { createAdminRepositories } from "@/features/admin/infrastructure/persistence/sqlite/admin-repositories";
 import { insertTestAdmin } from "../../admin-db-fixture";
 

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@/common/presentation/api/errors";
 import { AdminAccountError, AdminAuthError } from "@/features/admin/application/admin-errors";
 import { mapAdminAccountError, mapAdminLoginError, requireAdminApi } from "@/features/admin/presentation/admin-auth";
 import { setupAdminIntegration, seedViewerSession, teardownAdminIntegration } from "../admin-integration-fixture";

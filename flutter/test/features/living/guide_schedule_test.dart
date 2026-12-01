@@ -19,11 +19,20 @@ GuideSummary _program({required String id, String? start, String? end}) => Guide
 );
 
 void main() {
-  test('이번 주 접수 마감·시작을 날짜순으로 모은다', () {
-    final events = buildSchemeSchedule(
+  test('범위 밖 날짜는 제외한다', () {
+    final events = buildGuideSchedule(
       today: '2026-10-12',
       mode: ScheduleRangeMode.week,
-      notices: [
+      guides: [_program(id: 'a', end: '2026-10-25')],
+    );
+    expect(events, isEmpty);
+  });
+
+  test('이번 주 접수 마감·시작을 날짜순으로 모은다', () {
+    final events = buildGuideSchedule(
+      today: '2026-10-12',
+      mode: ScheduleRangeMode.week,
+      guides: [
         _program(id: 'a', end: '2026-10-14'),
         _program(id: 'b', start: '2026-10-12'),
       ],
@@ -32,14 +41,5 @@ void main() {
     expect(events.first.date, '2026-10-12');
     expect(events.first.kind, ScheduleEventKind.applicationStart);
     expect(events.last.kind, ScheduleEventKind.applicationEnd);
-  });
-
-  test('범위 밖 날짜는 제외한다', () {
-    final events = buildSchemeSchedule(
-      today: '2026-10-12',
-      mode: ScheduleRangeMode.week,
-      notices: [_program(id: 'a', end: '2026-10-25')],
-    );
-    expect(events, isEmpty);
   });
 }

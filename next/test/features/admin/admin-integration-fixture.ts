@@ -4,7 +4,6 @@ import { openSqlite, runMigrations, type SqliteConnection } from "@/common/infra
 import { getAdminContainer } from "@/features/admin/admin-container";
 import { adminJwtConfig } from "@/features/admin/admin-container";
 import { ensureBootstrapAdmin } from "@/features/admin/application/use-cases/ensure-bootstrap-admin";
-import { LoginAdmin } from "@/features/admin/application/use-cases/login-admin";
 import { ADMIN_SESSION_COOKIE, signAdminSessionCookie } from "@/features/admin/presentation/admin-session-cookie";
 import { createAdminRepositories } from "@/features/admin/infrastructure/persistence/sqlite/admin-repositories";
 import { insertTestAdmin } from "./admin-db-fixture";

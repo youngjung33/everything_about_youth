@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { openSqlite, runMigrations } from "@/common/infrastructure/persistence/sqlite/client";
 import { systemClock } from "@/common/application/system";
-import { AdminAccountError, AdminAuthError } from "@/features/admin/application/admin-errors";
 import { ChangeAdminPassword } from "@/features/admin/application/use-cases/change-admin-password";
 import { verifyAdminPassword } from "@/features/admin/domain/password";
 import { createAdminRepositories } from "@/features/admin/infrastructure/persistence/sqlite/admin-repositories";

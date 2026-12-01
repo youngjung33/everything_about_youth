@@ -5,7 +5,6 @@ import { getFeatureFlags } from "@/features/registry";
 import { FilterForm } from "@/features/housing/presentation/components/FilterForm";
 import { NoticeCard } from "@/features/housing/presentation/components/NoticeCard";
 import { Pagination } from "@/features/housing/presentation/components/Pagination";
-import { SyncButton } from "@/features/housing/presentation/components/SyncButton";
 import { parseSearchParams, profileQuery } from "@/features/housing/presentation/search-params";
 
 /** 요청마다 최신 데이터·기능 플래그를 반영한다(정적 캐시 없음). */
@@ -55,9 +54,8 @@ export default async function HomePage(props: PageProps<"/housing">) {
           <div className="empty">
             <p>아직 수집된 공고가 없습니다.</p>
             <p>
-              터미널에서 <code>npm run housing:sync</code> 를 실행하거나 아래 버튼으로 수집하세요. (공공데이터포털 서비스키가 없으면 SH·iH 크롤러만 동작합니다.)
+              터미널에서 <code>npm run housing:sync</code> 를 실행하거나 관리자 수집 화면에서 수집하세요. (공공데이터포털 서비스키가 없으면 SH·iH 크롤러만 동작합니다.)
             </p>
-            <SyncButton label="지금 수집" />
           </div>
         ) : result.items.length === 0 ? (
           <div className="empty">

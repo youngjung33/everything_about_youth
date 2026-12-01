@@ -39,7 +39,7 @@ class _GuideSchedulePageState extends ConsumerState<GuideSchedulePage> {
           onRetry: () => ref.invalidate(livingScheduleGuidesProvider),
         ),
         data: (data) {
-          final events = buildSchemeSchedule(today: data.today, mode: _mode, notices: data.items);
+          final events = buildGuideSchedule(today: data.today, mode: _mode, guides: data.items);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -95,8 +95,8 @@ class _GuideSchedulePageState extends ConsumerState<GuideSchedulePage> {
                               ),
                               Expanded(
                                 child: GuideCard(
-                                  guide: event.notice,
-                                  onTap: () => context.push(LivingRoutes.guide(event.notice.id)),
+                                  guide: event.guide,
+                                  onTap: () => context.push(LivingRoutes.guide(event.guide.id)),
                                 ),
                               ),
                             ],

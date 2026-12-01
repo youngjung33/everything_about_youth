@@ -21,6 +21,13 @@ abstract final class ApiErrorCode {
   static const loginRequired = 'LOGIN_REQUIRED';
   static const forbidden = 'FORBIDDEN';
   static const operatorDisabled = 'OPERATOR_DISABLED';
+  static const adminAuthRequired = 'ADMIN_AUTH_REQUIRED';
+  static const adminInvalidCredentials = 'ADMIN_INVALID_CREDENTIALS';
+  static const adminAccountExists = 'ADMIN_ACCOUNT_EXISTS';
+  static const adminWeakPassword = 'ADMIN_WEAK_PASSWORD';
+  static const adminLastSuper = 'ADMIN_LAST_SUPER';
+  static const adminRootProtected = 'ADMIN_ROOT_PROTECTED';
+  static const adminPermissionExceeds = 'ADMIN_PERMISSION_EXCEEDS';
 
   static const apiVersionUnsupported = 'API_VERSION_UNSUPPORTED';
   static const appUpdateRequired = 'APP_UPDATE_REQUIRED';
@@ -47,6 +54,13 @@ abstract final class ApiErrorCode {
     loginRequired,
     forbidden,
     operatorDisabled,
+    adminAuthRequired,
+    adminInvalidCredentials,
+    adminAccountExists,
+    adminWeakPassword,
+    adminLastSuper,
+    adminRootProtected,
+    adminPermissionExceeds,
     apiVersionUnsupported,
     appUpdateRequired,
     rateLimited,

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@/common/presentation/api/errors";
 import { OPERATOR_TOKEN_HEADER } from "@/common/presentation/api/operator";
 import { assertSyncOperator } from "@/features/admin/presentation/assert-sync-operator";
 import { setupAdminIntegration, seedViewerSession, teardownAdminIntegration } from "../admin-integration-fixture";

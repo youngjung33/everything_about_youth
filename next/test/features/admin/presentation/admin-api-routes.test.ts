@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError, ERROR_CODES } from "@/common/presentation/api/errors";
+import { ERROR_CODES } from "@/common/presentation/api/errors";
 import { setupAdminIntegration, teardownAdminIntegration } from "../admin-integration-fixture";
 import { POST as adminLoginPost } from "@/app/api/v1/admin/login/route";
 import { GET as adminMeGet } from "@/app/api/v1/admin/me/route";

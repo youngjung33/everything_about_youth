@@ -7,16 +7,16 @@ enum ScheduleEventKind { applicationStart, applicationEnd }
 
 /// 캘린더 한 칸에 표시할 마감·시작 이벤트.
 @immutable
-class SchemeScheduleEvent {
-  const SchemeScheduleEvent({
+class GuideScheduleEvent {
+  const GuideScheduleEvent({
     required this.date,
     required this.kind,
-    required this.notice,
+    required this.guide,
   });
 
   final String date;
   final ScheduleEventKind kind;
-  final GuideSummary notice;
+  final GuideSummary guide;
 
   String get kindLabel => switch (kind) {
     ScheduleEventKind.applicationStart => '접수 시작',
@@ -28,10 +28,10 @@ class SchemeScheduleEvent {
 enum ScheduleRangeMode { week, month }
 
 /// [today] 는 서버 `YYYY-MM-DD`. [mode] 안의 접수 시작·마감 이벤트를 날짜순으로 모은다.
-List<SchemeScheduleEvent> buildSchemeSchedule({
+List<GuideScheduleEvent> buildGuideSchedule({
   required String today,
   required ScheduleRangeMode mode,
-  required Iterable<GuideSummary> notices,
+  required Iterable<GuideSummary> guides,
 }) {
   final anchor = _parseYmd(today);
   if (anchor == null) return const [];
@@ -41,25 +41,25 @@ List<SchemeScheduleEvent> buildSchemeSchedule({
     ScheduleRangeMode.month => (_monthStart(anchor), _monthEnd(anchor)),
   };
 
-  final events = <SchemeScheduleEvent>[];
-  for (final notice in notices) {
-    final startDate = _parseYmd(notice.applicationStart);
+  final events = <GuideScheduleEvent>[];
+  for (final guide in guides) {
+    final startDate = _parseYmd(guide.applicationStart);
     if (startDate != null && !_isBefore(startDate, start) && !_isAfter(startDate, end)) {
       events.add(
-        SchemeScheduleEvent(
-          date: notice.applicationStart!,
+        GuideScheduleEvent(
+          date: guide.applicationStart!,
           kind: ScheduleEventKind.applicationStart,
-          notice: notice,
+          guide: guide,
         ),
       );
     }
-    final endDate = _parseYmd(notice.applicationEnd);
+    final endDate = _parseYmd(guide.applicationEnd);
     if (endDate != null && !_isBefore(endDate, start) && !_isAfter(endDate, end)) {
       events.add(
-        SchemeScheduleEvent(
-          date: notice.applicationEnd!,
+        GuideScheduleEvent(
+          date: guide.applicationEnd!,
           kind: ScheduleEventKind.applicationEnd,
-          notice: notice,
+          guide: guide,
         ),
       );
     }
