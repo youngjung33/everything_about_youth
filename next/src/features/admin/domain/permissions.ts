@@ -252,6 +252,11 @@ export function canTriggerSync(perms: AdminPermissions, section: AdminSyncSectio
   return s.page === "edit" && s.triggerSync;
 }
 
+/** 최고 관리자(루트 계정 또는 super 등급)만 한 화면에서 다섯 섹션을 수동 수집할 수 있다. */
+export function canOpenManualCollect(actor: { isRoot: boolean; role: AdminRole }): boolean {
+  return actor.isRoot || actor.role === "super";
+}
+
 export function maxAccess(a: AccessLevel, b: AccessLevel): AccessLevel {
   return ACCESS_RANK[a] >= ACCESS_RANK[b] ? a : b;
 }

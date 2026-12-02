@@ -42,9 +42,9 @@ export default async function BenefitsSyncAdminPage() {
       </p>
       <AdminSyncAccessNotices session={session} access={access} />
       {access.canTrigger && (
-        <p>
+        <div className="btn-container">
           <BenefitsSyncButton label="전체 수집" />
-        </p>
+        </div>
       )}
 
       {access.canViewSources && (

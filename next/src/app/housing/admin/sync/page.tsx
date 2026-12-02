@@ -42,9 +42,9 @@ export default async function SyncAdminPage() {
       </p>
       <AdminSyncAccessNotices session={session} access={access} />
       {access.canTrigger && (
-        <p>
+        <div className="btn-container">
           <SyncButton label="전체 수집" />
-        </p>
+        </div>
       )}
 
       {access.canViewSources && (

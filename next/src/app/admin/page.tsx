@@ -1,7 +1,10 @@
+import Link from "next/link";
 import { AdminPageShell } from "@/features/admin/presentation/components/AdminPageShell";
 import { guardDashboard, requireAdminSession } from "@/features/admin/presentation/admin-page-access";
+import { canOpenManualCollect } from "@/features/admin/domain/permissions";
 import { ADMIN_ROLE_LABELS } from "@/features/admin/domain/role";
 import { buildAdminSidebarSections } from "@/features/admin/presentation/admin-sidebar-nav";
+import { ADMIN_COLLECT_PATH } from "@/features/admin/presentation/routes";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +12,11 @@ export const dynamic = "force-dynamic";
 export default async function AdminHomePage() {
   const session = await requireAdminSession();
   guardDashboard(session);
-  const menuCount = buildAdminSidebarSections(session.permissions).reduce((n, s) => n + s.items.length, 0);
+  const manualCollect = canOpenManualCollect(session);
+  const menuCount = buildAdminSidebarSections(session.permissions, { manualCollect }).reduce(
+    (n, s) => n + s.items.length,
+    0,
+  );
   return (
     <AdminPageShell session={session}>
       <div className="admin-page">
@@ -33,6 +40,13 @@ export default async function AdminHomePage() {
             <p className="admin-stat__value">{menuCount}개</p>
           </div>
         </div>
+        {manualCollect ? (
+          <div className="btn-container">
+            <Link className="btn primary" href={ADMIN_COLLECT_PATH}>
+              지금 가져오기
+            </Link>
+          </div>
+        ) : null}
       </div>
     </AdminPageShell>
   );

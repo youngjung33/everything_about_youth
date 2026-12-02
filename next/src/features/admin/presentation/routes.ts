@@ -5,6 +5,8 @@ export const ADMIN_BASE = "/admin";
 export const ADMIN_LOGIN_PATH = `${ADMIN_BASE}/login`;
 export const ADMIN_ACCOUNTS_PATH = `${ADMIN_BASE}/accounts`;
 export const ADMIN_PASSWORD_PATH = `${ADMIN_BASE}/password`;
+/** 최고 관리자 수동 수집 */
+export const ADMIN_COLLECT_PATH = `${ADMIN_BASE}/collect`;
 
 /** 관리자 JSON API */
 export const ADMIN_API_LOGIN = apiPath("/admin/login");

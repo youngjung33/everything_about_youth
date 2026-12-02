@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ADMIN_ACCOUNTS_PATH, ADMIN_BASE, ADMIN_PASSWORD_PATH } from "@/features/admin/presentation/routes";
+import { ADMIN_ACCOUNTS_PATH, ADMIN_BASE, ADMIN_COLLECT_PATH, ADMIN_PASSWORD_PATH } from "@/features/admin/presentation/routes";
 import { ADMIN_SYNC_SECTIONS, permissionsForRole } from "@/features/admin/domain/permissions";
 import {
   buildAdminSidebarSections,
@@ -16,6 +16,16 @@ describe("admin sidebar nav", () => {
       p.sync[key].page = "none";
     }
     expect(buildAdminSidebarSections(p).flatMap((s) => s.items)).toHaveLength(0);
+  });
+
+  it("manualCollect 가 없으면 수동 수집 메뉴가 없다", () => {
+    const labels = buildAdminSidebarSections(permissionsForRole("super")).flatMap((s) => s.items.map((i) => i.label));
+    expect(labels).not.toContain("수동 수집");
+  });
+
+  it("최고 관리자 옵션이면 수동 수집 메뉴를 연다", () => {
+    const items = buildAdminSidebarSections(permissionsForRole("super"), { manualCollect: true }).flatMap((s) => s.items);
+    expect(items.find((i) => i.label === "수동 수집")?.href).toBe(ADMIN_COLLECT_PATH);
   });
 
   it("루트 등급이면 개요·수집·시스템 메뉴를 모두 노출한다", () => {

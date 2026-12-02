@@ -43,9 +43,9 @@ export default async function FinanceSyncAdminPage() {
       </p>
       <AdminSyncAccessNotices session={session} access={access} />
       {access.canTrigger && (
-        <p>
+        <div className="btn-container">
           <FinanceSyncButton label="전체 수집" />
-        </p>
+        </div>
       )}
 
       {access.canViewSources && (

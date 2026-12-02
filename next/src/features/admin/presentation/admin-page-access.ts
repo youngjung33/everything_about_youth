@@ -4,6 +4,7 @@ import {
   type AdminSyncSection,
   canOpenAccountsPage,
   canOpenDashboard,
+  canOpenManualCollect,
   canOpenPasswordSelf,
   canOpenSyncPage,
   canTriggerSync,
@@ -35,6 +36,11 @@ export function guardPasswordSelf(session: AdminSessionView): void {
 
 export function guardSyncPage(session: AdminSessionView, section: AdminSyncSection): void {
   if (!canOpenSyncPage(session.permissions, section)) redirect(ADMIN_BASE);
+}
+
+/** 최고 관리자가 아니면 수동 수집 화면을 열지 않는다. */
+export function guardManualCollect(session: AdminSessionView): void {
+  if (!canOpenManualCollect(session)) redirect(ADMIN_BASE);
 }
 
 /** 수집 화면용 플래그 */

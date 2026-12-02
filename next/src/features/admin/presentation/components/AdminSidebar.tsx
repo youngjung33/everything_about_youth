@@ -4,13 +4,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ADMIN_ROLE_LABELS } from "../../domain/role";
 import type { AdminSessionView } from "../../application/use-cases/verify-admin-session";
+import { canOpenManualCollect } from "../../domain/permissions";
 import { buildAdminSidebarSections, isAdminSidebarLinkActive } from "../admin-sidebar-nav";
 import { AdminLogoutButton } from "./AdminLogoutButton";
 
 /** 관리자 전용 왼쪽 사이드 네비게이션 */
 export function AdminSidebar(props: { session: AdminSessionView }) {
   const pathname = usePathname() ?? "";
-  const sections = buildAdminSidebarSections(props.session.permissions);
+  const sections = buildAdminSidebarSections(props.session.permissions, {
+    manualCollect: canOpenManualCollect(props.session),
+  });
   const { loginId, role, isRoot } = props.session;
 
   return (

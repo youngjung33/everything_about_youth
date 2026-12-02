@@ -1,4 +1,4 @@
-import { ADMIN_ACCOUNTS_PATH, ADMIN_BASE, ADMIN_PASSWORD_PATH } from "./routes";
+import { ADMIN_ACCOUNTS_PATH, ADMIN_BASE, ADMIN_COLLECT_PATH, ADMIN_PASSWORD_PATH } from "./routes";
 import { HOUSING_SYNC_ADMIN_PATH } from "@/features/housing/presentation/routes";
 import { BENEFITS_SYNC_ADMIN_PATH } from "@/features/benefits/presentation/routes";
 import { FINANCE_SYNC_ADMIN_PATH } from "@/features/finance/presentation/routes";
@@ -34,11 +34,19 @@ const SYNC_NAV: { section: AdminSyncSection; href: string; label: string }[] = [
   { section: "living", href: LIVING_SYNC_ADMIN_PATH, label: "이사·생활" },
 ];
 
+/** 사이드바에 최고 관리자 수동 수집 링크를 넣을지 */
+export interface AdminSidebarOptions {
+  manualCollect?: boolean; // 지금 가져오기
+}
+
 /**
  * 권한에 따라 사이드바에 보일 섹션·링크를 만든다.
  * (일반 SaaS 어드민처럼 왼쪽 고정 네비, 워크플로 단위 그룹)
  */
-export function buildAdminSidebarSections(permissions: AdminPermissions): AdminSidebarSection[] {
+export function buildAdminSidebarSections(
+  permissions: AdminPermissions,
+  options: AdminSidebarOptions = {},
+): AdminSidebarSection[] {
   const sections: AdminSidebarSection[] = [];
 
   if (canOpenDashboard(permissions)) {
@@ -48,11 +56,14 @@ export function buildAdminSidebarSections(permissions: AdminPermissions): AdminS
     });
   }
 
-  const syncItems = SYNC_NAV.filter((l) => canOpenSyncPage(permissions, l.section)).map((l) => ({
-    href: l.href,
-    label: l.label,
-    match: "prefix" as const,
-  }));
+  const syncItems: AdminSidebarItem[] = [];
+  if (options.manualCollect) {
+    syncItems.push({ href: ADMIN_COLLECT_PATH, label: "수동 수집", match: "exact" });
+  }
+  for (const link of SYNC_NAV) {
+    if (!canOpenSyncPage(permissions, link.section)) continue;
+    syncItems.push({ href: link.href, label: link.label, match: "prefix" });
+  }
   if (syncItems.length > 0) {
     sections.push({ title: "데이터 수집", items: syncItems });
   }
