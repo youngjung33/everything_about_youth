@@ -30,13 +30,14 @@ export const POSTING_STATUS_LABELS: Record<PostingStatus, string> = {
 };
 
 /** 운영 sync id. 추가 후보는 next/README.md «청년·공공 일자리» */
-export const SOURCE_IDS = ["curated", "demo"] as const;
+export const SOURCE_IDS = ["curated", "work24", "demo"] as const;
 /** 도메인 type: SourceId. */
 export type SourceId = (typeof SOURCE_IDS)[number];
 
 /** 데이터 소스 표시명 */
 export const SOURCE_LABELS: Record<SourceId, string> = {
   curated: "큐레이션 catalog",
+  work24: "고용24 채용",
   demo: "데모 데이터",
 };
 

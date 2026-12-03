@@ -16,7 +16,11 @@ Future<void> applySavedProgramReminders({
     return;
   }
 
-  await service.requestPermission();
+  final allowed = await service.requestPermission();
+  if (!allowed) {
+    await service.cancelScope(benefitsReminderScope);
+    return;
+  }
 
   final targets = [
     for (final item in list.items)

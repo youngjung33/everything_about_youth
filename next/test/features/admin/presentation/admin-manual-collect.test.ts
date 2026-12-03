@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ADMIN_SYNC_SECTIONS, canOpenManualCollect } from "@/features/admin/domain/permissions";
-import { MANUAL_COLLECT_TARGETS } from "@/features/admin/presentation/admin-manual-collect";
+import { formatCollectRun, latestCollectRun, MANUAL_COLLECT_TARGETS } from "@/features/admin/presentation/admin-manual-collect";
 
 describe("수동 수집 권한", () => {
   it("조회·수집실행·관리자 등급은 수동 수집을 거절한다", () => {
@@ -12,6 +12,28 @@ describe("수동 수집 권한", () => {
   it("루트이거나 최고 관리자면 수동 수집을 연다", () => {
     expect(canOpenManualCollect({ isRoot: true, role: "viewer" })).toBe(true);
     expect(canOpenManualCollect({ isRoot: false, role: "super" })).toBe(true);
+  });
+});
+
+describe("수동 수집 마지막 실행", () => {
+  it("끝난 실행이 없으면 이력을 거절한다", () => {
+    expect(latestCollectRun([])).toEqual({ finishedAt: null, status: null, fetched: null });
+    expect(latestCollectRun([{ finishedAt: null, status: "running", fetchedCount: 0 }])).toEqual({
+      finishedAt: null,
+      status: null,
+      fetched: null,
+    });
+    expect(formatCollectRun(latestCollectRun([]))).toBe("아직 수집 이력이 없습니다.");
+  });
+
+  it("종료 시각이 가장 늦은 실행을 고른다", () => {
+    const run = latestCollectRun([
+      { finishedAt: "2026-12-01T00:00:00.000Z", status: "failed", fetchedCount: 1 },
+      { finishedAt: "2026-12-03T00:00:00.000Z", status: "success", fetchedCount: 4 },
+    ]);
+    expect(run).toEqual({ finishedAt: "2026-12-03T00:00:00.000Z", status: "success", fetched: 4 });
+    expect(formatCollectRun(run)).toContain("success");
+    expect(formatCollectRun(run)).toContain("4건");
   });
 });
 

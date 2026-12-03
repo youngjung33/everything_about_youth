@@ -9,12 +9,14 @@ export const MIN_SYNC_INTERVAL_MINUTES = 30;
 const schema = z.object({
   JOBS_SYNC_SOURCES: z.preprocess(emptyToUndefined, z.string().optional()),
   JOBS_SYNC_INTERVAL_MINUTES: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).default(0)),
+  JOBS_WORK24_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
 });
 
 /** JobsConfig */
 export interface JobsConfig {
   enabledSources: SourceId[]; // enabledSources
   syncIntervalMinutes: number; // syncIntervalMinutes
+  work24ApiKey?: string; // 고용24 채용 API 키. 없으면 work24 소스는 건너뜀
 }
 
 /** loadJobsConfig 함수 */
@@ -27,5 +29,6 @@ export function loadJobsConfig(env: Record<string, string | undefined> = process
   return {
     enabledSources: parseSourceList(parsed.JOBS_SYNC_SOURCES),
     syncIntervalMinutes: interval,
+    work24ApiKey: parsed.JOBS_WORK24_API_KEY,
   };
 }

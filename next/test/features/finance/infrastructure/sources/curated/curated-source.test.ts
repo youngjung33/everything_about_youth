@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { CURATED_CATALOG } from "@/features/finance/infrastructure/sources/curated/catalog";
+import { CURATED_CATALOG, curatedApplicationWindow } from "@/features/finance/infrastructure/sources/curated/catalog";
 import { CuratedSource } from "@/features/finance/infrastructure/sources/curated/curated-source";
 
 describe("CuratedSource", () => {
+  it("마감만 있거나 마감이 시작보다 이르면 거절한다", () => {
+    expect(() => curatedApplicationWindow({ applicationEnd: "2026-12-31" })).toThrow(/시작이 없습니다/);
+    expect(() =>
+      curatedApplicationWindow({ applicationStart: "2026-12-31", applicationEnd: "2026-01-01" }),
+    ).toThrow(/시작보다 이릅니다/);
+  });
+
   it("catalog slug 가 중복되지 않는다", () => {
     const slugs = CURATED_CATALOG.map((e) => e.slug);
     expect(new Set(slugs).size).toBe(slugs.length);
@@ -19,5 +26,10 @@ describe("CuratedSource", () => {
     expect(drafts).toHaveLength(CURATED_CATALOG.length);
     expect(drafts.every((d) => d.sources[0]?.source === "curated")).toBe(true);
     expect(drafts.every((d) => d.sources[0]?.fetchedAt === fetchedAt)).toBe(true);
+    const dream = drafts.find((d) => d.sources[0]?.externalId === "youth-cheongyak");
+    expect(dream?.applicationStart).toBe("2024-02-21");
+    expect(dream?.applicationEnd).toBeNull();
+    expect(drafts.every((d) => d.applicationEnd === null)).toBe(true);
+    expect(drafts.every((d) => d.summary?.includes("마감일은 없습니다"))).toBe(true);
   });
 });

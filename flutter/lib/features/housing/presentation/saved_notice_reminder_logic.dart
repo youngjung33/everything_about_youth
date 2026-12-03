@@ -16,7 +16,11 @@ Future<void> applySavedNoticeReminders({
     return;
   }
 
-  await service.requestPermission();
+  final allowed = await service.requestPermission();
+  if (!allowed) {
+    await service.cancelScope(housingReminderScope);
+    return;
+  }
 
   final targets = [
     for (final item in list.items)

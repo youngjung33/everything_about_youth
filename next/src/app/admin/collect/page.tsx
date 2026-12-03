@@ -1,6 +1,12 @@
+import { latestCollectRun } from "@/features/admin/presentation/admin-manual-collect";
 import { AdminManualCollectPanel } from "@/features/admin/presentation/components/AdminManualCollectPanel";
 import { AdminPageShell } from "@/features/admin/presentation/components/AdminPageShell";
 import { guardManualCollect, requireAdminSession } from "@/features/admin/presentation/admin-page-access";
+import { getBenefitsContainer } from "@/features/benefits/benefits-container";
+import { getFinanceContainer } from "@/features/finance/finance-container";
+import { getHousingContainer } from "@/features/housing/housing-container";
+import { getJobsContainer } from "@/features/jobs/jobs-container";
+import { getLivingContainer } from "@/features/living/living-container";
 
 export const dynamic = "force-dynamic";
 
@@ -8,6 +14,20 @@ export const dynamic = "force-dynamic";
 export default async function AdminCollectPage() {
   const session = await requireAdminSession();
   guardManualCollect(session);
+  const [housing, benefits, finance, jobs, living] = await Promise.all([
+    getHousingContainer().syncRuns.latestPerSource(),
+    getBenefitsContainer().syncRuns.latestPerSource(),
+    getFinanceContainer().syncRuns.latestPerSource(),
+    getJobsContainer().syncRuns.latestPerSource(),
+    getLivingContainer().syncRuns.latestPerSource(),
+  ]);
+  const lastRuns = {
+    housing: latestCollectRun(housing),
+    benefits: latestCollectRun(benefits),
+    finance: latestCollectRun(finance),
+    jobs: latestCollectRun(jobs),
+    living: latestCollectRun(living),
+  };
   return (
     <AdminPageShell session={session}>
       <div className="admin-page">
@@ -18,7 +38,7 @@ export default async function AdminCollectPage() {
             이 화면은 최고 관리자가 지금 바로 가져올 때 씁니다.
           </p>
         </header>
-        <AdminManualCollectPanel />
+        <AdminManualCollectPanel lastRuns={lastRuns} />
       </div>
     </AdminPageShell>
   );

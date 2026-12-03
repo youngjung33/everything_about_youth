@@ -12,6 +12,7 @@ import { SyncJobPostingsFromSource } from "../application/use-cases/sync-job-pos
 import { loadJobsConfig, type JobsConfig } from "./config";
 import { createJobsRepositories } from "./create-repositories";
 import { CuratedSource } from "./sources/curated/curated-source";
+import { Work24Source } from "./sources/work24/work24-source";
 
 /** 일자리 섹션에 주입되는 유스케이스·저장소 묶음 */
 export interface JobsContainer {
@@ -44,7 +45,8 @@ export function createJobsContainer(common: CommonContainer, overrides: JobsOver
 
   const allSources: JobPostingSourcePort[] = [
     new CuratedSource(),
-      ];
+    new Work24Source({ apiKey: config.work24ApiKey }),
+  ];
   const active =
     config.enabledSources.length > 0 ? allSources.filter((s) => config.enabledSources.includes(s.id)) : allSources;
 

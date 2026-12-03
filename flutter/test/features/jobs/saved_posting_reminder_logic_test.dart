@@ -22,6 +22,7 @@ class RecordingNotificationService implements DeadlineNotificationService {
   final cancelledScopes = <String>[];
   String? lastScope;
   var permissionCalls = 0;
+  var allowPermission = true;
   List<SavedNoticeReminderTarget> lastTargets = const [];
 
   @override
@@ -33,7 +34,7 @@ class RecordingNotificationService implements DeadlineNotificationService {
   @override
   Future<bool> requestPermission() async {
     permissionCalls++;
-    return true;
+    return allowPermission;
   }
 
   @override
@@ -58,6 +59,14 @@ void main() {
     expect(service.permissionCalls, 0);
     expect(service.lastScope, isNull);
     expect(service.lastTargets, isEmpty);
+  });
+
+  test('권한을 거절하면 그 섹션 알림을 지우고 sync 하지 않는다', () async {
+    final service = RecordingNotificationService()..allowPermission = false;
+    await applySavedPostingReminders(prefs: FakeReminderPrefs(), service: service, list: _list(['b1']));
+    expect(service.permissionCalls, 1);
+    expect(service.cancelledScopes, [jobsReminderScope]);
+    expect(service.lastScope, isNull);
   });
 
   test('켜져 있으면 권한을 요청하고 대상을 sync 한다', () async {

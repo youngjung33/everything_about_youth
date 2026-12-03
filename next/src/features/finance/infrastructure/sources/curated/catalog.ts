@@ -1,3 +1,4 @@
+import type { IsoDate } from "@/common/domain/date";
 import type { ProductTypeId } from "@/features/finance/domain/enums";
 import type { FinanceSchemeDraft } from "@/features/finance/domain/scheme";
 
@@ -10,6 +11,24 @@ export interface CuratedCatalogEntry {
   tags: string[]; // 태그 필터
   summary: string; // summary
   url: string; // url
+  applicationStart?: IsoDate | null; // 알려진 접수 시작. 없으면 상시
+  applicationEnd?: IsoDate | null; // 알려진 접수 마감. 없으면 상시
+}
+
+/** 접수 기간. 마감만 있거나 마감이 시작보다 이르면 거절한다. */
+export function curatedApplicationWindow(entry: {
+  applicationStart?: IsoDate | null;
+  applicationEnd?: IsoDate | null;
+}): { applicationStart: IsoDate | null; applicationEnd: IsoDate | null } {
+  const applicationStart = entry.applicationStart ?? null;
+  const applicationEnd = entry.applicationEnd ?? null;
+  if (applicationEnd && !applicationStart) {
+    throw new Error("접수 마감만 있고 시작이 없습니다.");
+  }
+  if (applicationStart && applicationEnd && applicationEnd < applicationStart) {
+    throw new Error("접수 마감이 시작보다 이릅니다.");
+  }
+  return { applicationStart, applicationEnd };
 }
 
 /** 큐레이션 catalog — sync `curated` 소스 단일 출처 */
@@ -61,8 +80,9 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     productTypeId: "housing_savings",
     tags: ["청년", "청약통장"],
     summary:
-      "만 19~34세 등 청년 대상 청약통장(주택드림)으로, 가입·납입 후 청년 우선공급·금리·소득공제 혜택이 연계될 수 있습니다. 소득·무주택·기존 주택 소유 이력을 확인해야 합니다.",
+      "만 19~34세 등 청년 대상 청약통장(주택드림)으로, 가입·납입 후 청년 우선공급·금리·소득공제 혜택이 연계될 수 있습니다. 소득·무주택·기존 주택 소유 이력을 확인해야 합니다. 2024-02-21부터 가입할 수 있습니다.",
     url: "https://www.hf.go.kr/ko/sub02/sub02_02.do",
+    applicationStart: "2024-02-21",
   },
   {
     slug: "local-jeonse-support",
@@ -98,17 +118,24 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
 
 /** curatedDrafts 함수 */
 export function curatedDrafts(fetchedAt: string): FinanceSchemeDraft[] {
-  return CURATED_CATALOG.map((e) => ({
-    title: e.title,
-    organization: e.organization,
-    productTypeId: e.productTypeId,
-    tags: e.tags,
-    regions: [],
-    applicationStart: null,
-    applicationEnd: null,
-    announcementDate: null,
-    summary: e.summary,
-    url: e.url,
-    sources: [{ source: "curated", externalId: e.slug, url: e.url, raw: e, fetchedAt }],
-  }));
+  return CURATED_CATALOG.map((e) => {
+    const window = curatedApplicationWindow(e);
+    const standing = window.applicationEnd === null;
+    const summary = standing && !e.summary.includes("마감일은 없습니다")
+      ? `${e.summary} 상시 신청이며 접수 마감일은 없습니다.`
+      : e.summary;
+    return {
+      title: e.title,
+      organization: e.organization,
+      productTypeId: e.productTypeId,
+      tags: e.tags,
+      regions: [],
+      applicationStart: window.applicationStart,
+      applicationEnd: window.applicationEnd,
+      announcementDate: window.applicationStart,
+      summary,
+      url: e.url,
+      sources: [{ source: "curated", externalId: e.slug, url: e.url, raw: e, fetchedAt }],
+    };
+  });
 }

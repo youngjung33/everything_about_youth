@@ -2,7 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { MANUAL_COLLECT_TARGETS, type ManualCollectTarget } from "../admin-manual-collect";
+import {
+  formatCollectRun,
+  MANUAL_COLLECT_TARGETS,
+  type CollectLastRun,
+  type ManualCollectTarget,
+} from "../admin-manual-collect";
 
 interface SyncBody {
   results?: Array<{ source: string; status: string; inserted: number; updated: number; error?: string }>;
@@ -28,7 +33,7 @@ async function postCollect(target: ManualCollectTarget): Promise<string> {
 }
 
 /** 최고 관리자가 섹션별·전체 수집 API 를 호출하는 버튼. */
-export function AdminManualCollectPanel() {
+export function AdminManualCollectPanel(props: { lastRuns: Record<string, CollectLastRun> }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [messages, setMessages] = useState<Record<string, string>>({});
@@ -77,6 +82,9 @@ export function AdminManualCollectPanel() {
           <li key={target.id} className="admin-collect__row">
             <div>
               <p className="admin-collect__label">{target.label}</p>
+              <p className="hint">
+                {formatCollectRun(props.lastRuns[target.id] ?? { finishedAt: null, status: null, fetched: null })}
+              </p>
               {messages[target.id] ? <p className="hint">{messages[target.id]}</p> : null}
             </div>
             <div className="btn-container">
