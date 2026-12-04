@@ -1,13 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/notifications/deadline_notification_provider.dart';
+import '../../../core/notifications/reminder_sync_outcome.dart';
 import 'providers.dart';
 import 'saved_posting_reminder_logic.dart';
 
 /// 관심 채용 알림을 시작 작업에서 맞춘다.
-Future<void> syncSavedPostingRemindersBootstrap(Ref ref) async {
+Future<ReminderSyncOutcome> syncSavedPostingRemindersBootstrap(Ref ref) async {
   final list = await ref.read(savedPostingListProvider.future);
-  await applySavedPostingReminders(
+  return applySavedPostingReminders(
     prefs: ref.read(jobsContainerProvider).reminderPrefs,
     service: ref.read(deadlineNotificationServiceProvider),
     list: list,
@@ -15,9 +16,9 @@ Future<void> syncSavedPostingRemindersBootstrap(Ref ref) async {
 }
 
 /// 관심 채용 알림을 화면 동작 뒤에 맞춘다.
-Future<void> syncSavedPostingReminders(WidgetRef ref) async {
+Future<ReminderSyncOutcome> syncSavedPostingReminders(WidgetRef ref) async {
   final list = await ref.read(savedPostingListProvider.future);
-  await applySavedPostingReminders(
+  return applySavedPostingReminders(
     prefs: ref.read(jobsContainerProvider).reminderPrefs,
     service: ref.read(deadlineNotificationServiceProvider),
     list: list,

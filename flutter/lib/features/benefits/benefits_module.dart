@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/bootstrap/bootstrap_task.dart';
 import '../../core/feature/feature_module.dart';
+import '../../core/feature/week_deadline.dart';
+import 'presentation/benefits_week_deadlines.dart';
 import 'presentation/bootstrap_tasks.dart';
 import 'presentation/benefits_routes.dart';
 import 'presentation/pages/program_detail_page.dart';
@@ -50,4 +53,8 @@ class BenefitsModule extends FeatureModule {
 
   @override
   List<BootstrapTask> get bootstrapTasks => _bootstrapTasks ?? benefitsBootstrapTasks;
+
+  @override
+  WeekDeadlineSnapshot loadWeekDeadlines(WidgetRef ref) =>
+      watchBenefitsWeekDeadlines(ref, section: entry.title);
 }

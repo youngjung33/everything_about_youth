@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/design/service_accent.dart';
+import '../../../../core/notifications/reminder_sync_outcome.dart';
 import '../../../../core/layout/app_scaffold.dart';
 import '../../../../core/layout/app_top_bar.dart';
 import '../../../../core/widgets/state_views.dart';
@@ -22,6 +23,16 @@ class SavedSchemesPage extends ConsumerStatefulWidget {
 
 /// 위젯의 편집·로딩 등 내부 상태.
 class _SavedSchemesPageState extends ConsumerState<SavedSchemesPage> {
+  String? _reminderHint;
+
+  Future<void> _syncReminders() async {
+    final outcome = await syncSavedSchemeReminders(ref);
+    if (!mounted) return;
+    setState(() {
+      _reminderHint = outcome == ReminderSyncOutcome.denied ? reminderPermissionDeniedMessage : null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(savedSchemeListProvider);
@@ -39,7 +50,7 @@ class _SavedSchemesPageState extends ConsumerState<SavedSchemesPage> {
             onRefresh: () async {
               ref.invalidate(savedSchemesProvider);
               await ref.read(savedSchemeListProvider.future);
-              await syncSavedSchemeReminders(ref);
+              await _syncReminders();
             },
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -49,12 +60,16 @@ class _SavedSchemesPageState extends ConsumerState<SavedSchemesPage> {
                   Card(
                     child: SwitchListTile(
                       title: const Text('접수·마감 알림'),
-                      subtitle: Text(_accent.savedReminderSubtitle),
+                      subtitle: Text(
+                        _reminderHint ?? _accent.savedReminderSubtitle,
+                        style: _reminderHint == null
+                            ? null
+                            : TextStyle(color: Theme.of(context).colorScheme.error),
+                      ),
                       value: remindersOn,
                       onChanged: (value) async {
                         await reminderPrefs.setEnabled(value);
-                        if (mounted) setState(() {});
-                        await syncSavedSchemeReminders(ref);
+                        await _syncReminders();
                       },
                     ),
                   ),

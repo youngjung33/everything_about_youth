@@ -1,4 +1,5 @@
 import '../../../core/notifications/deadline_notification_service.dart';
+import '../../../core/notifications/reminder_sync_outcome.dart';
 import '../domain/notice.dart';
 import '../domain/repositories/saved_notice_reminder_prefs_store.dart';
 
@@ -6,20 +7,21 @@ import '../domain/repositories/saved_notice_reminder_prefs_store.dart';
 const housingReminderScope = 'housing';
 
 /// 관심 공고 로컬 알림 동기화 규칙 (presentation·테스트 공용).
-Future<void> applySavedNoticeReminders({
+Future<ReminderSyncOutcome> applySavedNoticeReminders({
   required SavedNoticeReminderPrefsStore prefs,
   required DeadlineNotificationService service,
   required SavedNoticeList list,
 }) async {
   if (!prefs.enabled) {
     await service.cancelScope(housingReminderScope);
-    return;
+    return ReminderSyncOutcome.off;
   }
 
   final allowed = await service.requestPermission();
   if (!allowed) {
+    await prefs.setEnabled(false);
     await service.cancelScope(housingReminderScope);
-    return;
+    return ReminderSyncOutcome.denied;
   }
 
   final targets = [
@@ -32,4 +34,5 @@ Future<void> applySavedNoticeReminders({
       ),
   ];
   await service.syncSavedNotices(housingReminderScope, targets);
+  return ReminderSyncOutcome.synced;
 }

@@ -1,4 +1,5 @@
 import 'package:everything_about_youth/core/notifications/deadline_notification_service.dart';
+import 'package:everything_about_youth/core/notifications/reminder_sync_outcome.dart';
 import 'package:everything_about_youth/features/housing/domain/notice.dart';
 import 'package:everything_about_youth/features/housing/domain/repositories/saved_notice_reminder_prefs_store.dart';
 import 'package:everything_about_youth/features/housing/presentation/saved_notice_reminder_logic.dart';
@@ -61,9 +62,12 @@ void main() {
     expect(service.lastTargets, isEmpty);
   });
 
-  test('권한을 거절하면 그 섹션 알림을 지우고 sync 하지 않는다', () async {
+  test('권한을 거절하면 스위치를 끄고 그 섹션 알림을 지운다', () async {
+    final prefs = FakeReminderPrefs();
     final service = RecordingNotificationService()..allowPermission = false;
-    await applySavedNoticeReminders(prefs: FakeReminderPrefs(), service: service, list: _list(['n1']));
+    final outcome = await applySavedNoticeReminders(prefs: prefs, service: service, list: _list(['n1']));
+    expect(outcome, ReminderSyncOutcome.denied);
+    expect(prefs.enabled, isFalse);
     expect(service.permissionCalls, 1);
     expect(service.cancelledScopes, [housingReminderScope]);
     expect(service.lastScope, isNull);

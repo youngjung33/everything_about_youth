@@ -73,6 +73,24 @@ List<SchemeScheduleEvent> buildSchemeSchedule({
   return events;
 }
 
+/// 마감일이 없고 아직 시작 전이 아닌 제도. 없는 마감일은 만들지 않는다.
+List<SchemeSummary> standingSchemes({
+  required String today,
+  required Iterable<SchemeSummary> notices,
+}) {
+  if (_parseYmd(today) == null) return const [];
+
+  final standing = <SchemeSummary>[];
+  for (final notice in notices) {
+    final end = notice.applicationEnd;
+    if (end != null && end.isNotEmpty) continue;
+    final start = notice.applicationStart;
+    if (start != null && start.isNotEmpty && start.compareTo(today) > 0) continue;
+    standing.add(notice);
+  }
+  return standing;
+}
+
 DateTime? _parseYmd(String? value) {
   if (value == null || value.length < 10) return null;
   final y = int.tryParse(value.substring(0, 4));

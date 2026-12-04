@@ -1,4 +1,5 @@
 import '../../../core/notifications/deadline_notification_service.dart';
+import '../../../core/notifications/reminder_sync_outcome.dart';
 import '../domain/living_guide.dart';
 import '../domain/repositories/saved_guide_reminder_prefs_store.dart';
 
@@ -6,20 +7,21 @@ import '../domain/repositories/saved_guide_reminder_prefs_store.dart';
 const livingReminderScope = 'living';
 
 /// 관심 생활 안내 로컬 알림 동기화 규칙.
-Future<void> applySavedGuideReminders({
+Future<ReminderSyncOutcome> applySavedGuideReminders({
   required SavedGuideReminderPrefsStore prefs,
   required DeadlineNotificationService service,
   required SavedGuideList list,
 }) async {
   if (!prefs.enabled) {
     await service.cancelScope(livingReminderScope);
-    return;
+    return ReminderSyncOutcome.off;
   }
 
   final allowed = await service.requestPermission();
   if (!allowed) {
+    await prefs.setEnabled(false);
     await service.cancelScope(livingReminderScope);
-    return;
+    return ReminderSyncOutcome.denied;
   }
 
   final targets = [
@@ -32,4 +34,5 @@ Future<void> applySavedGuideReminders({
       ),
   ];
   await service.syncSavedNotices(livingReminderScope, targets);
+  return ReminderSyncOutcome.synced;
 }

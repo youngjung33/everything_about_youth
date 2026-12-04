@@ -1,7 +1,9 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../bootstrap/bootstrap_task.dart';
+import 'week_deadline.dart';
 
 /// 홈 화면에 보이는 서비스 카드 정보
 class FeatureEntry {
@@ -43,4 +45,7 @@ abstract class FeatureModule {
   /// 앱이 시작할 때 이 서비스가 끝내 둘 작업.
   /// 필수(critical) 작업이 실패하면 앱 전체가 아니라 **이 서비스만** 사용할 수 없는 상태가 된다.
   List<BootstrapTask> get bootstrapTasks => const [];
+
+  /// 홈의 이번 주 마감. 일정 화면이 없는 서비스는 비어 있는 스냅샷을 반환한다.
+  WeekDeadlineSnapshot loadWeekDeadlines(WidgetRef _) => const WeekDeadlineSnapshot();
 }

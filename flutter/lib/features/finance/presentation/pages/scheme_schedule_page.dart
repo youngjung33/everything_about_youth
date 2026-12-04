@@ -40,6 +40,7 @@ class _SchemeSchedulePageState extends ConsumerState<SchemeSchedulePage> {
         ),
         data: (data) {
           final events = buildSchemeSchedule(today: data.today, mode: _mode, notices: data.items);
+          final standing = standingSchemes(today: data.today, notices: data.items);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -54,7 +55,7 @@ class _SchemeSchedulePageState extends ConsumerState<SchemeSchedulePage> {
                   onSelectionChanged: (next) => setState(() => _mode = next.first),
                 ),
               ),
-              if (events.isEmpty)
+              if (events.isEmpty && standing.isEmpty)
                 Expanded(
                   child: EmptyView(
                     message: ServiceAccent.finance.scheduleEmptyMessage,
@@ -63,48 +64,59 @@ class _SchemeSchedulePageState extends ConsumerState<SchemeSchedulePage> {
                 )
               else
                 Expanded(
-                  child: ListView.builder(
+                  child: ListView(
                     padding: const EdgeInsets.all(16),
-                    itemCount: events.length,
-                    itemBuilder: (context, index) {
-                      final event = events[index];
-                      final showDateHeader = index == 0 || events[index - 1].date != event.date;
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (showDateHeader) ...[
-                            if (index > 0) const SizedBox(height: 12),
-                            Text(
-                              formatDate(event.date),
-                              style: textTheme.titleSmall?.copyWith(fontWeight: AppFonts.bold),
-                            ),
-                            const SizedBox(height: 8),
-                          ],
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              SizedBox(
-                                width: 88,
-                                child: Text(
-                                  event.kindLabel,
-                                  style: textTheme.labelLarge?.copyWith(
-                                    color: Theme.of(context).colorScheme.primary,
-                                    fontWeight: AppFonts.bold,
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                child: SchemeCard(
-                                  scheme: event.notice,
-                                  onTap: () => context.push(FinanceRoutes.scheme(event.notice.id)),
-                                ),
-                              ),
-                            ],
+                    children: [
+                      for (var index = 0; index < events.length; index++) ...[
+                        if (index == 0 || events[index - 1].date != events[index].date) ...[
+                          if (index > 0) const SizedBox(height: 12),
+                          Text(
+                            formatDate(events[index].date),
+                            style: textTheme.titleSmall?.copyWith(fontWeight: AppFonts.bold),
                           ),
                           const SizedBox(height: 8),
                         ],
-                      );
-                    },
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(
+                              width: 88,
+                              child: Text(
+                                events[index].kindLabel,
+                                style: textTheme.labelLarge?.copyWith(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  fontWeight: AppFonts.bold,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: SchemeCard(
+                                scheme: events[index].notice,
+                                onTap: () => context.push(FinanceRoutes.scheme(events[index].notice.id)),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      if (standing.isNotEmpty) ...[
+                        if (events.isNotEmpty) const SizedBox(height: 16),
+                        Text('상시 신청', style: textTheme.titleSmall?.copyWith(fontWeight: AppFonts.bold)),
+                        const SizedBox(height: 4),
+                        Text(
+                          '접수 마감일이 없는 제도입니다.',
+                          style: textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                        ),
+                        const SizedBox(height: 8),
+                        for (final scheme in standing) ...[
+                          SchemeCard(
+                            scheme: scheme,
+                            onTap: () => context.push(FinanceRoutes.scheme(scheme.id)),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                      ],
+                    ],
                   ),
                 ),
             ],

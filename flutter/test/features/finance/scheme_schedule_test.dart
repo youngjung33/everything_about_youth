@@ -19,6 +19,41 @@ SchemeSummary _program({required String id, String? start, String? end}) => Sche
 );
 
 void main() {
+  test('오늘 날짜가 잘못되면 상시 목록은 비어 있다', () {
+    final standing = standingSchemes(
+      today: '어제',
+      notices: [_program(id: 'a')],
+    );
+    expect(standing, isEmpty);
+  });
+
+  test('마감일이 있으면 상시 목록에서 뺀다', () {
+    final standing = standingSchemes(
+      today: '2026-10-12',
+      notices: [_program(id: 'a', start: '2026-01-01', end: '2026-12-31')],
+    );
+    expect(standing, isEmpty);
+  });
+
+  test('시작 전이고 마감이 없는 제도는 상시에서 뺀다', () {
+    final standing = standingSchemes(
+      today: '2026-10-12',
+      notices: [_program(id: 'a', start: '2026-11-01')],
+    );
+    expect(standing, isEmpty);
+  });
+
+  test('마감일이 없는 진행 중 제도는 상시로 남긴다', () {
+    final standing = standingSchemes(
+      today: '2026-10-12',
+      notices: [
+        _program(id: 'dream', start: '2024-02-21'),
+        _program(id: 'always'),
+      ],
+    );
+    expect(standing.map((e) => e.id), ['dream', 'always']);
+  });
+
   test('이번 주 접수 마감·시작을 날짜순으로 모은다', () {
     final events = buildSchemeSchedule(
       today: '2026-10-12',

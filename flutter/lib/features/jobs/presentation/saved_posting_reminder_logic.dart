@@ -1,4 +1,5 @@
 import '../../../core/notifications/deadline_notification_service.dart';
+import '../../../core/notifications/reminder_sync_outcome.dart';
 import '../domain/job_posting.dart';
 import '../domain/repositories/saved_posting_reminder_prefs_store.dart';
 
@@ -6,20 +7,21 @@ import '../domain/repositories/saved_posting_reminder_prefs_store.dart';
 const jobsReminderScope = 'jobs';
 
 /// 관심 채용 로컬 알림 동기화 규칙.
-Future<void> applySavedPostingReminders({
+Future<ReminderSyncOutcome> applySavedPostingReminders({
   required SavedPostingReminderPrefsStore prefs,
   required DeadlineNotificationService service,
   required SavedPostingList list,
 }) async {
   if (!prefs.enabled) {
     await service.cancelScope(jobsReminderScope);
-    return;
+    return ReminderSyncOutcome.off;
   }
 
   final allowed = await service.requestPermission();
   if (!allowed) {
+    await prefs.setEnabled(false);
     await service.cancelScope(jobsReminderScope);
-    return;
+    return ReminderSyncOutcome.denied;
   }
 
   final targets = [
@@ -32,4 +34,5 @@ Future<void> applySavedPostingReminders({
       ),
   ];
   await service.syncSavedNotices(jobsReminderScope, targets);
+  return ReminderSyncOutcome.synced;
 }

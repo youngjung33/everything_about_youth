@@ -1,4 +1,5 @@
 import '../../../core/notifications/deadline_notification_service.dart';
+import '../../../core/notifications/reminder_sync_outcome.dart';
 import '../domain/finance_scheme.dart';
 import '../domain/repositories/saved_scheme_reminder_prefs_store.dart';
 
@@ -6,20 +7,21 @@ import '../domain/repositories/saved_scheme_reminder_prefs_store.dart';
 const financeReminderScope = 'finance';
 
 /// 관심 제도 로컬 알림 동기화 규칙.
-Future<void> applySavedSchemeReminders({
+Future<ReminderSyncOutcome> applySavedSchemeReminders({
   required SavedSchemeReminderPrefsStore prefs,
   required DeadlineNotificationService service,
   required SavedSchemeList list,
 }) async {
   if (!prefs.enabled) {
     await service.cancelScope(financeReminderScope);
-    return;
+    return ReminderSyncOutcome.off;
   }
 
   final allowed = await service.requestPermission();
   if (!allowed) {
+    await prefs.setEnabled(false);
     await service.cancelScope(financeReminderScope);
-    return;
+    return ReminderSyncOutcome.denied;
   }
 
   final targets = [
@@ -32,4 +34,5 @@ Future<void> applySavedSchemeReminders({
       ),
   ];
   await service.syncSavedNotices(financeReminderScope, targets);
+  return ReminderSyncOutcome.synced;
 }

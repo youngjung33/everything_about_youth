@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/bootstrap/bootstrap_task.dart';
 import '../../core/feature/feature_module.dart';
+import '../../core/feature/week_deadline.dart';
 import 'presentation/bootstrap_tasks.dart';
+import 'presentation/jobs_week_deadlines.dart';
 import 'presentation/jobs_routes.dart';
 import 'presentation/pages/posting_detail_page.dart';
 import 'presentation/pages/posting_list_page.dart';
@@ -53,4 +56,7 @@ class JobsModule extends FeatureModule {
 
   @override
   List<BootstrapTask> get bootstrapTasks => _bootstrapTasks ?? jobsBootstrapTasks;
+
+  @override
+  WeekDeadlineSnapshot loadWeekDeadlines(WidgetRef ref) => watchJobsWeekDeadlines(ref, section: entry.title);
 }

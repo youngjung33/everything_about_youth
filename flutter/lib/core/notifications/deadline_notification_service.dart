@@ -312,12 +312,13 @@ class LocalDeadlineNotificationService implements DeadlineNotificationService {
 }
 
 /// 웹 등 알림 미지원 환경. 호출은 받고 예약은 하지 않는다.
+/// 권한 창이 없으므로 거절로 보지 않는다. 관심 스위치가 꺼지지 않게 한다.
 class NoopDeadlineNotificationService implements DeadlineNotificationService {
   @override
   Future<void> initialize({void Function(String payload)? onOpenNotice}) async {}
 
   @override
-  Future<bool> requestPermission() async => false;
+  Future<bool> requestPermission() async => true;
 
   @override
   Future<void> cancelScope(String scope) async {}

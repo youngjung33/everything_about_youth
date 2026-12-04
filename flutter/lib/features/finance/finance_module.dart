@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/bootstrap/bootstrap_task.dart';
 import '../../core/feature/feature_module.dart';
+import '../../core/feature/week_deadline.dart';
 import 'presentation/bootstrap_tasks.dart';
+import 'presentation/finance_week_deadlines.dart';
 import 'presentation/finance_routes.dart';
 import 'presentation/pages/scheme_detail_page.dart';
 import 'presentation/pages/scheme_list_page.dart';
@@ -53,4 +56,8 @@ class FinanceModule extends FeatureModule {
 
   @override
   List<BootstrapTask> get bootstrapTasks => _bootstrapTasks ?? financeBootstrapTasks;
+
+  @override
+  WeekDeadlineSnapshot loadWeekDeadlines(WidgetRef ref) =>
+      watchFinanceWeekDeadlines(ref, section: entry.title);
 }

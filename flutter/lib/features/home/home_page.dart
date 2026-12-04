@@ -12,7 +12,9 @@ import '../../core/theme/app_fonts.dart';
 
 /// 서비스 첫 화면. 켜져 있는 서비스를 카드로 보여준다.
 class HomePage extends ConsumerWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, this.agenda});
+
+  final Widget? agenda; // 이번 주 마감. 앱 조립부가 넣는다.
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -40,6 +42,10 @@ class HomePage extends ConsumerWidget {
                 ServiceCopy.homeDisclaimer,
                 style: textTheme.bodySmall?.copyWith(color: scheme.outline),
               ),
+              if (agenda != null) ...[
+                const SizedBox(height: 20),
+                agenda!,
+              ],
               const SizedBox(height: 28),
               Text('이용 가능한 서비스', style: textTheme.titleSmall?.copyWith(fontWeight: AppFonts.bold)),
               const SizedBox(height: 12),

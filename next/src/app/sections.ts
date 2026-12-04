@@ -30,7 +30,7 @@ export const SECTIONS: Section[] = [
   {
     id: "finance",
     title: "청년 주거·자금",
-    description: "전세·보증금·청약저축 등 주거 자금 제도. Flutter 앱·API·관리자 수집(sync).",
+    description: "전세·보증금·청약저축 등 주거 자금 제도를 모아 보고, 내 조건으로 신청 가능 여부를 확인합니다.",
     href: FINANCE_BASE,
   },
   {

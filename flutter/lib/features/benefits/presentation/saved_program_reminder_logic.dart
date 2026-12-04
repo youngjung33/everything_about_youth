@@ -1,4 +1,5 @@
 import '../../../core/notifications/deadline_notification_service.dart';
+import '../../../core/notifications/reminder_sync_outcome.dart';
 import '../domain/benefit_program.dart';
 import '../domain/repositories/saved_program_reminder_prefs_store.dart';
 
@@ -6,20 +7,21 @@ import '../domain/repositories/saved_program_reminder_prefs_store.dart';
 const benefitsReminderScope = 'benefits';
 
 /// 관심 정책 로컬 알림 동기화 규칙.
-Future<void> applySavedProgramReminders({
+Future<ReminderSyncOutcome> applySavedProgramReminders({
   required SavedProgramReminderPrefsStore prefs,
   required DeadlineNotificationService service,
   required SavedProgramList list,
 }) async {
   if (!prefs.enabled) {
     await service.cancelScope(benefitsReminderScope);
-    return;
+    return ReminderSyncOutcome.off;
   }
 
   final allowed = await service.requestPermission();
   if (!allowed) {
+    await prefs.setEnabled(false);
     await service.cancelScope(benefitsReminderScope);
-    return;
+    return ReminderSyncOutcome.denied;
   }
 
   final targets = [
@@ -32,4 +34,5 @@ Future<void> applySavedProgramReminders({
       ),
   ];
   await service.syncSavedNotices(benefitsReminderScope, targets);
+  return ReminderSyncOutcome.synced;
 }

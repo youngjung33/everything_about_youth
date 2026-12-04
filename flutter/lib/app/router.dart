@@ -8,6 +8,7 @@ import '../core/layout/app_scaffold.dart';
 import '../core/layout/app_top_bar.dart';
 import '../core/layout/centered_scroll_view.dart';
 import '../features/home/home_page.dart';
+import 'week_agenda.dart';
 import '../core/legal/legal_paths.dart';
 import '../features/legal/open_source_licenses_page.dart';
 import '../features/legal/privacy_policy_page.dart';
@@ -150,7 +151,7 @@ GoRouter buildRouter({
       ShellRoute(
         builder: (context, state, child) => AppShell(location: state.uri.path, child: child),
         routes: [
-          GoRoute(path: '/', builder: (context, state) => const HomePage()),
+          GoRoute(path: '/', builder: (context, state) => const HomePage(agenda: WeekAgenda())),
           GoRoute(path: LegalPaths.privacy, builder: (context, state) => const PrivacyPolicyPage()),
           GoRoute(path: LegalPaths.terms, builder: (context, state) => const TermsPage()),
           GoRoute(path: LegalPaths.licenses, builder: (context, state) => const OpenSourceLicensesPage()),

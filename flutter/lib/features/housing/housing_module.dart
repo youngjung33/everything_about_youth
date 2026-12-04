@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/bootstrap/bootstrap_task.dart';
 import '../../core/feature/feature_module.dart';
+import '../../core/feature/week_deadline.dart';
 import 'presentation/bootstrap_tasks.dart';
+import 'presentation/housing_week_deadlines.dart';
 import 'presentation/housing_routes.dart';
 import 'presentation/pages/notice_detail_page.dart';
 import 'presentation/pages/notice_list_page.dart';
@@ -51,4 +54,8 @@ class HousingModule extends FeatureModule {
 
   @override
   List<BootstrapTask> get bootstrapTasks => _bootstrapTasks ?? housingBootstrapTasks;
+
+  @override
+  WeekDeadlineSnapshot loadWeekDeadlines(WidgetRef ref) =>
+      watchHousingWeekDeadlines(ref, section: entry.title);
 }
