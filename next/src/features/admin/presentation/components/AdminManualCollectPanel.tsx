@@ -83,7 +83,7 @@ export function AdminManualCollectPanel(props: { lastRuns: Record<string, Collec
             <div>
               <p className="admin-collect__label">{target.label}</p>
               <p className="hint">
-                {formatCollectRun(props.lastRuns[target.id] ?? { finishedAt: null, status: null, fetched: null })}
+                {formatCollectRun(props.lastRuns[target.id] ?? { finishedAt: null, status: null, fetched: null, error: null })}
               </p>
               {messages[target.id] ? <p className="hint">{messages[target.id]}</p> : null}
             </div>

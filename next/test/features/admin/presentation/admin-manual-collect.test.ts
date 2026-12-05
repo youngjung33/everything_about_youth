@@ -17,13 +17,31 @@ describe("수동 수집 권한", () => {
 
 describe("수동 수집 마지막 실행", () => {
   it("끝난 실행이 없으면 이력을 거절한다", () => {
-    expect(latestCollectRun([])).toEqual({ finishedAt: null, status: null, fetched: null });
+    expect(latestCollectRun([])).toEqual({ finishedAt: null, status: null, fetched: null, error: null });
     expect(latestCollectRun([{ finishedAt: null, status: "running", fetchedCount: 0 }])).toEqual({
       finishedAt: null,
       status: null,
       fetched: null,
+      error: null,
     });
     expect(formatCollectRun(latestCollectRun([]))).toBe("아직 수집 이력이 없습니다.");
+  });
+
+  it("실패 이유가 비어 있으면 오류 문장을 붙이지 않는다", () => {
+    const run = latestCollectRun([
+      { finishedAt: "2026-12-03T00:00:00.000Z", status: "failed", fetchedCount: 1, error: "  " },
+    ]);
+    expect(run.error).toBeNull();
+    expect(formatCollectRun(run)).not.toMatch(/·\s*$/);
+  });
+
+  it("실패 이유를 마지막 실행 문장에 붙인다", () => {
+    const run = latestCollectRun([
+      { finishedAt: "2026-12-02T00:00:00.000Z", status: "success", fetchedCount: 3, error: null },
+      { finishedAt: "2026-12-04T00:00:00.000Z", status: "failed", fetchedCount: 0, error: "인증키가 없습니다." },
+    ]);
+    expect(run.error).toBe("인증키가 없습니다.");
+    expect(formatCollectRun(run)).toContain("인증키가 없습니다.");
   });
 
   it("종료 시각이 가장 늦은 실행을 고른다", () => {
@@ -31,7 +49,7 @@ describe("수동 수집 마지막 실행", () => {
       { finishedAt: "2026-12-01T00:00:00.000Z", status: "failed", fetchedCount: 1 },
       { finishedAt: "2026-12-03T00:00:00.000Z", status: "success", fetchedCount: 4 },
     ]);
-    expect(run).toEqual({ finishedAt: "2026-12-03T00:00:00.000Z", status: "success", fetched: 4 });
+    expect(run).toEqual({ finishedAt: "2026-12-03T00:00:00.000Z", status: "success", fetched: 4, error: null });
     expect(formatCollectRun(run)).toContain("success");
     expect(formatCollectRun(run)).toContain("4건");
   });

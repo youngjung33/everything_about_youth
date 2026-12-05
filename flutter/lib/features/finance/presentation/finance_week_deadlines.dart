@@ -30,8 +30,11 @@ WeekDeadlineSnapshot watchFinanceWeekDeadlines(WidgetRef ref, {required String s
   if (async.isLoading) return const WeekDeadlineSnapshot(active: true, loading: true);
   if (async.hasError) return const WeekDeadlineSnapshot(active: true, failed: true);
   final data = async.requireValue;
+  final standing = standingSchemeCount(today: data.today, notices: data.items);
   return WeekDeadlineSnapshot(
     active: true,
     items: financeWeekDeadlines(today: data.today, items: data.items, section: section),
+    standingCount: standing,
+    standingRoute: standing > 0 ? FinanceRoutes.schedule : null,
   );
 }

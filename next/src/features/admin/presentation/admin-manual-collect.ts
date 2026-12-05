@@ -18,6 +18,7 @@ export interface CollectRunSlice {
   finishedAt: string | null; // 끝난 시각
   status: string; // 상태
   fetchedCount: number; // 가져온 건수
+  error?: string | null; // 실패 이유
 }
 
 /** 수동 수집 화면에 보여줄 마지막 실행 */
@@ -25,22 +26,25 @@ export interface CollectLastRun {
   finishedAt: string | null; // 가장 최근 종료 시각
   status: string | null; // 그 실행의 상태
   fetched: number | null; // 그 실행이 가져온 건수
+  error: string | null; // 실패 이유
 }
 
 /** 끝난 실행이 없으면 빈 값. 있으면 종료 시각이 가장 늦은 실행. */
 export function latestCollectRun(runs: readonly CollectRunSlice[]): CollectLastRun {
   const finished = runs.filter((run) => run.finishedAt);
-  if (finished.length === 0) return { finishedAt: null, status: null, fetched: null };
+  if (finished.length === 0) return { finishedAt: null, status: null, fetched: null, error: null };
   const top = [...finished].sort((a, b) => (b.finishedAt ?? "").localeCompare(a.finishedAt ?? ""))[0];
-  if (!top) return { finishedAt: null, status: null, fetched: null };
-  return { finishedAt: top.finishedAt, status: top.status, fetched: top.fetchedCount };
+  if (!top) return { finishedAt: null, status: null, fetched: null, error: null };
+  const error = top.error?.trim() ? top.error.trim() : null;
+  return { finishedAt: top.finishedAt, status: top.status, fetched: top.fetchedCount, error };
 }
 
 /** 마지막 실행을 화면 문장으로 만든다. */
 export function formatCollectRun(run: CollectLastRun): string {
   if (!run.finishedAt) return "아직 수집 이력이 없습니다.";
   const when = new Date(run.finishedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", hour12: false });
-  return `마지막 ${when} · ${run.status ?? "-"} · ${run.fetched ?? 0}건`;
+  const base = `마지막 ${when} · ${run.status ?? "-"} · ${run.fetched ?? 0}건`;
+  return run.error ? `${base} · ${run.error}` : base;
 }
 
 /** 최고 관리자 화면에서 한 번에 돌릴 다섯 섹션. */

@@ -91,6 +91,14 @@ List<SchemeSummary> standingSchemes({
   return standing;
 }
 
+/// 홈에 보여줄 상시 신청 건수. 없는 마감일은 만들지 않는다.
+int standingSchemeCount({
+  required String today,
+  required Iterable<SchemeSummary> notices,
+}) {
+  return standingSchemes(today: today, notices: notices).length;
+}
+
 DateTime? _parseYmd(String? value) {
   if (value == null || value.length < 10) return null;
   final y = int.tryParse(value.substring(0, 4));

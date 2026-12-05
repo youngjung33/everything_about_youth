@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ADMIN_ROLE_LABELS } from "../../domain/role";
 import type { AdminSessionView } from "../../application/use-cases/verify-admin-session";
-import { canOpenManualCollect } from "../../domain/permissions";
+import { canOpenFeatureFlags, canOpenManualCollect } from "../../domain/permissions";
 import { buildAdminSidebarSections, isAdminSidebarLinkActive } from "../admin-sidebar-nav";
 import { AdminLogoutButton } from "./AdminLogoutButton";
 
@@ -13,6 +13,7 @@ export function AdminSidebar(props: { session: AdminSessionView }) {
   const pathname = usePathname() ?? "";
   const sections = buildAdminSidebarSections(props.session.permissions, {
     manualCollect: canOpenManualCollect(props.session),
+    featureFlags: canOpenFeatureFlags(props.session),
   });
   const { loginId, role, isRoot } = props.session;
 

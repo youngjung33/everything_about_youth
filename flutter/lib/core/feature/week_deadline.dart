@@ -26,12 +26,16 @@ class WeekDeadlineSnapshot {
     this.loading = false,
     this.failed = false,
     this.active = false,
+    this.standingCount = 0,
+    this.standingRoute,
   });
 
   final List<WeekDeadline> items; // 이번 주 일정
   final bool loading; // 아직 불러오는 중
   final bool failed; // 이 서비스 일정을 읽지 못함
   final bool active; // 일정 화면이 있는 서비스
+  final int standingCount; // 마감 없는 상시 신청 건수
+  final String? standingRoute; // 상시 신청 목록 경로
 }
 
 /// 날짜가 없거나 제목이 비어 있는 줄은 버리고, 날짜·서비스·제목 순으로 정렬한다.

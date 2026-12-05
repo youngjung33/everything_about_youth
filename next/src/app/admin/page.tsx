@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { AdminPageShell } from "@/features/admin/presentation/components/AdminPageShell";
 import { guardDashboard, requireAdminSession } from "@/features/admin/presentation/admin-page-access";
-import { canOpenManualCollect } from "@/features/admin/domain/permissions";
+import { canOpenFeatureFlags, canOpenManualCollect } from "@/features/admin/domain/permissions";
 import { ADMIN_ROLE_LABELS } from "@/features/admin/domain/role";
 import { buildAdminSidebarSections } from "@/features/admin/presentation/admin-sidebar-nav";
-import { ADMIN_COLLECT_PATH } from "@/features/admin/presentation/routes";
+import { ADMIN_COLLECT_PATH, ADMIN_FEATURES_PATH } from "@/features/admin/presentation/routes";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +13,8 @@ export default async function AdminHomePage() {
   const session = await requireAdminSession();
   guardDashboard(session);
   const manualCollect = canOpenManualCollect(session);
-  const menuCount = buildAdminSidebarSections(session.permissions, { manualCollect }).reduce(
+  const featureFlags = canOpenFeatureFlags(session);
+  const menuCount = buildAdminSidebarSections(session.permissions, { manualCollect, featureFlags }).reduce(
     (n, s) => n + s.items.length,
     0,
   );
@@ -40,11 +41,18 @@ export default async function AdminHomePage() {
             <p className="admin-stat__value">{menuCount}개</p>
           </div>
         </div>
-        {manualCollect ? (
+        {manualCollect || featureFlags ? (
           <div className="btn-container">
-            <Link className="btn primary" href={ADMIN_COLLECT_PATH}>
-              지금 가져오기
-            </Link>
+            {manualCollect ? (
+              <Link className="btn primary" href={ADMIN_COLLECT_PATH}>
+                지금 가져오기
+              </Link>
+            ) : null}
+            {featureFlags ? (
+              <Link className="btn" href={ADMIN_FEATURES_PATH}>
+                서비스 켜기
+              </Link>
+            ) : null}
           </div>
         ) : null}
       </div>

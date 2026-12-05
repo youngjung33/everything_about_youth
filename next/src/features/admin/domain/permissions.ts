@@ -257,6 +257,11 @@ export function canOpenManualCollect(actor: { isRoot: boolean; role: AdminRole }
   return actor.isRoot || actor.role === "super";
 }
 
+/** 최고 관리자만 서비스 켜기·끄기 화면을 연다. */
+export function canOpenFeatureFlags(actor: { isRoot: boolean; role: AdminRole }): boolean {
+  return canOpenManualCollect(actor);
+}
+
 export function maxAccess(a: AccessLevel, b: AccessLevel): AccessLevel {
   return ACCESS_RANK[a] >= ACCESS_RANK[b] ? a : b;
 }

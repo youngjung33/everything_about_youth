@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ApplicantProfile } from "@/features/housing/domain/eligibility/applicant";
-import { evaluateEligibility } from "@/features/housing/domain/eligibility/evaluate";
+import { evaluateEligibility, HOUSING_UNJUDGED_NOTE } from "@/features/housing/domain/eligibility/evaluate";
 import { SUPPLY_RULES } from "@/features/housing/domain/eligibility/rules";
 import {
   CAR_LIMIT_WON,
@@ -22,6 +22,20 @@ const open = { applicationStart: "2026-10-01", applicationEnd: "2026-10-20" };
 function judge(supplyType: SupplyType, profile: ApplicantProfile) {
   return evaluateEligibility({ supplyType, ...open }, profile, today);
 }
+
+describe("판정에 넣지 않는 기준", () => {
+  it("내 조건이 비어 있어도 빠지는 기준을 안내한다", () => {
+    const notes = judge("happy_housing", {}).notes.join(" ");
+    expect(notes).toContain("순위·배점");
+    expect(notes).toContain("납입횟수");
+    expect(notes).toContain(HOUSING_UNJUDGED_NOTE);
+  });
+
+  it("신청 가능이어도 빠지는 기준을 안내한다", () => {
+    const notes = judge("public_sale", { age: 30, isHomeless: true, hasSubscriptionAccount: true }).notes.join(" ");
+    expect(notes).toContain(HOUSING_UNJUDGED_NOTE);
+  });
+});
 
 describe("기준표 (LH·마이홈 공고 수치와 대조)", () => {
   it("기준 연도와 표 길이", () => {

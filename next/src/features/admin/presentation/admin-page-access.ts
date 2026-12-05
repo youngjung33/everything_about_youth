@@ -4,6 +4,7 @@ import {
   type AdminSyncSection,
   canOpenAccountsPage,
   canOpenDashboard,
+  canOpenFeatureFlags,
   canOpenManualCollect,
   canOpenPasswordSelf,
   canOpenSyncPage,
@@ -41,6 +42,11 @@ export function guardSyncPage(session: AdminSessionView, section: AdminSyncSecti
 /** 최고 관리자가 아니면 수동 수집 화면을 열지 않는다. */
 export function guardManualCollect(session: AdminSessionView): void {
   if (!canOpenManualCollect(session)) redirect(ADMIN_BASE);
+}
+
+/** 최고 관리자가 아니면 서비스 켜기 화면을 열지 않는다. */
+export function guardFeatureFlags(session: AdminSessionView): void {
+  if (!canOpenFeatureFlags(session)) redirect(ADMIN_BASE);
 }
 
 /** 수집 화면용 플래그 */

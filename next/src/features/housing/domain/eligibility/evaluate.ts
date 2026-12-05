@@ -22,6 +22,10 @@ export interface EligibilityResult {
   notes: string[]; // notes
 }
 
+/** 일반 자격 판정이 다루지 않는 기준. 법적 단정이 아니라 안내 문장이다. */
+export const HOUSING_UNJUDGED_NOTE =
+  "이번 판정에 넣지 않은 기준: 순위·배점, 거주지 우선공급, 특별공급의 소득·자산, 청약통장 가입기간·납입횟수. 공고문이 우선합니다.";
+
 /** 도메인 type: GroupState. */
 type GroupState = "yes" | "no" | "unknown";
 
@@ -148,6 +152,7 @@ export function evaluateEligibility(
 ): EligibilityResult {
   const rule = SUPPLY_RULES[notice.supplyType];
   const notes = rule.alwaysCheck ? [rule.alwaysCheck] : [];
+  notes.push(HOUSING_UNJUDGED_NOTE);
   if (rule.money || rule.groupMoney) {
     notes.push(`${STANDARDS_YEAR}년 적용 소득·자산 기준표로 판정했습니다. 공고문의 기준이 우선합니다.`);
   }

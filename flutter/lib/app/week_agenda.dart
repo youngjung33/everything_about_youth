@@ -27,21 +27,29 @@ class WeekAgenda extends ConsumerWidget {
     ]);
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    if (loading && merged.isEmpty) {
+    final standingCount = snapshots.fold<int>(0, (sum, snapshot) => sum + snapshot.standingCount);
+    if (loading && merged.isEmpty && standingCount == 0) {
       return Text('이번 주 마감을 불러오는 중', style: TextStyle(color: scheme.onSurfaceVariant));
     }
-    if (!loading && failed == snapshots.length && merged.isEmpty) {
+    if (!loading && failed == snapshots.length && merged.isEmpty && standingCount == 0) {
       return Text('이번 주 마감을 불러오지 못했습니다.', style: TextStyle(color: scheme.error));
     }
 
     final shown = merged.take(_visibleLimit).toList();
+    final standingRoutes = {
+      for (final snapshot in snapshots)
+        if (snapshot.standingCount > 0 && snapshot.standingRoute != null) snapshot.standingRoute!,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('이번 주 마감', style: textTheme.titleSmall?.copyWith(fontWeight: AppFonts.bold)),
         const SizedBox(height: 8),
         if (shown.isEmpty)
-          Text('이번 주 접수 시작·마감이 없습니다.', style: TextStyle(color: scheme.onSurfaceVariant))
+          Text(
+            loading ? '이번 주 마감을 불러오는 중' : '이번 주 접수 시작·마감이 없습니다.',
+            style: TextStyle(color: scheme.onSurfaceVariant),
+          )
         else
           for (final item in shown)
             Card(
@@ -56,6 +64,14 @@ class WeekAgenda extends ConsumerWidget {
           Text(
             '외 ${merged.length - shown.length}건은 각 서비스 일정에서 볼 수 있습니다.',
             style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        if (standingCount > 0)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: standingRoutes.length == 1 ? () => context.push(standingRoutes.single) : null,
+              child: Text('상시 신청 $standingCount건'),
+            ),
           ),
       ],
     );
