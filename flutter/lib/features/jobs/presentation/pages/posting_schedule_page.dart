@@ -7,6 +7,7 @@ import '../../../../core/format/format.dart';
 import '../../../../core/layout/app_scaffold.dart';
 import '../../../../core/layout/app_top_bar.dart';
 import '../../../../core/theme/app_fonts.dart';
+import '../../../../core/widgets/missing_deadline_section.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../providers.dart';
 import '../../domain/posting_schedule.dart';
@@ -40,6 +41,7 @@ class _PostingSchedulePageState extends ConsumerState<PostingSchedulePage> {
         ),
         data: (data) {
           final events = buildPostingSchedule(today: data.today, mode: _mode, notices: data.items);
+          final undated = postingsWithoutDeadline(today: data.today, notices: data.items);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -54,7 +56,7 @@ class _PostingSchedulePageState extends ConsumerState<PostingSchedulePage> {
                   onSelectionChanged: (next) => setState(() => _mode = next.first),
                 ),
               ),
-              if (events.isEmpty)
+              if (events.isEmpty && undated.isEmpty)
                 Expanded(
                   child: EmptyView(
                     message: ServiceAccent.jobs.scheduleEmptyMessage,
@@ -65,8 +67,23 @@ class _PostingSchedulePageState extends ConsumerState<PostingSchedulePage> {
                 Expanded(
                   child: ListView.builder(
                     padding: const EdgeInsets.all(16),
-                    itemCount: events.length,
+                    itemCount: events.length + (undated.isEmpty ? 0 : 1),
                     itemBuilder: (context, index) {
+                      if (index == events.length) {
+                        return MissingDeadlineSection(
+                          showGap: events.isNotEmpty,
+                          children: [
+                            for (final posting in undated)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: PostingCard(
+                                  posting: posting,
+                                  onTap: () => context.push(JobsRoutes.posting(posting.id)),
+                                ),
+                              ),
+                          ],
+                        );
+                      }
                       final event = events[index];
                       final showDateHeader = index == 0 || events[index - 1].date != event.date;
                       return Column(

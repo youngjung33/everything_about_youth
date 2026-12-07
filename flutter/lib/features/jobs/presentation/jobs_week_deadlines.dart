@@ -30,8 +30,12 @@ WeekDeadlineSnapshot watchJobsWeekDeadlines(WidgetRef ref, {required String sect
   if (async.isLoading) return const WeekDeadlineSnapshot(active: true, loading: true);
   if (async.hasError) return const WeekDeadlineSnapshot(active: true, failed: true);
   final data = async.requireValue;
+  final undated = postingsWithoutDeadline(today: data.today, notices: data.items).length;
   return WeekDeadlineSnapshot(
     active: true,
     items: jobsWeekDeadlines(today: data.today, items: data.items, section: section),
+    standingCount: undated,
+    standingRoute: undated > 0 ? JobsRoutes.schedule : null,
+    standingLabel: undatedHomeLabel(section: section, count: undated),
   );
 }

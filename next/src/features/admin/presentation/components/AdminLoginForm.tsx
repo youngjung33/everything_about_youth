@@ -37,7 +37,7 @@ export function AdminLoginForm(props: { nextPath: string }) {
   }
 
   return (
-    <form className="filters" onSubmit={submit}>
+    <form className="admin-login-form" onSubmit={submit}>
       <label className="field">
         <span>아이디</span>
         <input

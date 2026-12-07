@@ -30,8 +30,12 @@ WeekDeadlineSnapshot watchLivingWeekDeadlines(WidgetRef ref, {required String se
   if (async.isLoading) return const WeekDeadlineSnapshot(active: true, loading: true);
   if (async.hasError) return const WeekDeadlineSnapshot(active: true, failed: true);
   final data = async.requireValue;
+  final undated = guidesWithoutDeadline(today: data.today, guides: data.items).length;
   return WeekDeadlineSnapshot(
     active: true,
     items: livingWeekDeadlines(today: data.today, items: data.items, section: section),
+    standingCount: undated,
+    standingRoute: undated > 0 ? LivingRoutes.schedule : null,
+    standingLabel: undatedHomeLabel(section: section, count: undated),
   );
 }

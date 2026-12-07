@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ADMIN_SYNC_SECTIONS, canOpenManualCollect } from "@/features/admin/domain/permissions";
-import { formatCollectRun, latestCollectRun, MANUAL_COLLECT_TARGETS } from "@/features/admin/presentation/admin-manual-collect";
+import { collectSourceLines, formatCollectRun, latestCollectRun, MANUAL_COLLECT_TARGETS } from "@/features/admin/presentation/admin-manual-collect";
 
 describe("수동 수집 권한", () => {
   it("조회·수집실행·관리자 등급은 수동 수집을 거절한다", () => {
@@ -52,6 +52,54 @@ describe("수동 수집 마지막 실행", () => {
     expect(run).toEqual({ finishedAt: "2026-12-03T00:00:00.000Z", status: "success", fetched: 4, error: null });
     expect(formatCollectRun(run)).toContain("success");
     expect(formatCollectRun(run)).toContain("4건");
+  });
+});
+
+describe("소스별 마지막 실행", () => {
+  it("끝난 실행이 없으면 소스 이력을 거절한다", () => {
+    expect(collectSourceLines("housing", [])).toEqual([]);
+    expect(
+      collectSourceLines("housing", [{ source: "lh", finishedAt: null, status: "running", fetchedCount: 0 }]),
+    ).toEqual([]);
+  });
+
+  it("소스 id 가 없으면 줄을 거절한다", () => {
+    expect(
+      collectSourceLines("housing", [
+        { finishedAt: "2026-12-04T00:00:00.000Z", status: "success", fetchedCount: 1 },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("등록되지 않은 소스 이름은 id 로 남긴다", () => {
+    const lines = collectSourceLines("jobs", [
+      { source: "mystery", finishedAt: "2026-12-04T00:00:00.000Z", status: "failed", fetchedCount: 0, error: "끊김" },
+    ]);
+    expect(lines[0]?.label).toBe("mystery");
+    expect(lines[0]?.line).toContain("끊김");
+  });
+
+  it("성공한 소스가 건너뛴 소스의 실패 이유를 지우지 않는다", () => {
+    const lines = collectSourceLines("jobs", [
+      { source: "curated", finishedAt: "2026-12-05T00:00:00.000Z", status: "success", fetchedCount: 4, error: null },
+      {
+        source: "work24",
+        finishedAt: "2026-12-04T00:00:00.000Z",
+        status: "skipped",
+        fetchedCount: 0,
+        error: "JOBS_WORK24_API_KEY 가 설정되지 않았습니다.",
+      },
+    ]);
+    expect(lines).toHaveLength(2);
+    expect(lines.map((line) => line.line).join("\n")).toContain("JOBS_WORK24_API_KEY");
+  });
+
+  it("고용24 이름을 마지막 실행에 붙인다", () => {
+    const lines = collectSourceLines("jobs", [
+      { source: "work24", finishedAt: "2026-12-04T00:00:00.000Z", status: "success", fetchedCount: 2 },
+    ]);
+    expect(lines[0]?.label).toBe("고용24 채용");
+    expect(lines[0]?.line).toContain("2건");
   });
 });
 

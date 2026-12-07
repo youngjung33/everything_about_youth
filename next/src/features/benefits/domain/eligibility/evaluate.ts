@@ -24,6 +24,10 @@ export interface EligibilityResult {
   notes: string[]; // notes
 }
 
+/** 일반 자격 판정이 다루지 않는 기준. 법적 단정이 아니라 안내 문장이다. */
+export const BENEFITS_UNJUDGED_NOTE =
+  "이번 판정에 넣지 않은 기준: 학력·재학, 가구 유형, 사업자·업력, 필요 서류. 기관 안내가 우선합니다.";
+
 /** 도메인 interface: Outcome. */
 interface Outcome {
   fails: string[]; // fails
@@ -62,6 +66,7 @@ export function evaluateEligibility(
 ): EligibilityResult {
   const rule = CATEGORY_RULES[program.categoryId];
   const notes = rule.alwaysCheck ? [rule.alwaysCheck] : [];
+  notes.push(BENEFITS_UNJUDGED_NOTE);
   if (rule.incomePercent) {
     notes.push(`${STANDARDS_YEAR}년 도시근로자 소득 기준표로 판정했습니다. 세부 조건은 기관 공식 안내가 우선합니다.`);
   }

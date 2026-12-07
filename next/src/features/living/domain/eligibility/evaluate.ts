@@ -21,6 +21,10 @@ export interface EligibilityResult {
   notes: string[]; // 절차별 alwaysCheck 안내
 }
 
+/** 참고 판정이 다루지 않는 기준. 법적 단정이 아니라 안내 문장이다. */
+export const LIVING_UNJUDGED_NOTE =
+  "이번 판정에 넣지 않은 기준: 필요 서류, 관할 기관 절차. 기관 안내가 우선합니다.";
+
 /**
  * 생활·행정 안내와 신청자 조건으로 신청 가능 여부를 판정한다. (순수 함수)
  *  - 하나라도 명확히 불충족 → ineligible
@@ -34,6 +38,7 @@ export function evaluateEligibility(
 ): EligibilityResult {
   const rule = PRODUCT_TYPE_RULES[program.procedureTypeId]; // 절차 유형별 규칙
   const notes = rule.alwaysCheck ? [rule.alwaysCheck] : []; // 상세 notes 로 내려갈 고정 안내
+  notes.push(LIVING_UNJUDGED_NOTE);
   const fails: string[] = []; // ineligible 사유
   const unknowns: string[] = []; // check 사유(입력 부족 등)
 

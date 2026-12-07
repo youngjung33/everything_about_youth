@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../bootstrap/bootstrap_task.dart';
+import 'saved_home.dart';
 import 'week_deadline.dart';
 
 /// 홈 화면에 보이는 서비스 카드 정보
@@ -48,4 +49,7 @@ abstract class FeatureModule {
 
   /// 홈의 이번 주 마감. 일정 화면이 없는 서비스는 비어 있는 스냅샷을 반환한다.
   WeekDeadlineSnapshot loadWeekDeadlines(WidgetRef _) => const WeekDeadlineSnapshot();
+
+  /// 홈의 관심 건수. 관심 화면이 없는 서비스는 비어 있는 스냅샷을 반환한다.
+  SavedHomeSnapshot loadSaved(WidgetRef _) => const SavedHomeSnapshot();
 }

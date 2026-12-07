@@ -20,6 +20,10 @@ export interface EligibilityResult {
   notes: string[]; // notes
 }
 
+/** 일반 자격 판정이 다루지 않는 기준. 법적 단정이 아니라 안내 문장이다. */
+export const JOBS_UNJUDGED_NOTE =
+  "이번 판정에 넣지 않은 기준: 학력, 경력, 가점, 전형 일정. 공고문이 우선합니다.";
+
 /**
  * 채용 공고와 신청자 조건으로 신청 가능 여부를 판정한다. (순수 함수)
  *  - 하나라도 명확히 불충족 → ineligible
@@ -33,6 +37,7 @@ export function evaluateEligibility(
 ): EligibilityResult {
   const rule = HIRE_TYPE_RULES[program.hireTypeId];
   const notes = rule.alwaysCheck ? [rule.alwaysCheck] : [];
+  notes.push(JOBS_UNJUDGED_NOTE);
   const fails: string[] = [];
   const unknowns: string[] = [];
 

@@ -3,9 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
-  formatCollectRun,
   MANUAL_COLLECT_TARGETS,
-  type CollectLastRun,
+  type CollectSourceLine,
   type ManualCollectTarget,
 } from "../admin-manual-collect";
 
@@ -33,7 +32,7 @@ async function postCollect(target: ManualCollectTarget): Promise<string> {
 }
 
 /** 최고 관리자가 섹션별·전체 수집 API 를 호출하는 버튼. */
-export function AdminManualCollectPanel(props: { lastRuns: Record<string, CollectLastRun> }) {
+export function AdminManualCollectPanel(props: { sourceLines: Record<string, CollectSourceLine[]> }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [messages, setMessages] = useState<Record<string, string>>({});
@@ -82,9 +81,15 @@ export function AdminManualCollectPanel(props: { lastRuns: Record<string, Collec
           <li key={target.id} className="admin-collect__row">
             <div>
               <p className="admin-collect__label">{target.label}</p>
-              <p className="hint">
-                {formatCollectRun(props.lastRuns[target.id] ?? { finishedAt: null, status: null, fetched: null, error: null })}
-              </p>
+              {(props.sourceLines[target.id] ?? []).length === 0 ? (
+                <p className="hint">아직 수집 이력이 없습니다.</p>
+              ) : (
+                (props.sourceLines[target.id] ?? []).map((line) => (
+                  <p key={line.source} className="hint">
+                    {line.label} · {line.line}
+                  </p>
+                ))
+              )}
               {messages[target.id] ? <p className="hint">{messages[target.id]}</p> : null}
             </div>
             <div className="btn-container">

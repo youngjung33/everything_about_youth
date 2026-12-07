@@ -722,6 +722,9 @@ th {
   opacity: 1;
 }
 
+body:has(.admin-login-wrap) .site-header {
+  display: none;
+}
 .admin-login-wrap {
   max-width: 420px;
   margin: 48px auto;
@@ -730,4 +733,12 @@ th {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: 0 8px 28px rgb(28 35 48 / 6%);
+}
+.admin-login-form .btn {
+  width: 100%;
+  margin-top: 20px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  line-height: 1.55;
+  font-size: inherit;
 }

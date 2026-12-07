@@ -21,6 +21,10 @@ export interface EligibilityResult {
   notes: string[]; // notes
 }
 
+/** 일반 자격 판정이 다루지 않는 기준. 법적 단정이 아니라 안내 문장이다. */
+export const FINANCE_UNJUDGED_NOTE =
+  "이번 판정에 넣지 않은 기준: LTV·DSR, 신용·기존 대출, 청약 가입기간·납입횟수. 기관 안내가 우선합니다.";
+
 /** 도메인 interface: Outcome. */
 interface Outcome {
   fails: string[]; // fails
@@ -60,6 +64,7 @@ export function evaluateEligibility(
 ): EligibilityResult {
   const rule = PRODUCT_TYPE_RULES[program.productTypeId];
   const notes = rule.alwaysCheck ? [rule.alwaysCheck] : [];
+  notes.push(FINANCE_UNJUDGED_NOTE);
   if (rule.incomePercent) {
     notes.push(`${STANDARDS_YEAR}년 도시근로자 소득 기준표로 판정했습니다. 세부 조건은 기관 공식 안내가 우선합니다.`);
   }

@@ -36,5 +36,6 @@ WeekDeadlineSnapshot watchFinanceWeekDeadlines(WidgetRef ref, {required String s
     items: financeWeekDeadlines(today: data.today, items: data.items, section: section),
     standingCount: standing,
     standingRoute: standing > 0 ? FinanceRoutes.schedule : null,
+    standingLabel: standingHomeLabel(section: section, count: standing),
   );
 }

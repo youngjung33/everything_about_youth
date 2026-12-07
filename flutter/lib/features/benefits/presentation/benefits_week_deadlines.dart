@@ -30,8 +30,12 @@ WeekDeadlineSnapshot watchBenefitsWeekDeadlines(WidgetRef ref, {required String 
   if (async.isLoading) return const WeekDeadlineSnapshot(active: true, loading: true);
   if (async.hasError) return const WeekDeadlineSnapshot(active: true, failed: true);
   final data = async.requireValue;
+  final undated = programsWithoutDeadline(today: data.today, notices: data.items).length;
   return WeekDeadlineSnapshot(
     active: true,
     items: benefitsWeekDeadlines(today: data.today, items: data.items, section: section),
+    standingCount: undated,
+    standingRoute: undated > 0 ? BenefitsRoutes.schedule : null,
+    standingLabel: undatedHomeLabel(section: section, count: undated),
   );
 }

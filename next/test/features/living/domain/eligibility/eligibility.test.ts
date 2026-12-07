@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateEligibility } from "@/features/living/domain/eligibility/evaluate";
+import { evaluateEligibility, LIVING_UNJUDGED_NOTE } from "@/features/living/domain/eligibility/evaluate";
 
 const today = "2026-10-12";
 const open = {
@@ -8,6 +8,18 @@ const open = {
   procedureTypeId: "move_in" as const,
   regions: [{ sido: "서울" as const, sigungu: null }],
 };
+
+describe("판정에 넣지 않는 기준", () => {
+  it("내 조건이 비어 있어도 빠지는 기준을 안내한다", () => {
+    expect(evaluateEligibility(open, {}, today).notes.join(" ")).toContain(LIVING_UNJUDGED_NOTE);
+  });
+
+  it("신청 가능이어도 빠지는 기준을 안내한다", () => {
+    const notes = evaluateEligibility(open, { age: 28, residenceSido: "서울" }, today).notes.join(" ");
+    expect(notes).toContain("필요 서류");
+    expect(notes).toContain("관할 기관 절차");
+  });
+});
 
 describe("evaluateEligibility", () => {
   it("마감 안내는 ineligible", () => {

@@ -73,6 +73,23 @@ List<PostingScheduleEvent> buildPostingSchedule({
   return events;
 }
 
+/// 마감일을 받지 못한 채용. 상시 모집이라고 단정하지 않고, 없는 마감일은 만들지 않는다.
+List<PostingSummary> postingsWithoutDeadline({
+  required String today,
+  required Iterable<PostingSummary> notices,
+}) {
+  if (_parseYmd(today) == null) return const [];
+  final undated = <PostingSummary>[];
+  for (final notice in notices) {
+    final end = notice.applicationEnd;
+    if (end != null && end.isNotEmpty) continue;
+    final start = notice.applicationStart;
+    if (start != null && start.isNotEmpty && start.compareTo(today) > 0) continue;
+    undated.add(notice);
+  }
+  return undated;
+}
+
 DateTime? _parseYmd(String? value) {
   if (value == null || value.length < 10) return null;
   final y = int.tryParse(value.substring(0, 4));

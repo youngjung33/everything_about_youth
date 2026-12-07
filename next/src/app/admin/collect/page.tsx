@@ -1,4 +1,4 @@
-import { latestCollectRun } from "@/features/admin/presentation/admin-manual-collect";
+import { collectSourceLines } from "@/features/admin/presentation/admin-manual-collect";
 import { AdminManualCollectPanel } from "@/features/admin/presentation/components/AdminManualCollectPanel";
 import { AdminPageShell } from "@/features/admin/presentation/components/AdminPageShell";
 import { guardManualCollect, requireAdminSession } from "@/features/admin/presentation/admin-page-access";
@@ -21,12 +21,12 @@ export default async function AdminCollectPage() {
     getJobsContainer().syncRuns.latestPerSource(),
     getLivingContainer().syncRuns.latestPerSource(),
   ]);
-  const lastRuns = {
-    housing: latestCollectRun(housing),
-    benefits: latestCollectRun(benefits),
-    finance: latestCollectRun(finance),
-    jobs: latestCollectRun(jobs),
-    living: latestCollectRun(living),
+  const sourceLines = {
+    housing: collectSourceLines("housing", housing),
+    benefits: collectSourceLines("benefits", benefits),
+    finance: collectSourceLines("finance", finance),
+    jobs: collectSourceLines("jobs", jobs),
+    living: collectSourceLines("living", living),
   };
   return (
     <AdminPageShell session={session}>
@@ -38,7 +38,7 @@ export default async function AdminCollectPage() {
             이 화면은 최고 관리자가 지금 바로 가져올 때 씁니다.
           </p>
         </header>
-        <AdminManualCollectPanel lastRuns={lastRuns} />
+        <AdminManualCollectPanel sourceLines={sourceLines} />
       </div>
     </AdminPageShell>
   );

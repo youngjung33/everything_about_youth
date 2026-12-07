@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/bootstrap/bootstrap_task.dart';
 import '../../core/feature/feature_module.dart';
+import '../../core/feature/saved_home.dart';
 import '../../core/feature/week_deadline.dart';
 import 'presentation/bootstrap_tasks.dart';
+import 'presentation/jobs_saved_home.dart';
 import 'presentation/jobs_week_deadlines.dart';
 import 'presentation/jobs_routes.dart';
 import 'presentation/pages/posting_detail_page.dart';
@@ -59,4 +61,7 @@ class JobsModule extends FeatureModule {
 
   @override
   WeekDeadlineSnapshot loadWeekDeadlines(WidgetRef ref) => watchJobsWeekDeadlines(ref, section: entry.title);
+
+  @override
+  SavedHomeSnapshot loadSaved(WidgetRef ref) => watchJobsSaved(ref, section: entry.title);
 }

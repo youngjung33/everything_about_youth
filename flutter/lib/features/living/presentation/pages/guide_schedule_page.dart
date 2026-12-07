@@ -7,6 +7,7 @@ import '../../../../core/format/format.dart';
 import '../../../../core/layout/app_scaffold.dart';
 import '../../../../core/layout/app_top_bar.dart';
 import '../../../../core/theme/app_fonts.dart';
+import '../../../../core/widgets/missing_deadline_section.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../providers.dart';
 import '../../domain/guide_schedule.dart';
@@ -40,6 +41,7 @@ class _GuideSchedulePageState extends ConsumerState<GuideSchedulePage> {
         ),
         data: (data) {
           final events = buildGuideSchedule(today: data.today, mode: _mode, guides: data.items);
+          final undated = guidesWithoutDeadline(today: data.today, guides: data.items);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -54,7 +56,7 @@ class _GuideSchedulePageState extends ConsumerState<GuideSchedulePage> {
                   onSelectionChanged: (next) => setState(() => _mode = next.first),
                 ),
               ),
-              if (events.isEmpty)
+              if (events.isEmpty && undated.isEmpty)
                 Expanded(
                   child: EmptyView(
                     message: ServiceAccent.living.scheduleEmptyMessage,
@@ -65,8 +67,23 @@ class _GuideSchedulePageState extends ConsumerState<GuideSchedulePage> {
                 Expanded(
                   child: ListView.builder(
                     padding: const EdgeInsets.all(16),
-                    itemCount: events.length,
+                    itemCount: events.length + (undated.isEmpty ? 0 : 1),
                     itemBuilder: (context, index) {
+                      if (index == events.length) {
+                        return MissingDeadlineSection(
+                          showGap: events.isNotEmpty,
+                          children: [
+                            for (final guide in undated)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: GuideCard(
+                                  guide: guide,
+                                  onTap: () => context.push(LivingRoutes.guide(guide.id)),
+                                ),
+                              ),
+                          ],
+                        );
+                      }
                       final event = events[index];
                       final showDateHeader = index == 0 || events[index - 1].date != event.date;
                       return Column(
