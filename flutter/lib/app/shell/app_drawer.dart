@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
+import '../../core/navigation/app_back.dart';
 import '../../core/widgets/app_logo.dart';
 import 'menu_items.dart';
 
@@ -21,7 +21,7 @@ class AppDrawer extends StatelessWidget {
       onDestinationSelected: (index) {
         // 이 위젯은 Scaffold 아래에 붙으므로 바깥 Scaffold 의 서랍을 닫을 수 있다.
         Scaffold.of(context).closeDrawer();
-        context.go(items[index].path);
+        AppBack.open(context, items[index].path);
       },
       children: [
         const Padding(padding: EdgeInsets.fromLTRB(28, 20, 16, 16), child: AppLogo()),

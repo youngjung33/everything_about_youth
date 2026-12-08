@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/layout/app_top_bar.dart';
+import '../../core/navigation/app_back.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_fonts.dart';
 import '../../core/widgets/app_logo.dart';
@@ -61,7 +61,7 @@ class _HeaderTitle extends StatelessWidget {
           child: InkWell(
             key: const ValueKey('header-logo'),
             borderRadius: BorderRadius.circular(8),
-            onTap: () => context.go(AppMenuItem.homePath),
+            onTap: () => AppBack.open(context, AppMenuItem.homePath),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
               child: AppLogo(showName: !inlineMenu),
@@ -107,7 +107,7 @@ class _MenuButton extends StatelessWidget {
       selected: selected,
       child: TextButton.icon(
         key: ValueKey('menu:${item.path}'),
-        onPressed: () => context.go(item.path),
+        onPressed: () => AppBack.open(context, item.path),
         icon: Icon(item.icon, size: 20),
         label: Text(item.label, softWrap: false),
         style: TextButton.styleFrom(

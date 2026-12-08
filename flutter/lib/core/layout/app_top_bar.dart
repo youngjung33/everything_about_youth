@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../navigation/app_back.dart';
 import 'system_ui.dart';
 
 /// 앱의 모든 상단바. `AppBar` 를 상속해서 공통 규칙을 한곳에 둔다.
@@ -15,10 +16,15 @@ class AppTopBar extends AppBar {
   AppTopBar({
     super.key,
     super.title,
-    super.leading,
+    Widget? leading,
     super.actions,
-    super.automaticallyImplyLeading,
+    bool automaticallyImplyLeading = true,
     super.titleSpacing,
     super.toolbarHeight,
-  }) : super(primary: false, systemOverlayStyle: AppSystemUi.style);
+  }) : super(
+         primary: false,
+         systemOverlayStyle: AppSystemUi.style,
+         automaticallyImplyLeading: false,
+         leading: leading ?? (automaticallyImplyLeading ? const AppBackLeading() : null),
+       );
 }

@@ -15,5 +15,6 @@ void bindNotificationNavigation({
 /// 알림 payload 를 경로로 바꾼 뒤 연다. 경로가 없으면 이동하지 않는다.
 void openReminderFromNotification(String payload) {
   final location = _locationForPayload?.call(payload);
-  if (location != null && location.isNotEmpty) _router?.push(location);
+  // go 라서 섹션 목록이 상세 아래에 깔린다. 앱이 꺼져 있던 상태에서 열어도 뒤로 가면 목록이다.
+  if (location != null && location.isNotEmpty) _router?.go(location);
 }

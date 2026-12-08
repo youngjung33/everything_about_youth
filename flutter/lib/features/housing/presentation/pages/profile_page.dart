@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-
 import '../../../../core/design/service_accent.dart';
+import '../../../../core/navigation/app_back.dart';
 import '../../../../core/format/format.dart';
 import '../../../../core/layout/app_scaffold.dart';
 import '../../../../core/layout/app_top_bar.dart';
 import '../../../../core/theme/app_fonts.dart';
+import '../housing_routes.dart';
 import '../providers.dart';
 import '../../domain/applicant_profile.dart';
 
@@ -65,7 +65,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
   Future<void> _save() async {
     await ref.read(profileProvider.notifier).save(_current());
-    if (mounted) context.pop();
+    if (mounted) AppBack.pop(context, fallback: HousingRoutes.base);
   }
 
   void _clear() {

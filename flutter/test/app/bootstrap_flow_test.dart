@@ -101,13 +101,13 @@ void main() {
     final repo = FakeHousingRepository(pages: [onePage()]);
     await pumpApp(tester, repo, modules: const [HousingModule()]);
 
-    expect(repo.searchCalls, hasLength(1), reason: '시작 중에 한 번 받았다');
+    expect(repo.searchCalls, hasLength(2), reason: '목록 미리 받기와 홈 이번 주 마감');
 
     await tester.tap(homeText('임대주택'));
     await tester.pumpAndSettle();
 
     expect(find.text('청년 행복주택 입주자 모집'), findsOneWidget);
-    expect(repo.searchCalls, hasLength(1), reason: '화면에 들어가도 다시 받지 않는다');
+    expect(repo.searchCalls, hasLength(2), reason: '화면에 들어가도 다시 받지 않는다');
   });
 
   testWidgets('임대주택 시작 작업: 서버가 실패해도 앱은 시작되고, 목록 화면이 오류와 재시도를 보여준다', (tester) async {

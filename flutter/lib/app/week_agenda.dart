@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../core/feature/feature_flags.dart';
+import '../core/navigation/app_back.dart';
 import '../core/feature/saved_home.dart';
 import '../core/feature/week_deadline.dart';
 import '../core/format/format.dart';
@@ -63,7 +63,7 @@ class WeekAgenda extends ConsumerWidget {
                 child: ListTile(
                   title: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis),
                   subtitle: Text('${item.section} · ${item.kindLabel} · ${formatDate(item.date)}'),
-                  onTap: () => context.push(item.route),
+                  onTap: () => AppBack.open(context, item.route),
                 ),
               ),
           if (merged.length > shown.length)
@@ -75,7 +75,7 @@ class WeekAgenda extends ConsumerWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
-                onPressed: () => context.push(snapshot.standingRoute!),
+                onPressed: () => AppBack.open(context, snapshot.standingRoute!),
                 child: Text(snapshot.standingLabel),
               ),
             ),
@@ -87,7 +87,7 @@ class WeekAgenda extends ConsumerWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
-                onPressed: snapshot.route == null ? null : () => context.push(snapshot.route!),
+                onPressed: snapshot.route == null ? null : () => AppBack.open(context, snapshot.route!),
                 child: Text(savedHomeLabel(section: snapshot.section, count: snapshot.count)),
               ),
             ),

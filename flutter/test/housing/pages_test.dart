@@ -49,7 +49,8 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(homeText('청년의 모든 것'), findsOneWidget);
-    expect(find.text('청년 행복주택 입주자 모집'), findsNothing);
+    // 목록 화면은 자식 라우터에 남아 있어도 홈에서는 보이지 않는다. 이번 주 마감 제목은 홈에 남을 수 있다.
+    expect(find.text('접수 일정'), findsNothing);
   });
 
   testWidgets('공용 로딩: 목록을 불러오는 동안 메시지가 보이고 끝나면 사라진다', (tester) async {

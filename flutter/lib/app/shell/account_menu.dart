@@ -35,7 +35,7 @@ class AccountMenu extends ConsumerWidget {
     if (mode == AuthMode.none) return const SizedBox.shrink();
 
     if (mode == AuthMode.guest) {
-      void toLogin() => context.go(loginLocation(from: location));
+      void toLogin() => context.push(loginLocation(from: location));
       return Padding(
         padding: const EdgeInsets.only(right: 8),
         child: compact

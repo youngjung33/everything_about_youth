@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/bootstrap/bootstrap_controller.dart';
+import '../../core/navigation/app_back.dart';
 import '../../core/copy/service_copy.dart';
 import '../../core/design/service_accent.dart';
 import '../../core/feature/feature_flags.dart';
@@ -112,7 +112,7 @@ class _FeatureCardState extends ConsumerState<_FeatureCard> {
       child: Card(
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: failed ? null : () => context.push(widget.feature.basePath),
+          onTap: failed ? null : () => AppBack.open(context, widget.feature.basePath, reset: true),
           child: IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -168,7 +168,10 @@ class _FeatureCardState extends ConsumerState<_FeatureCard> {
                               ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
                               : TextButton(onPressed: _retry, child: const Text('다시 시도'))
                         else
-                          FilledButton.tonal(onPressed: () => context.push(widget.feature.basePath), child: const Text('열기')),
+                          FilledButton.tonal(
+                            onPressed: () => AppBack.open(context, widget.feature.basePath, reset: true),
+                            child: const Text('열기'),
+                          ),
                       ],
                     ),
                   ),

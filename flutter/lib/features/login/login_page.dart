@@ -45,9 +45,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       _error = null;
     });
     String? error;
+    var signedIn = false;
     try {
-      // 성공하면 회원이 되고, 라우터 가드가 이 화면에서 내보낸다.
+      // 성공하면 회원이 된다. 헤더에서 push 로 연 로그인은 가드가 스택을 비우지 못하므로 여기서 돌아간다.
       await ref.read(authActionsProvider).signIn(provider);
+      signedIn = true;
     } on SsoCancelledException {
       // 사용자가 직접 닫았으므로 아무 말 없이 돌아온다.
     } on SsoFailedException catch (e) {
@@ -63,6 +65,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         _busy = null;
         _error = error;
       });
+      if (signedIn) context.go(widget.afterLogin);
     }
   }
 
