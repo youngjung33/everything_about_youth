@@ -39,6 +39,32 @@ describe("SqliteJobPostingRepository", () => {
     repo = new SqliteJobPostingRepository(conn.db);
   });
 
+  it("조건이 비어 있거나 잘못 저장된 공고는 null 로 읽고 조건 필터에서 뺀다", async () => {
+    const blank = make();
+    const odd = make({ careerLevel: "newcomer" });
+    await repo.upsertMany([blank, odd]);
+    conn.raw.prepare("UPDATE job_postings SET career_level = 'junior', education_level = 'phd' WHERE id = ?").run(odd.id);
+
+    const loaded = await repo.findById(odd.id);
+    expect(loaded?.careerLevel).toBeNull();
+    expect(loaded?.educationLevel).toBeNull();
+    expect((await repo.findById(blank.id))?.payLabel).toBeNull();
+    const { total } = await repo.search({ today: TODAY, sort: "deadline", careerLevels: ["newcomer", "any"] });
+    expect(total).toBe(0);
+  });
+
+  it("경력·학력 조건 필터와 급여 문구 복원", async () => {
+    const newcomer = make({ careerLevel: "newcomer", educationLevel: "any", payLabel: "연봉 3000만원" });
+    const anyCareer = make({ careerLevel: "any", educationLevel: "university" });
+    await repo.upsertMany([newcomer, anyCareer, make({ careerLevel: "experienced", educationLevel: "any" }), make()]);
+
+    const career = await repo.search({ today: TODAY, sort: "deadline", careerLevels: ["newcomer", "any"] });
+    expect(career.items.map((p) => p.id).sort()).toEqual([newcomer.id, anyCareer.id].sort());
+    const both = await repo.search({ today: TODAY, sort: "deadline", careerLevels: ["newcomer", "any"], educationLevels: ["any"] });
+    expect(both.items.map((p) => p.id)).toEqual([newcomer.id]);
+    expect(both.items[0]).toMatchObject({ careerLevel: "newcomer", educationLevel: "any", payLabel: "연봉 3000만원" });
+  });
+
   it("저장 후 복원", async () => {
     const p = make();
     const r = await repo.upsertMany([p]);

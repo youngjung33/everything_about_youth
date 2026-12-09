@@ -281,6 +281,9 @@ export function contractPostingDraft(): JobPostingDraft {
     announcementDate: "2026-09-25",
     summary: "신입·NCS 전형 채용 안내",
     url: "https://example.com/j1",
+    careerLevel: "newcomer",
+    educationLevel: "any",
+    payLabel: "연봉 3,400만원",
     sources: [
       {
         source: "demo",

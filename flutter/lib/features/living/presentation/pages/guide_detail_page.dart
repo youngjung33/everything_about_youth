@@ -14,6 +14,7 @@ import '../widgets/guide_card.dart';
 import '../widgets/saved_guide_button.dart';
 import '../widgets/checklist_steps_section.dart';
 import '../widgets/eligibility_next_steps_card.dart';
+import '../widgets/guide_application_panel.dart';
 import '../../../../core/widgets/detail_primary_actions.dart';
 import '../../../../core/design/service_accent.dart';
 import '../../../../core/theme/app_fonts.dart';
@@ -96,7 +97,9 @@ class _DetailBody extends StatelessWidget {
             const SizedBox(height: 16),
             EligibilityNextStepsSection(detail: detail),
             const SizedBox(height: 16),
-            ChecklistStepsSection(steps: detail.checklistSteps),
+            GuideApplicationPanel(guideId: guide.id),
+            const SizedBox(height: 16),
+            ChecklistStepsSection(guideId: guide.id, steps: detail.checklistSteps),
             const SizedBox(height: 16),
             _Section(
               title: '안내 개요',

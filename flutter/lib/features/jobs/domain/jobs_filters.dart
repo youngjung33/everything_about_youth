@@ -13,10 +13,15 @@ class JobsFilters {
     this.keyword = '',
     this.verdicts = const {},
     this.sort = 'deadline',
+    this.newcomerOk = false,
+    this.anyEducation = false,
   });
 
   static const defaultStatuses = {'open', 'upcoming'};
   static const initial = JobsFilters();
+
+  /// '신입 가능'으로 보는 경력 조건 코드
+  static const newcomerCareerLevels = ['newcomer', 'any'];
 
   final Set<String> sidos; // 시·도 필터
   final String sigungu;
@@ -26,6 +31,8 @@ class JobsFilters {
   final String keyword;
   final Set<String> verdicts;
   final String sort;
+  final bool newcomerOk; // 신입·경력 무관 공고만
+  final bool anyEducation; // 학력 무관 공고만
 
   int get activeCount {
     var count = 0;
@@ -34,6 +41,8 @@ class JobsFilters {
     if (tags.isNotEmpty) count++;
     if (!setEquals(statuses, defaultStatuses)) count++;
     if (keyword.trim().isNotEmpty) count++;
+    if (newcomerOk) count++;
+    if (anyEducation) count++;
     return count;
   }
 
@@ -46,6 +55,8 @@ class JobsFilters {
     String? keyword,
     Set<String>? verdicts,
     String? sort,
+    bool? newcomerOk,
+    bool? anyEducation,
   }) {
     return JobsFilters(
       sidos: sidos ?? this.sidos,
@@ -56,6 +67,8 @@ class JobsFilters {
       keyword: keyword ?? this.keyword,
       verdicts: verdicts ?? this.verdicts,
       sort: sort ?? this.sort,
+      newcomerOk: newcomerOk ?? this.newcomerOk,
+      anyEducation: anyEducation ?? this.anyEducation,
     );
   }
 
@@ -68,6 +81,8 @@ class JobsFilters {
     'q': keyword.trim(),
     'v': verdicts.toList(),
     'sort': sort,
+    'career': newcomerOk ? newcomerCareerLevels : const <String>[],
+    'edu': anyEducation ? const ['any'] : const <String>[],
   };
 
   @override
@@ -80,7 +95,9 @@ class JobsFilters {
       setEquals(other.statuses, statuses) &&
       other.keyword == keyword &&
       setEquals(other.verdicts, verdicts) &&
-      other.sort == sort;
+      other.sort == sort &&
+      other.newcomerOk == newcomerOk &&
+      other.anyEducation == anyEducation;
 
   @override
   int get hashCode => Object.hash(
@@ -92,5 +109,7 @@ class JobsFilters {
     keyword,
     Object.hashAllUnordered(verdicts),
     sort,
+    newcomerOk,
+    anyEducation,
   );
 }

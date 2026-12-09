@@ -196,7 +196,7 @@ class ProgramPage {
 /// 관심 저장 목록 API 응답.
 @immutable
 class SavedProgramList {
-  const SavedProgramList({required this.items, required this.total, required this.today});
+  const SavedProgramList({required this.items, required this.total, required this.today, this.missingIds = const []});
 
   factory SavedProgramList.fromJson(Map<String, dynamic> json) => SavedProgramList(
     items: asList(json['items'], ProgramSummary.fromJson),
@@ -207,4 +207,5 @@ class SavedProgramList {
   final List<ProgramSummary> items; // JSON·도메인
   final int total; // JSON·도메인
   final String today; // JSON·도메인
+  final List<String> missingIds; // 비회원 목록에서 서버에 없어 뺀 id
 }

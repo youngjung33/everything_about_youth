@@ -23,6 +23,11 @@
   "announcementDate": "2026-09-25",
   "summary": "신입·NCS 전형 채용 안내",
   "url": "https://example.com/j1",
+  "careerLevel": "newcomer",
+  "careerLabel": "신입",
+  "educationLevel": "any",
+  "educationLabel": "학력 무관",
+  "payLabel": "연봉 3,400만원",
   "sourceLabels": [
     "데모 데이터"
   ],

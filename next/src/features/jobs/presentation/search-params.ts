@@ -2,6 +2,7 @@ import type { ApplicantProfile } from "@/features/jobs/domain/eligibility/applic
 import { isProfileEmpty } from "@/features/jobs/domain/eligibility/applicant";
 import { MAX_HOUSEHOLD_SIZE } from "@/features/jobs/domain/eligibility/standards";
 import type { EligibilityVerdict } from "@/features/jobs/domain/eligibility/evaluate";
+import { CAREER_LEVELS, EDUCATION_LEVELS } from "@/features/jobs/domain/conditions";
 import { HIRE_TYPE_IDS, POSTING_STATUSES, type HireTypeId, type PostingStatus } from "@/features/jobs/domain/enums";
 import { SIDO_LIST, type Sido } from "@/common/domain/region";
 import type { PostingSort } from "@/features/jobs/application/ports/posting-repository";
@@ -83,6 +84,8 @@ export function parseSearchParams(raw: RawSearchParams): ParsedSearch {
   const hireTypeIds = pick(many(raw.category), HIRE_TYPE_IDS);
   const tags = many(raw.tag).map((t) => t.trim()).filter(Boolean);
   const statuses = pick(many(raw.status), POSTING_STATUSES);
+  const careerLevels = pick(many(raw.career), CAREER_LEVELS);
+  const educationLevels = pick(many(raw.edu), EDUCATION_LEVELS);
   const q = one(raw.q);
   const sigungu = one(raw.sigungu);
 
@@ -91,6 +94,8 @@ export function parseSearchParams(raw: RawSearchParams): ParsedSearch {
     sigungu: sidos.length && sigungu ? sigungu : undefined,
     hireTypeIds: hireTypeIds.length ? hireTypeIds : undefined,
     tags: tags.length ? tags : undefined,
+    careerLevels: careerLevels.length ? careerLevels : undefined,
+    educationLevels: educationLevels.length ? educationLevels : undefined,
     statuses: statuses.length ? statuses : undefined,
     keyword: q || undefined,
   };

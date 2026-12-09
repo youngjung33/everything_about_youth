@@ -12,6 +12,7 @@ import '../providers.dart';
 import '../../domain/finance_scheme.dart';
 import '../widgets/scheme_card.dart';
 import '../widgets/eligibility_next_steps_card.dart';
+import '../widgets/scheme_application_panel.dart';
 import '../widgets/saved_scheme_button.dart';
 import '../../../../core/widgets/detail_primary_actions.dart';
 import '../../../../core/design/service_accent.dart';
@@ -94,6 +95,8 @@ class _DetailBody extends StatelessWidget {
             ],
             const SizedBox(height: 16),
             EligibilityNextStepsSection(detail: detail),
+            const SizedBox(height: 16),
+            SchemeApplicationPanel(schemeId: scheme.id),
             const SizedBox(height: 16),
             _Section(
               title: _accent.detailOverviewSectionTitle,

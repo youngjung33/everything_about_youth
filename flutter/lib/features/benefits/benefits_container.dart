@@ -2,6 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/security/field_cipher.dart';
+import '../../../core/tracking/application_tracker_store.dart';
 import 'data/api_benefits_repository.dart';
 import 'data/mapping_benefits_repository.dart';
 import 'data/profile_store.dart';
@@ -42,12 +43,14 @@ class BenefitsContainer {
     required this.saveProfile,
     required this.paginatedProgramList,
     required this.reminderPrefs,
+    required this.applicationStore,
   });
 
   final BenefitsRepository repository;
   final ProfileLocalStore profileLocalStore;
   final SavedProgramLocalStore savedProgramLocalStore;
   final SavedProgramReminderPrefsStore reminderPrefs;
+  final ApplicationTrackerStore applicationStore; // 신청 기록
 
   final SearchProgramsUseCase searchPrograms;
   final GetProgramDetailUseCase getProgramDetail;
@@ -74,6 +77,12 @@ class BenefitsContainer {
       profileLocalStore: profileLocalStore,
       savedProgramLocalStore: savedProgramLocalStore,
       reminderPrefs: SavedProgramReminderPrefs(prefs),
+      applicationStore: PrefsApplicationTrackerStore(
+        prefs,
+        cipher,
+        storageKey: 'eay.benefitsApplications.v1',
+        cipherContext: 'benefits.applications',
+      ),
     );
   }
 
@@ -82,6 +91,7 @@ class BenefitsContainer {
     required ProfileLocalStore profileLocalStore,
     required SavedProgramLocalStore savedProgramLocalStore,
     required SavedProgramReminderPrefsStore reminderPrefs,
+    ApplicationTrackerStore? applicationStore,
   }) {
     final getProgramDetail = GetProgramDetailUseCase(repository);
     final searchPrograms = SearchProgramsUseCase(repository);
@@ -101,6 +111,7 @@ class BenefitsContainer {
       saveProfile: SaveProfileUseCase(profileLocalStore),
       paginatedProgramList: PaginatedProgramListUseCase(searchPrograms),
       reminderPrefs: reminderPrefs,
+      applicationStore: applicationStore ?? MemoryApplicationTrackerStore(),
     );
   }
 }

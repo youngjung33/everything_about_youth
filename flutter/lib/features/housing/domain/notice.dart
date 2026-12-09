@@ -272,7 +272,7 @@ class NoticePage {
 /// 관심 공고 목록. 페이지 없이 최근 저장 순 전체.
 @immutable
 class SavedNoticeList {
-  const SavedNoticeList({required this.items, required this.total, required this.today});
+  const SavedNoticeList({required this.items, required this.total, required this.today, this.missingIds = const []});
 
   factory SavedNoticeList.fromJson(Map<String, dynamic> json) => SavedNoticeList(
     items: asList(json['items'], NoticeSummary.fromJson),
@@ -283,4 +283,5 @@ class SavedNoticeList {
   final List<NoticeSummary> items; // JSON·도메인
   final int total; // JSON·도메인
   final String today; // JSON·도메인
+  final List<String> missingIds; // 비회원 목록에서 서버에 없어 뺀 id
 }

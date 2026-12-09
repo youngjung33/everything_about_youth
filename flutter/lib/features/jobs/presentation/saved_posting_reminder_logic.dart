@@ -1,5 +1,7 @@
 import '../../../core/notifications/deadline_notification_service.dart';
 import '../../../core/notifications/reminder_sync_outcome.dart';
+import '../../../core/tracking/application_record.dart';
+import '../../../core/tracking/application_reminders.dart';
 import '../domain/job_posting.dart';
 import '../domain/repositories/saved_posting_reminder_prefs_store.dart';
 
@@ -11,6 +13,7 @@ Future<ReminderSyncOutcome> applySavedPostingReminders({
   required SavedPostingReminderPrefsStore prefs,
   required DeadlineNotificationService service,
   required SavedPostingList list,
+  Map<String, ApplicationRecord> records = const {},
 }) async {
   if (!prefs.enabled) {
     await service.cancelScope(jobsReminderScope);
@@ -26,11 +29,12 @@ Future<ReminderSyncOutcome> applySavedPostingReminders({
 
   final targets = [
     for (final item in list.items)
-      SavedNoticeReminderTarget(
+      ?savedReminderTarget(
         id: item.id,
         title: item.title,
         applicationStart: item.applicationStart,
         applicationEnd: item.applicationEnd,
+        record: records[item.id],
       ),
   ];
   await service.syncSavedNotices(jobsReminderScope, targets);

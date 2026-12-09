@@ -12,6 +12,7 @@ import '../providers.dart';
 import '../../domain/job_posting.dart';
 import '../widgets/posting_card.dart';
 import '../widgets/eligibility_next_steps_card.dart';
+import '../widgets/posting_application_panel.dart';
 import '../widgets/saved_posting_button.dart';
 import '../../../../core/widgets/detail_primary_actions.dart';
 import '../../../../core/design/service_accent.dart';
@@ -95,6 +96,8 @@ class _DetailBody extends StatelessWidget {
             const SizedBox(height: 16),
             EligibilityNextStepsSection(detail: detail),
             const SizedBox(height: 16),
+            PostingApplicationPanel(postingId: posting.id),
+            const SizedBox(height: 16),
             _Section(
               title: _accent.detailOverviewSectionTitle,
               child: Wrap(
@@ -110,6 +113,9 @@ class _DetailBody extends StatelessWidget {
                     width: 200,
                   ),
                   MetaItem(label: _accent.announcementDateLabel, value: formatDate(posting.announcementDate), width: 200),
+                  if (posting.careerLabel case final career?) MetaItem(label: '경력', value: career, width: 200),
+                  if (posting.educationLabel case final education?) MetaItem(label: '학력', value: education, width: 200),
+                  if (posting.payLabel case final pay?) MetaItem(label: '급여', value: pay, width: 200),
                 ],
               ),
             ),

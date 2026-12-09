@@ -46,6 +46,7 @@ class PostingBadges extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final showDday = posting.dday != null && posting.status != PostingStatus.closed;
+    final conditions = posting.conditionLabels;
     return Wrap(
       spacing: 6,
       runSpacing: 6,
@@ -58,7 +59,9 @@ class PostingBadges extends StatelessWidget {
             style: TextStyle(fontSize: 13, fontWeight: AppFonts.bold, color: colors.primary),
           ),
         Pill(text: posting.categoryLabel, background: colors.primaryContainer, foreground: colors.onPrimaryContainer),
-        for (final tag in posting.tags.take(3)) Pill(text: tag),
+        for (final condition in conditions)
+          Pill(text: condition, background: colors.secondaryContainer, foreground: colors.onSecondaryContainer),
+        for (final tag in posting.tags.where((t) => !conditions.contains(t)).take(3)) Pill(text: tag),
         EligibilityBadge(eligibility: posting.eligibility, large: largeEligibility),
       ],
     );
@@ -116,6 +119,7 @@ class PostingCard extends StatelessWidget {
                     value: formatPeriod(posting.applicationStart, posting.applicationEnd),
                     width: 170,
                   ),
+                  if (posting.payLabel case final pay?) MetaItem(label: '급여', value: pay, width: 170),
                   MetaItem(label: '출처', value: posting.sourceLabels.join(', '), width: 170),
                 ],
               ),

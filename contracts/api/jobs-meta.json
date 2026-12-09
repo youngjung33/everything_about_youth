@@ -26,6 +26,42 @@
       "label": "기타"
     }
   ],
+  "careers": [
+    {
+      "value": "newcomer",
+      "label": "신입"
+    },
+    {
+      "value": "experienced",
+      "label": "경력"
+    },
+    {
+      "value": "any",
+      "label": "경력 무관"
+    }
+  ],
+  "educations": [
+    {
+      "value": "any",
+      "label": "학력 무관"
+    },
+    {
+      "value": "high_school",
+      "label": "고졸 이상"
+    },
+    {
+      "value": "college",
+      "label": "초대졸 이상"
+    },
+    {
+      "value": "university",
+      "label": "대졸 이상"
+    },
+    {
+      "value": "graduate",
+      "label": "석사 이상"
+    }
+  ],
   "statuses": [
     {
       "value": "upcoming",

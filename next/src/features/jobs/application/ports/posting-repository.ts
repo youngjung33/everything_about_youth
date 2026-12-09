@@ -1,4 +1,5 @@
 import type { IsoDate } from "@/common/domain/date";
+import type { CareerLevel, EducationLevel } from "@/features/jobs/domain/conditions";
 import type { HireTypeId, PostingStatus } from "@/features/jobs/domain/enums";
 import type { JobPosting } from "@/features/jobs/domain/job-posting";
 import type { Sido } from "@/common/domain/region";
@@ -14,6 +15,9 @@ export interface PostingSearchQuery {
   sigungu?: string; // 시·군·구 필터
   hireTypeIds?: HireTypeId[]; // hireTypeIds
   tags?: string[]; // 태그 필터
+  /** 조건이 비어 있는 공고는 걸러진다 */
+  careerLevels?: CareerLevel[]; // 경력 조건 필터
+  educationLevels?: EducationLevel[]; // 최소 학력 필터
   /** 비어 있으면 모집중+모집예정 */
   statuses?: PostingStatus[]; // 비어 있으면 모집중+모집예정
   keyword?: string; // 검색어

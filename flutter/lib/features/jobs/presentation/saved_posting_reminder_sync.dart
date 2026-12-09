@@ -12,6 +12,7 @@ Future<ReminderSyncOutcome> syncSavedPostingRemindersBootstrap(Ref ref) async {
     prefs: ref.read(jobsContainerProvider).reminderPrefs,
     service: ref.read(deadlineNotificationServiceProvider),
     list: list,
+    records: await ref.read(jobsContainerProvider).applicationStore.load(),
   );
 }
 
@@ -22,5 +23,6 @@ Future<ReminderSyncOutcome> syncSavedPostingReminders(WidgetRef ref) async {
     prefs: ref.read(jobsContainerProvider).reminderPrefs,
     service: ref.read(deadlineNotificationServiceProvider),
     list: list,
+    records: await ref.read(jobsContainerProvider).applicationStore.load(),
   );
 }

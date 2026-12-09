@@ -1,6 +1,7 @@
 import { parseIsoDate } from "@/common/domain/date";
 import { parseRegionFromAddress } from "@/common/domain/region";
 import { isRecord, str, type Json } from "@/common/infrastructure/http/mapping";
+import { formatPayLabel, parseCareerLevel, parseEducationLevel } from "@/features/jobs/domain/conditions";
 import { inferHireTypeFromText } from "@/features/jobs/domain/enums";
 import type { JobPostingDraft } from "@/features/jobs/domain/job-posting";
 
@@ -31,6 +32,9 @@ export function mapWork24Wanted(raw: Json, fetchedAt: string): JobPostingDraft |
     announcementDate: parseIsoDate(str(raw, "regDt")),
     summary: summary || null,
     url,
+    careerLevel: parseCareerLevel(career),
+    educationLevel: parseEducationLevel(str(raw, "minEdubg")),
+    payLabel: formatPayLabel(payKind, pay),
     sources: [{ source: "work24", externalId, url, raw, fetchedAt }],
   };
 }

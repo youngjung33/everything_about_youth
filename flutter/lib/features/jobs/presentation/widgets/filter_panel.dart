@@ -26,6 +26,8 @@ class _FilterPanelState extends State<FilterPanel> {
   late Set<String> _hireTypeIds;
   late Set<String> _tags;
   late Set<String> _statuses;
+  late bool _newcomerOk;
+  late bool _anyEducation;
 
   late final TextEditingController _sigungu;
   late final TextEditingController _keyword;
@@ -42,6 +44,8 @@ class _FilterPanelState extends State<FilterPanel> {
     _hireTypeIds = {...f.hireTypeIds};
     _tags = {...f.tags};
     _statuses = {...f.statuses};
+    _newcomerOk = f.newcomerOk;
+    _anyEducation = f.anyEducation;
     _sigungu = TextEditingController(text: f.sigungu);
     _keyword = TextEditingController(text: f.keyword);
     _tagInput = TextEditingController();
@@ -76,6 +80,8 @@ class _FilterPanelState extends State<FilterPanel> {
       tags: _tags,
       statuses: _statuses,
       keyword: _keyword.text.trim(),
+      newcomerOk: _newcomerOk,
+      anyEducation: _anyEducation,
     );
   }
 
@@ -85,6 +91,8 @@ class _FilterPanelState extends State<FilterPanel> {
       _hireTypeIds.clear();
       _tags.clear();
       _statuses = {...JobsFilters.defaultStatuses};
+      _newcomerOk = false;
+      _anyEducation = false;
       for (final c in [_sigungu, _keyword, _tagInput]) {
         c.clear();
       }
@@ -122,6 +130,37 @@ class _FilterPanelState extends State<FilterPanel> {
             options: meta.categories,
             selected: _hireTypeIds,
             onChanged: (v, on) => _toggle(_hireTypeIds, v, on),
+          ),
+        ),
+        _Group(
+          title: '지원 조건',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  FilterChip(
+                    label: const Text('신입 가능'),
+                    selected: _newcomerOk,
+                    onSelected: (on) => setState(() => _newcomerOk = on),
+                  ),
+                  FilterChip(
+                    label: const Text('학력 무관'),
+                    selected: _anyEducation,
+                    onSelected: (on) => setState(() => _anyEducation = on),
+                  ),
+                ],
+              ),
+              if (_newcomerOk || _anyEducation) ...[
+                const SizedBox(height: 6),
+                Text(
+                  '고용24 공고만 경력·학력 조건이 있어, 켜면 다른 출처 공고는 빠집니다.',
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.outline),
+                ),
+              ],
+            ],
           ),
         ),
         _Group(

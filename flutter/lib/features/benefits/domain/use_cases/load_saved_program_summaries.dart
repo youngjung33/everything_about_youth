@@ -29,6 +29,7 @@ class LoadSavedProgramSummariesUseCase {
       }),
     );
     final items = [for (final d in results) if (d != null) d.summary];
-    return SavedProgramList(items: items, total: items.length, today: '');
+    final missingIds = [for (var i = 0; i < ids.length; i++) if (results[i] == null) ids[i]];
+    return SavedProgramList(items: items, total: items.length, today: '', missingIds: missingIds);
   }
 }

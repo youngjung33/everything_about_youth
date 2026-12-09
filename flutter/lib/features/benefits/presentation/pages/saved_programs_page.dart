@@ -6,6 +6,8 @@ import '../../../../core/design/service_accent.dart';
 import '../../../../core/notifications/reminder_sync_outcome.dart';
 import '../../../../core/layout/app_scaffold.dart';
 import '../../../../core/layout/app_top_bar.dart';
+import '../../../../core/tracking/application_record.dart';
+import '../../../../core/tracking/application_status_panel.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../providers.dart';
 import '../saved_program_reminder_sync.dart';
@@ -46,6 +48,9 @@ class _SavedProgramsPageState extends ConsumerState<SavedProgramsPage> {
         error: (error, _) =>
             ErrorView(message: errorMessage(error), onRetry: () => ref.invalidate(savedProgramListProvider)),
         data: (list) {
+          final records = ref.watch(benefitsApplicationsProvider);
+          final grouped = groupSavedByStage(list.items, idOf: (item) => item.id, records: records);
+          final showHeaders = grouped.any((section) => section.group != SavedStageGroup.notApplied);
           return RefreshIndicator(
             onRefresh: () async {
               ref.invalidate(savedProgramsProvider);
@@ -79,14 +84,27 @@ class _SavedProgramsPageState extends ConsumerState<SavedProgramsPage> {
                     child: EmptyView(message: _accent.savedEmptyMessage, hint: _accent.savedEmptyHint),
                   )
                 else
-                  for (final program in list.items)
+                  for (final section in grouped)
                     Align(
                       alignment: Alignment.topCenter,
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 900),
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: ProgramCard(program: program),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (showHeaders) SavedStageHeader(group: section.group, count: section.items.length),
+                            for (final program in section.items)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    ApplicationStageTag(record: records[program.id]),
+                                    ProgramCard(program: program),
+                                  ],
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ),

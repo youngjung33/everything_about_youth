@@ -76,6 +76,9 @@ export function mergeJobPosting(existing: JobPosting, incoming: JobPosting): Job
     announcementDate: incoming.announcementDate ?? existing.announcementDate,
     summary: incoming.summary ?? existing.summary,
     url: existing.url ?? incoming.url,
+    careerLevel: incoming.careerLevel ?? existing.careerLevel,
+    educationLevel: incoming.educationLevel ?? existing.educationLevel,
+    payLabel: incoming.payLabel ?? existing.payLabel,
     sources: unionSources(existing.sources, incoming.sources),
   };
 }

@@ -5,6 +5,7 @@ import type {
   PostingSearchResult,
   UpsertResult,
 } from "@/features/jobs/application/ports/posting-repository";
+import { CAREER_LEVELS, EDUCATION_LEVELS, type CareerLevel, type EducationLevel } from "@/features/jobs/domain/conditions";
 import type { HireTypeId, SourceId } from "@/features/jobs/domain/enums";
 import type { JobPosting, JobPostingSourceRef } from "@/features/jobs/domain/job-posting";
 import type { Sido } from "@/common/domain/region";
@@ -74,6 +75,8 @@ export class SqliteJobPostingRepository implements JobPostingRepository {
     }
 
     if (q.hireTypeIds && q.hireTypeIds.length > 0) conds.push(inArray(jobPostings.hireTypeId, q.hireTypeIds));
+    if (q.careerLevels && q.careerLevels.length > 0) conds.push(inArray(jobPostings.careerLevel, q.careerLevels));
+    if (q.educationLevels && q.educationLevels.length > 0) conds.push(inArray(jobPostings.educationLevel, q.educationLevels));
 
     if (q.tags && q.tags.length > 0) {
       conds.push(
@@ -185,6 +188,11 @@ export class SqliteJobPostingRepository implements JobPostingRepository {
         announcementDate: r.announcementDate,
         summary: r.summary,
         url: r.url,
+        careerLevel: (CAREER_LEVELS as readonly string[]).includes(r.careerLevel ?? "") ? (r.careerLevel as CareerLevel) : null,
+        educationLevel: (EDUCATION_LEVELS as readonly string[]).includes(r.educationLevel ?? "")
+          ? (r.educationLevel as EducationLevel)
+          : null,
+        payLabel: r.payLabel,
         sources: (sourcesBy.get(id) ?? []).map(
           (s): JobPostingSourceRef => ({
             source: s.source as SourceId,
@@ -218,6 +226,9 @@ export class SqliteJobPostingRepository implements JobPostingRepository {
           announcementDate: n.announcementDate,
           summary: n.summary,
           url: n.url,
+          careerLevel: n.careerLevel ?? null,
+          educationLevel: n.educationLevel ?? null,
+          payLabel: n.payLabel ?? null,
           createdAt: existing?.createdAt ?? nowIso,
           updatedAt: nowIso,
         };

@@ -70,6 +70,11 @@ void main() {
     gate.complete(GuideDetail.fromJson(guideDetailJson()));
     await tester.pumpAndSettle();
     expect(find.byType(LoadingView), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('안내 개요'),
+      300,
+      scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first,
+    );
     expect(find.text('안내 개요'), findsOneWidget);
   });
 

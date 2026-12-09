@@ -10,10 +10,12 @@ import '../../../../core/layout/app_scaffold.dart';
 import '../../../../core/layout/app_top_bar.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../providers.dart';
+import '../../domain/housing_cost.dart';
 import '../../domain/notice.dart';
 import '../widgets/badges.dart';
 import '../widgets/notice_card.dart';
 import '../widgets/eligibility_next_steps_card.dart';
+import '../widgets/notice_application_panel.dart';
 import '../widgets/saved_notice_button.dart';
 import '../../../../core/theme/app_fonts.dart';
 import '../../../../core/widgets/detail_primary_actions.dart';
@@ -95,6 +97,8 @@ class _DetailBody extends StatelessWidget {
             ],
             const SizedBox(height: 16),
             EligibilityNextStepsSection(detail: detail),
+            const SizedBox(height: 16),
+            NoticeApplicationPanel(noticeId: notice.id, suggestedResultDate: detail.winnerAnnouncementDate),
             const SizedBox(height: 16),
             _Section(
               title: '공고 개요',
@@ -230,15 +234,21 @@ class _Bullet extends StatelessWidget {
   }
 }
 
-/// 단지·주택형 상세 블록.
-class _ComplexView extends StatelessWidget {
+/// 단지·주택형 상세 블록. '내 조건'에 월 소득이 있으면 소득 대비 부담 열을 붙인다.
+class _ComplexView extends ConsumerWidget {
   const _ComplexView({required this.complex});
 
   final Complex complex; // 단지 정보
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
+    final income = ref.watch(profileProvider.select((profile) => profile.monthlyIncomeMan));
+    final burdens = [
+      for (final unit in complex.units)
+        incomeBurden(deposit: unit.deposit, monthlyRent: unit.monthlyRent, monthlyIncomeMan: income),
+    ];
+    final showBurden = burdens.any((burden) => burden != null);
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(
@@ -270,26 +280,44 @@ class _ComplexView extends StatelessWidget {
                   dataRowMinHeight: 36,
                   dataRowMaxHeight: 40,
                   columnSpacing: 24,
-                  columns: const [
-                    DataColumn(label: Text('유형')),
-                    DataColumn(label: Text('전용면적')),
-                    DataColumn(label: Text('세대수'), numeric: true),
-                    DataColumn(label: Text('보증금/분양가'), numeric: true),
-                    DataColumn(label: Text('월 임대료'), numeric: true),
+                  columns: [
+                    const DataColumn(label: Text('유형')),
+                    const DataColumn(label: Text('전용면적')),
+                    const DataColumn(label: Text('세대수'), numeric: true),
+                    const DataColumn(label: Text('보증금/분양가'), numeric: true),
+                    const DataColumn(label: Text('월 임대료'), numeric: true),
+                    if (showBurden) const DataColumn(label: Text('내 월 소득 대비')),
                   ],
                   rows: [
-                    for (final unit in complex.units)
+                    for (var i = 0; i < complex.units.length; i++)
                       DataRow(
                         cells: [
-                          DataCell(Text(unit.name ?? '-')),
-                          DataCell(Text(formatArea(unit.exclusiveAreaM2))),
-                          DataCell(Text(formatHouseholds(unit.households))),
-                          DataCell(Text(formatWon(unit.deposit))),
-                          DataCell(Text(formatWon(unit.monthlyRent))),
+                          DataCell(Text(complex.units[i].name ?? '-')),
+                          DataCell(Text(formatArea(complex.units[i].exclusiveAreaM2))),
+                          DataCell(Text(formatHouseholds(complex.units[i].households))),
+                          DataCell(Text(formatWon(complex.units[i].deposit))),
+                          DataCell(Text(formatWon(complex.units[i].monthlyRent))),
+                          if (showBurden) DataCell(Text(burdens[i]?.label ?? '-')),
                         ],
                       ),
                   ],
                 ),
+              ),
+            ),
+          if (showBurden)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                "'내 조건'의 월 소득(세대 합계, 세전) ${formatWon(income! * 10000)} 기준입니다. 관리비와 대출 이자는 넣지 않았습니다.",
+                style: TextStyle(fontSize: 12, color: scheme.outline),
+              ),
+            )
+          else if (income == null && complex.units.any((unit) => unit.monthlyRent != null || unit.deposit != null))
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                "'내 조건'에 월 소득을 넣으면 주택형마다 소득 대비 부담을 보여 드립니다.",
+                style: TextStyle(fontSize: 12, color: scheme.outline),
               ),
             ),
         ],

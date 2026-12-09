@@ -127,6 +127,31 @@ describe("jobs API handlers", () => {
     expect(meta.body.categories.length).toBeGreaterThan(0);
   });
 
+  it("목록 조건 필터를 저장소로 넘기고 조건 라벨을 함께 내린다", async () => {
+    const postings = [createJobPosting(draft({ careerLevel: "any", educationLevel: "high_school", payLabel: "월급 250만원" }))];
+    const seen: PostingSearchQuery[] = [];
+    const repo = new FakeRepo(postings);
+    const search = repo.search.bind(repo);
+    repo.search = async (query) => {
+      seen.push(query);
+      return search(query);
+    };
+    const { deps } = setup([]);
+    deps.searchPostings = new SearchJobPostings(repo, clock);
+
+    const list = await handleListPostings(new URLSearchParams("career=newcomer&career=any&edu=any"), deps);
+    expect(seen[0]).toMatchObject({ careerLevels: ["newcomer", "any"], educationLevels: ["any"] });
+    expect(list.body.items[0]).toMatchObject({
+      careerLevel: "any",
+      careerLabel: "경력 무관",
+      educationLevel: "high_school",
+      educationLabel: "고졸 이상",
+      payLabel: "월급 250만원",
+    });
+    const meta = await handleGetMeta(deps);
+    expect(meta.body.careers.map((o) => o.value)).toEqual(["newcomer", "experienced", "any"]);
+  });
+
   it("캘린더 ICS", async () => {
     const { deps, postings } = setup([draft()]);
     const res = await handlePostingCalendar(postings[0]!.id, deps);

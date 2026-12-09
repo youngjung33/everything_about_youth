@@ -88,7 +88,9 @@ class WeekAgenda extends ConsumerWidget {
               alignment: Alignment.centerLeft,
               child: TextButton(
                 onPressed: snapshot.route == null ? null : () => AppBack.open(context, snapshot.route!),
-                child: Text(savedHomeLabel(section: snapshot.section, count: snapshot.count)),
+                child: Text(
+                  savedHomeLabel(section: snapshot.section, count: snapshot.count, waitingCount: snapshot.waitingCount),
+                ),
               ),
             ),
         ],

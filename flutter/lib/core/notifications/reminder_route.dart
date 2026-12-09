@@ -35,13 +35,13 @@ String? reminderLocation(String payload) {
   };
 }
 
-/// 섹션·항목·슬롯(0 시작, 1 하루 전, 2 당일)으로 안정적인 알림 id 를 만든다.
+/// 섹션·항목·슬롯(0 시작, 1 하루 전, 2 당일, 3 결과 발표)으로 안정적인 알림 id 를 만든다.
 int reminderNotificationId(String scope, String entityId, int slot) {
   if (scope.isEmpty || entityId.isEmpty) {
     throw ArgumentError('scope 와 id 가 비어 있습니다.');
   }
-  if (slot < 0 || slot > 2) {
-    throw ArgumentError.value(slot, 'slot', '알림 슬롯은 0, 1, 2 만 허용합니다.');
+  if (slot < 0 || slot > 3) {
+    throw ArgumentError.value(slot, 'slot', '알림 슬롯은 0~3 만 허용합니다.');
   }
   var hash = 0x811c9dc5;
   for (final unit in '$scope\u0000$entityId\u0000$slot'.codeUnits) {

@@ -7,7 +7,7 @@ describe("createJobsContainer", () => {
     const common = createCommonContainer();
     try {
       const { allSources } = createJobsContainer(common);
-      expect(allSources.map((s) => s.id)).toEqual(["curated"]);
+      expect(allSources.map((s) => s.id)).toEqual(["curated", "work24"]);
       expect(allSources.find((s) => s.id === "curated")?.checkAvailability().available).toBe(true);
     } finally {
       common.close();

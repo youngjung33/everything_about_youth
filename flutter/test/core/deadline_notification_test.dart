@@ -68,7 +68,8 @@ void main() {
       expect(decodeReminderPayload('\nh1'), isNull);
       expect(reminderLocation('unknown\nh1'), isNull);
       expect(() => encodeReminderPayload('', 'h1'), throwsArgumentError);
-      expect(() => reminderNotificationId('housing', 'h1', 3), throwsArgumentError);
+      expect(() => reminderNotificationId('housing', 'h1', 4), throwsArgumentError);
+      expect(() => reminderNotificationId('housing', 'h1', -1), throwsArgumentError);
     });
 
     test('섹션마다 상세 경로가 다르고 알림 id 도 다르다', () {
@@ -135,12 +136,64 @@ void main() {
       expect(backend.scheduled.values.any((payload) => payload.startsWith('housing\n')), isTrue);
     });
 
+    test('신청한 항목은 발표일이 없거나 지났으면 아무 알림도 걸지 않는다', () async {
+      await service.initialize();
+      await service.syncSavedNotices('housing', const [
+        SavedNoticeReminderTarget(
+          id: 'no-date',
+          title: '발표일 미정',
+          applicationStart: '2099-06-01',
+          applicationEnd: '2099-06-20',
+          applied: true,
+        ),
+        SavedNoticeReminderTarget(id: 'past', title: '지난 발표', applied: true, resultDate: '2000-01-01'),
+        SavedNoticeReminderTarget(id: 'broken', title: '깨진 날짜', applied: true, resultDate: '2099-1'),
+      ]);
+      expect(backend.scheduled, isEmpty);
+    });
+
     test('지난 마감은 예약하지 않는다', () async {
       await service.initialize();
       await service.syncSavedNotices('housing', const [
         SavedNoticeReminderTarget(id: 'old', title: '지난 공고', applicationStart: '2000-01-01', applicationEnd: '2000-01-02'),
       ]);
       expect(backend.scheduled, isEmpty);
+    });
+
+    test('신청한 항목은 접수 알림 대신 결과 발표 알림 하나만 건다', () async {
+      await service.initialize();
+      await service.syncSavedNotices('housing', const [
+        SavedNoticeReminderTarget(
+          id: 'applied',
+          title: '신청한 공고',
+          applicationStart: '2099-06-01',
+          applicationEnd: '2099-06-20',
+          applied: true,
+          resultDate: '2099-07-10',
+        ),
+      ]);
+      expect(backend.scheduled.keys, [reminderNotificationId('housing', 'applied', 3)]);
+      expect(reminderLocation(backend.scheduled.values.single), HousingRoutes.notice('applied'));
+    });
+
+    test('신청을 되돌리면 결과 알림을 지우고 접수 알림을 다시 건다', () async {
+      await service.initialize();
+      const applied = SavedNoticeReminderTarget(
+        id: 'n1',
+        title: '공고',
+        applicationStart: '2099-06-01',
+        applicationEnd: '2099-06-20',
+        applied: true,
+        resultDate: '2099-07-10',
+      );
+      await service.syncSavedNotices('housing', const [applied]);
+      await service.syncSavedNotices('housing', const [
+        SavedNoticeReminderTarget(id: 'n1', title: '공고', applicationStart: '2099-06-01', applicationEnd: '2099-06-20'),
+      ]);
+      expect(backend.scheduled.containsKey(reminderNotificationId('housing', 'n1', 3)), isFalse);
+      expect(backend.scheduled.keys.toSet(), {
+        for (final slot in [0, 1, 2]) reminderNotificationId('housing', 'n1', slot),
+      });
     });
 
     test('한 섹션을 취소해도 다른 섹션 알림은 남는다', () async {

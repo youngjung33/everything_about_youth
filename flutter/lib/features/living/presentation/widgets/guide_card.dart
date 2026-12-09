@@ -6,6 +6,7 @@ import '../../../../core/widgets/collected_summary.dart';
 import '../../domain/living_guide.dart';
 import '../living_routes.dart';
 import 'badges.dart';
+import 'checklist_steps_section.dart';
 import 'saved_guide_button.dart';
 import '../../../../core/theme/app_fonts.dart';
 
@@ -110,6 +111,7 @@ class GuideCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.outline),
               ),
+              ChecklistProgressLine(guideId: guide.id),
             ],
           ),
         ),

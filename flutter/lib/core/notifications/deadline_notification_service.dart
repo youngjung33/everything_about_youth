@@ -20,14 +20,24 @@ abstract interface class DeadlineNotificationService {
 }
 
 /// 마감 알림을 걸 항목 한 건.
+/// [applied] 면 접수 알림 대신 [resultDate] 결과 발표 알림만 건다.
 @immutable
 class SavedNoticeReminderTarget {
-  const SavedNoticeReminderTarget({required this.id, required this.title, this.applicationStart, this.applicationEnd});
+  const SavedNoticeReminderTarget({
+    required this.id,
+    required this.title,
+    this.applicationStart,
+    this.applicationEnd,
+    this.applied = false,
+    this.resultDate,
+  });
 
   final String id; // 항목 식별자
   final String title; // 알림 본문
   final String? applicationStart; // 접수 시작일
   final String? applicationEnd; // 접수 마감일
+  final bool applied; // 이미 신청함
+  final String? resultDate; // 결과 발표 예정일
 }
 
 /// 플러그인 호출. 테스트는 이 포트를 가짜로 바꾼다.
@@ -146,7 +156,7 @@ class LocalDeadlineNotificationService implements DeadlineNotificationService {
 
   static const channelId = 'saved_deadlines';
   static const channelName = '관심 항목 접수·마감';
-  static const channelDescription = '관심으로 저장한 공고·정책·제도·채용·생활 안내의 접수 시작과 마감을 알려 줍니다.';
+  static const channelDescription = '관심으로 저장한 공고·정책·제도·채용·생활 안내의 접수 시작과 마감, 신청한 항목의 결과 발표일을 알려 줍니다.';
 
   var _initialized = false;
   final _memoryIds = <String, Set<int>>{};
@@ -189,6 +199,10 @@ class LocalDeadlineNotificationService implements DeadlineNotificationService {
     final next = <int>{};
     for (final item in targets) {
       if (item.id.isEmpty) continue;
+      if (item.applied) {
+        await _scheduleResult(scope, item, now, next);
+        continue;
+      }
       await _scheduleStart(scope, item, now, next);
       await _scheduleDeadline(scope, item, now, next);
     }
@@ -211,6 +225,14 @@ class LocalDeadlineNotificationService implements DeadlineNotificationService {
       title: '접수가 시작됩니다',
       next: next,
     );
+  }
+
+  Future<void> _scheduleResult(String scope, SavedNoticeReminderTarget item, tz.TZDateTime now, Set<int> next) async {
+    final day = _parseDate(item.resultDate);
+    if (day == null) return;
+    final at = _morningKst(day);
+    if (!at.isAfter(now)) return;
+    await _schedule(scope: scope, item: item, slot: 3, at: at, title: '오늘 결과가 발표됩니다', next: next);
   }
 
   Future<void> _scheduleDeadline(String scope, SavedNoticeReminderTarget item, tz.TZDateTime now, Set<int> next) async {

@@ -73,6 +73,11 @@ class PostingSummary {
     this.announcementDate,
     this.summary,
     this.url,
+    this.careerLevel,
+    this.careerLabel,
+    this.educationLevel,
+    this.educationLabel,
+    this.payLabel,
     this.eligibility,
   });
 
@@ -93,6 +98,11 @@ class PostingSummary {
     announcementDate: asString(json['announcementDate']),
     summary: asString(json['summary']),
     url: asString(json['url']),
+    careerLevel: asString(json['careerLevel']),
+    careerLabel: asString(json['careerLabel']),
+    educationLevel: asString(json['educationLevel']),
+    educationLabel: asString(json['educationLabel']),
+    payLabel: asString(json['payLabel']),
     sourceLabels: asStringList(json['sourceLabels']),
     eligibility: json['eligibility'] is Map<String, dynamic> ? Eligibility.fromJson(asMap(json['eligibility'])) : null,
   );
@@ -113,8 +123,16 @@ class PostingSummary {
   final String? announcementDate; // JSON·도메인
   final String? summary; // JSON·도메인
   final String? url; // JSON·도메인
+  final String? careerLevel; // 경력 조건 코드. 고용24 공고만
+  final String? careerLabel; // 경력 조건 한글
+  final String? educationLevel; // 최소 학력 코드
+  final String? educationLabel; // 최소 학력 한글
+  final String? payLabel; // 급여 문구
   final List<String> sourceLabels; // JSON·도메인
   final Eligibility? eligibility; // JSON·도메인
+
+  /// 카드 배지에 쓰는 경력·학력 조건 문구.
+  List<String> get conditionLabels => [?careerLabel, ?educationLabel];
 }
 
 /// 원문·출처 기관 정보.
@@ -196,7 +214,7 @@ class PostingPage {
 /// 관심 저장 목록 API 응답.
 @immutable
 class SavedPostingList {
-  const SavedPostingList({required this.items, required this.total, required this.today});
+  const SavedPostingList({required this.items, required this.total, required this.today, this.missingIds = const []});
 
   factory SavedPostingList.fromJson(Map<String, dynamic> json) => SavedPostingList(
     items: asList(json['items'], PostingSummary.fromJson),
@@ -207,4 +225,5 @@ class SavedPostingList {
   final List<PostingSummary> items; // JSON·도메인
   final int total; // JSON·도메인
   final String today; // JSON·도메인
+  final List<String> missingIds; // 비회원 목록에서 서버에 없어 뺀 id
 }

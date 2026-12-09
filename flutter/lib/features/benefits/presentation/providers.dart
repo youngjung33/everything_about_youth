@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_user_message.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/tracking/application_record.dart';
+import '../../../core/tracking/application_tracker_notifier.dart';
+import '../../../core/tracking/application_tracker_store.dart';
 import '../domain/applicant_profile.dart';
 import '../domain/failures.dart';
 import '../domain/benefit_filters.dart';
@@ -122,13 +125,37 @@ class SavedProgramsNotifier extends AsyncNotifier<List<String>> {
       currentIds: ids,
     );
     if (result.error != null) return result.error;
+    if (!result.ids!.contains(id)) await ref.read(benefitsApplicationsProvider.notifier).forget(id);
     state = AsyncData(result.ids!);
-    ref.invalidate(savedProgramListProvider);
     return null;
+  }
+
+  /// 서버에서 내려간 비회원 관심 id 를 기기 목록과 신청 기록에서 뺀다.
+  Future<void> dropMissing(List<String> missing) async {
+    if (missing.isEmpty || ref.read(authModeProvider).isMember) return;
+    final gone = missing.toSet();
+    final current = state.value ?? await future;
+    final kept = [for (final id in current) if (!gone.contains(id)) id];
+    if (kept.length == current.length) return;
+    await ref.read(benefitsContainerProvider).savedProgramLocalStore.replace(kept);
+    for (final id in gone) {
+      await ref.read(benefitsApplicationsProvider.notifier).forget(id);
+    }
+    if (ref.mounted) state = AsyncData(kept);
   }
 }
 
 final savedProgramsProvider = AsyncNotifierProvider<SavedProgramsNotifier, List<String>>(SavedProgramsNotifier.new);
+
+/// 관심 정책의 신청 기록. 이 기기에만 둔다.
+class BenefitsApplicationsNotifier extends ApplicationTrackerNotifier {
+  @override
+  ApplicationTrackerStore get store => ref.read(benefitsContainerProvider).applicationStore;
+}
+
+final benefitsApplicationsProvider = NotifierProvider<BenefitsApplicationsNotifier, Map<String, ApplicationRecord>>(
+  BenefitsApplicationsNotifier.new,
+);
 
 final benefitsScheduleProgramsProvider = FutureProvider<({String today, List<ProgramSummary> items})>(
   (ref) => _container(ref).loadSchedulePrograms(profile: ref.watch(profileProvider)),
@@ -145,11 +172,18 @@ final similarProgramsProvider = FutureProvider.family<List<ProgramSummary>, Stri
 
 final savedProgramListProvider = FutureProvider<SavedProgramList>((ref) async {
   final ids = await ref.watch(savedProgramsProvider.future);
-  return _container(ref).loadSavedProgramSummaries(
+  final list = await _container(ref).loadSavedProgramSummaries(
     ids: ids,
     profile: ref.watch(profileProvider),
     isMember: ref.watch(authModeProvider).isMember,
   );
+  if (list.missingIds.isNotEmpty) {
+    // ignore: discarded_futures
+    Future.microtask(() {
+      if (ref.mounted) return ref.read(savedProgramsProvider.notifier).dropMissing(list.missingIds);
+    });
+  }
+  return list;
 });
 
 String errorMessage(Object error) {

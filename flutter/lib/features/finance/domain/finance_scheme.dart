@@ -196,7 +196,7 @@ class SchemePage {
 /// 관심 저장 목록 API 응답.
 @immutable
 class SavedSchemeList {
-  const SavedSchemeList({required this.items, required this.total, required this.today});
+  const SavedSchemeList({required this.items, required this.total, required this.today, this.missingIds = const []});
 
   factory SavedSchemeList.fromJson(Map<String, dynamic> json) => SavedSchemeList(
     items: asList(json['items'], SchemeSummary.fromJson),
@@ -207,4 +207,5 @@ class SavedSchemeList {
   final List<SchemeSummary> items; // JSON·도메인
   final int total; // JSON·도메인
   final String today; // JSON·도메인
+  final List<String> missingIds; // 비회원 목록에서 서버에 없어 뺀 id
 }

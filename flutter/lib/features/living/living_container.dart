@@ -2,12 +2,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/security/field_cipher.dart';
+import '../../../core/tracking/application_tracker_store.dart';
 import 'data/api_living_repository.dart';
+import 'data/checklist_progress_prefs.dart';
 import 'data/mapping_living_repository.dart';
 import 'data/profile_store.dart';
 import 'data/saved_guide_store.dart';
 import 'data/saved_guide_reminder_prefs.dart';
 import 'domain/living_repository.dart';
+import 'domain/repositories/checklist_progress_store.dart';
 import 'domain/repositories/saved_guide_reminder_prefs_store.dart';
 import 'domain/repositories/profile_local_store.dart';
 import 'domain/repositories/saved_guide_local_store.dart';
@@ -41,12 +44,16 @@ class LivingContainer {
     required this.saveProfile,
     required this.paginatedGuideList,
     required this.reminderPrefs,
+    required this.applicationStore,
+    required this.checklistProgressStore,
   });
 
   final LivingRepository repository;
   final ProfileLocalStore profileLocalStore;
   final SavedGuideLocalStore savedGuideLocalStore;
   final SavedGuideReminderPrefsStore reminderPrefs;
+  final ApplicationTrackerStore applicationStore; // 신청 기록
+  final ChecklistProgressStore checklistProgressStore; // 체크리스트 진행
 
   final SearchGuidesUseCase searchGuides;
   final GetGuideDetailUseCase getGuideDetail;
@@ -73,6 +80,13 @@ class LivingContainer {
       profileLocalStore: profileLocalStore,
       savedGuideLocalStore: savedGuideLocalStore,
       reminderPrefs: SavedGuideReminderPrefs(prefs),
+      applicationStore: PrefsApplicationTrackerStore(
+        prefs,
+        cipher,
+        storageKey: 'eay.livingApplications.v1',
+        cipherContext: 'living.applications',
+      ),
+      checklistProgressStore: ChecklistProgressPrefs(prefs, cipher),
     );
   }
 
@@ -81,6 +95,8 @@ class LivingContainer {
     required ProfileLocalStore profileLocalStore,
     required SavedGuideLocalStore savedGuideLocalStore,
     required SavedGuideReminderPrefsStore reminderPrefs,
+    ApplicationTrackerStore? applicationStore,
+    ChecklistProgressStore? checklistProgressStore,
   }) {
     final getGuideDetail = GetGuideDetailUseCase(repository);
     final searchGuides = SearchGuidesUseCase(repository);
@@ -100,6 +116,8 @@ class LivingContainer {
       saveProfile: SaveProfileUseCase(profileLocalStore),
       paginatedGuideList: PaginatedGuideListUseCase(searchGuides),
       reminderPrefs: reminderPrefs,
+      applicationStore: applicationStore ?? MemoryApplicationTrackerStore(),
+      checklistProgressStore: checklistProgressStore ?? MemoryChecklistProgressStore(),
     );
   }
 }

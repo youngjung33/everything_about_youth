@@ -6,6 +6,8 @@ import '../../../../core/design/service_accent.dart';
 import '../../../../core/notifications/reminder_sync_outcome.dart';
 import '../../../../core/layout/app_scaffold.dart';
 import '../../../../core/layout/app_top_bar.dart';
+import '../../../../core/tracking/application_record.dart';
+import '../../../../core/tracking/application_status_panel.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../providers.dart';
 import '../saved_scheme_reminder_sync.dart';
@@ -46,6 +48,9 @@ class _SavedSchemesPageState extends ConsumerState<SavedSchemesPage> {
         error: (error, _) =>
             ErrorView(message: errorMessage(error), onRetry: () => ref.invalidate(savedSchemeListProvider)),
         data: (list) {
+          final records = ref.watch(financeApplicationsProvider);
+          final grouped = groupSavedByStage(list.items, idOf: (item) => item.id, records: records);
+          final showHeaders = grouped.any((section) => section.group != SavedStageGroup.notApplied);
           return RefreshIndicator(
             onRefresh: () async {
               ref.invalidate(savedSchemesProvider);
@@ -79,14 +84,27 @@ class _SavedSchemesPageState extends ConsumerState<SavedSchemesPage> {
                     child: EmptyView(message: _accent.savedEmptyMessage, hint: _accent.savedEmptyHint),
                   )
                 else
-                  for (final scheme in list.items)
+                  for (final section in grouped)
                     Align(
                       alignment: Alignment.topCenter,
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 900),
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: SchemeCard(scheme: scheme),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (showHeaders) SavedStageHeader(group: section.group, count: section.items.length),
+                            for (final scheme in section.items)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    ApplicationStageTag(record: records[scheme.id]),
+                                    SchemeCard(scheme: scheme),
+                                  ],
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ),

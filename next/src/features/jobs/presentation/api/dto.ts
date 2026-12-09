@@ -12,6 +12,7 @@ import {
   SOURCE_LABELS,
 } from "@/features/jobs/domain/enums";
 import { googleCalendarDeadlineUrl } from "@/features/jobs/domain/calendar";
+import { CAREER_LABELS, CAREER_LEVELS, EDUCATION_LABELS, EDUCATION_LEVELS } from "@/features/jobs/domain/conditions";
 import type { PostingListItem, SearchJobPostingsOutput } from "@/features/jobs/application/use-cases/search-job-postings";
 import { regionLabel } from "../region-label";
 
@@ -51,6 +52,11 @@ export interface PostingSummaryDto {
   announcementDate: string | null; // 공고일
   summary: string | null; // 요약
   url: string | null; // URL
+  careerLevel: string | null; // 경력 조건 코드
+  careerLabel: string | null; // 경력 조건 한글
+  educationLevel: string | null; // 최소 학력 코드
+  educationLabel: string | null; // 최소 학력 한글
+  payLabel: string | null; // 급여 문구
   sourceLabels: string[]; // 출처 라벨
   eligibility: EligibilityDto | null; // 참고 판정
 }
@@ -96,6 +102,8 @@ export interface EligibilityStandardsDto {
 export interface JobsMetaDto {
   dataUpdatedAt: string | null; // 수집 시각
   categories: OptionDto[]; // 채용 유형 목록
+  careers: OptionDto[]; // 경력 조건 목록
+  educations: OptionDto[]; // 최소 학력 목록
   statuses: OptionDto[]; // 상태 목록
   verdicts: OptionDto[]; // 판정 목록
   sorts: OptionDto[]; // 정렬 목록
@@ -134,6 +142,11 @@ export function toPostingSummaryDto(item: PostingListItem, today: IsoDate): Post
     announcementDate: program.announcementDate,
     summary: program.summary,
     url: program.url,
+    careerLevel: program.careerLevel ?? null,
+    careerLabel: program.careerLevel ? CAREER_LABELS[program.careerLevel] : null,
+    educationLevel: program.educationLevel ?? null,
+    educationLabel: program.educationLevel ? EDUCATION_LABELS[program.educationLevel] : null,
+    payLabel: program.payLabel ?? null,
     sourceLabels: [...new Set(program.sources.map((s) => SOURCE_LABELS[s.source]))],
     eligibility: toEligibilityDto(eligibility),
   };
@@ -177,6 +190,8 @@ export function buildJobsMeta(dataUpdatedAt: string | null = null): JobsMetaDto 
   return {
     dataUpdatedAt,
     categories: HIRE_TYPE_IDS.map((value) => ({ value, label: HIRE_TYPE_LABELS[value] })),
+    careers: CAREER_LEVELS.map((value) => ({ value, label: CAREER_LABELS[value] })),
+    educations: EDUCATION_LEVELS.map((value) => ({ value, label: EDUCATION_LABELS[value] })),
     statuses: POSTING_STATUSES.map((value) => ({ value, label: POSTING_STATUS_LABELS[value] })),
     verdicts: (Object.keys(VERDICT_LABELS) as Array<keyof typeof VERDICT_LABELS>).map((value) => ({
       value,

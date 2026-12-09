@@ -1,6 +1,7 @@
 import type { IsoDate } from "@/common/domain/date";
 import type { HireTypeId, PostingStatus, SourceId } from "./enums";
 import type { Region } from "@/common/domain/region";
+import type { CareerLevel, EducationLevel } from "./conditions";
 
 /** 프로그램의 원본 출처 */
 export interface JobPostingSourceRef {
@@ -28,6 +29,10 @@ export interface JobPosting {
   summary: string | null; // summary
   /** 신청·상세 안내 URL */
   url: string | null; // url
+  /** 고용24처럼 조건을 내려 주는 소스만 채운다 */
+  careerLevel?: CareerLevel | null; // 경력 조건
+  educationLevel?: EducationLevel | null; // 최소 학력
+  payLabel?: string | null; // 급여 문구
   sources: JobPostingSourceRef[]; // sources
 }
 
