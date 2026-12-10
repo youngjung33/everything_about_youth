@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/bootstrap/bootstrap_controller.dart';
 import '../../core/layout/app_scaffold.dart';
+import '../../core/navigation/app_back.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/state_views.dart';
 import 'splash_brand.dart';
@@ -22,16 +23,18 @@ class SplashPage extends ConsumerWidget {
     final failed = boot.hasError && !boot.isLoading;
 
     // 안전 영역(노치, 홈 인디케이터, 내비게이션바)은 AppScaffold 가 처리한다.
-    return AppScaffold(
-      backgroundColor: AppColors.surface,
-      body: failed
-          ? ErrorView(message: '앱을 시작하지 못했습니다.\n잠시 후 다시 시도해 주세요.', onRetry: () => ref.invalidate(bootstrapProvider))
-          : const Column(
-              children: [
-                Expanded(child: Center(child: SplashBrand())),
-                InlineLoading(padding: EdgeInsets.only(bottom: 56)),
-              ],
-            ),
+    return AppBackAbsorb(
+      child: AppScaffold(
+        backgroundColor: AppColors.surface,
+        body: failed
+            ? ErrorView(message: '앱을 시작하지 못했습니다.\n잠시 후 다시 시도해 주세요.', onRetry: () => ref.invalidate(bootstrapProvider))
+            : const Column(
+                children: [
+                  Expanded(child: Center(child: SplashBrand())),
+                  InlineLoading(padding: EdgeInsets.only(bottom: 56)),
+                ],
+              ),
+      ),
     );
   }
 }

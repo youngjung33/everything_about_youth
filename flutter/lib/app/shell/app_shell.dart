@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -37,15 +36,9 @@ class AppShell extends ConsumerWidget {
       drawer: inline ? null : AppDrawer(items: items, location: location),
       bottomBar: AppFooter(wide: inline),
       bottomBarColor: AppColors.surface,
-      // 안드로이드 뒤로 가기(버튼·제스처)는 이 리스너가 상단 `<` 와 같은 [AppBack] 을 탄다.
-      // 웹은 브라우저 기록이 곧 뒤로 가기이므로 가로채지 않는다.
-      body: Builder(
-        builder: (context) {
-          final page = OptionalUpdateBanner(child: navigationShell);
-          if (kIsWeb) return page;
-          return BackButtonListener(onBackButtonPressed: () => AppBack.handle(context), child: page);
-        },
-      ),
+      // 안드로이드 뒤로 가기(버튼·제스처)는 [AppBackAbsorb] 가 상단 `<` 와 같은 [AppBack] 을 탄다.
+      // Scaffold 아래라야 열린 서랍을 먼저 닫는다. 웹은 브라우저 히스토리를 쓴다.
+      body: AppBackAbsorb(child: OptionalUpdateBanner(child: navigationShell)),
     );
   }
 }

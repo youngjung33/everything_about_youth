@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../core/auth/auth_providers.dart';
 import '../../core/auth/sso.dart';
 import '../../core/layout/app_scaffold.dart';
+import '../../core/layout/app_top_bar.dart';
 import '../../core/layout/centered_scroll_view.dart';
+import '../../core/navigation/app_back.dart';
 import '../../core/network/api_client.dart';
 import '../../core/network/api_error_code.dart';
 import '../../core/network/api_user_message.dart';
@@ -80,86 +82,93 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final theme = Theme.of(context);
     final busy = _busy != null;
 
-    return AppScaffold(
-      body: CenteredScrollView(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Center(child: AppLogo(size: 40)),
-              const SizedBox(height: 32),
-              Text('시작하기', style: theme.textTheme.headlineSmall?.copyWith(fontWeight: AppFonts.bold)),
-              const SizedBox(height: 8),
-              Text(
-                '로그인하지 않아도 임대주택·혜택·일자리 등 정보를 조회할 수 있어요.',
-                style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 24),
-              for (final provider in SsoProvider.values) ...[
-                _SsoButton(
-                  provider: provider,
-                  // 목록을 받기 전이나 받지 못했을 때는 누를 수 없고, "준비 중"이라고 말하지도 않는다. (모르기 때문)
-                  state: switch (enabled) {
-                    AsyncData(:final value) =>
-                      value.contains(provider.id) ? _Availability.ready : _Availability.preparing,
-                    _ => _Availability.unknown,
-                  },
-                  loading: _busy == provider,
-                  locked: busy,
-                  onPressed: () => _signIn(provider),
-                ),
-                const SizedBox(height: 10),
-              ],
-              if (enabled.hasError) ...[
+    // 헤더에서 push 로 연 로그인만 `<` 를 보여 이전 화면으로 돌아간다.
+    // 미인증 강제 진입은 스택이 없어 시스템 뒤로가 앱 종료를 맡긴다.
+    final canLeave = Navigator.of(context).canPop();
+
+    return AppBackAbsorb(
+      child: AppScaffold(
+        appBar: canLeave ? AppTopBar() : null,
+        body: CenteredScrollView(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Center(child: AppLogo(size: 40)),
+                const SizedBox(height: 32),
+                Text('시작하기', style: theme.textTheme.headlineSmall?.copyWith(fontWeight: AppFonts.bold)),
+                const SizedBox(height: 8),
                 Text(
-                  '로그인 방법을 불러오지 못했습니다.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(color: AppColors.danger.foreground),
+                  '로그인하지 않아도 임대주택·혜택·일자리 등 정보를 조회할 수 있어요.',
+                  style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
                 ),
-                TextButton(
-                  key: const ValueKey('login:retry'),
-                  onPressed: () => ref.invalidate(enabledSsoProvidersProvider),
-                  child: const Text('다시 시도'),
-                ),
-              ],
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      _error!,
-                      key: const ValueKey('login:error'),
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall?.copyWith(color: AppColors.danger.foreground),
+                const SizedBox(height: 24),
+                for (final provider in SsoProvider.values) ...[
+                  _SsoButton(
+                    provider: provider,
+                    // 목록을 받기 전이나 받지 못했을 때는 누를 수 없고, "준비 중"이라고 말하지도 않는다. (모르기 때문)
+                    state: switch (enabled) {
+                      AsyncData(:final value) =>
+                        value.contains(provider.id) ? _Availability.ready : _Availability.preparing,
+                      _ => _Availability.unknown,
+                    },
+                    loading: _busy == provider,
+                    locked: busy,
+                    onPressed: () => _signIn(provider),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (enabled.hasError) ...[
+                  Text(
+                    '로그인 방법을 불러오지 못했습니다.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(color: AppColors.danger.foreground),
+                  ),
+                  TextButton(
+                    key: const ValueKey('login:retry'),
+                    onPressed: () => ref.invalidate(enabledSsoProvidersProvider),
+                    child: const Text('다시 시도'),
+                  ),
+                ],
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        _error!,
+                        key: const ValueKey('login:error'),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(color: AppColors.danger.foreground),
+                      ),
                     ),
                   ),
+                const SizedBox(height: 6),
+                OutlinedButton(
+                  key: LoginPage.guestKey,
+                  onPressed: busy ? null : _continueAsGuest,
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                  child: const Text('비회원으로 시작하기'),
                 ),
-              const SizedBox(height: 6),
-              OutlinedButton(
-                key: LoginPage.guestKey,
-                onPressed: busy ? null : _continueAsGuest,
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                child: const Text('비회원으로 시작하기'),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                '로그인해도 이메일이나 이름은 받지 않아요. 로그인 업체가 알려 주는 고유 번호만 저장합니다.',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 8,
-                children: [
-                  TextButton(onPressed: () => context.push(LegalPaths.privacy), child: const Text('개인정보 처리방침')),
-                  TextButton(onPressed: () => context.push(LegalPaths.terms), child: const Text('이용약관')),
-                ],
-              ),
-            ],
+                const SizedBox(height: 20),
+                Text(
+                  '로그인해도 이메일이나 이름은 받지 않아요. 로그인 업체가 알려 주는 고유 번호만 저장합니다.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  children: [
+                    TextButton(onPressed: () => context.push(LegalPaths.privacy), child: const Text('개인정보 처리방침')),
+                    TextButton(onPressed: () => context.push(LegalPaths.terms), child: const Text('이용약관')),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

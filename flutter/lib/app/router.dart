@@ -21,10 +21,7 @@ import '../features/update_required/update_required_page.dart';
 import 'paths.dart';
 import 'shell/app_shell.dart';
 
-export 'paths.dart' show loginLocation, loginPath;
-
-/// 앱을 업데이트해야만 쓸 수 있을 때 앱 전체를 대신하는 화면
-const updateRequiredPath = '/update-required';
+export 'paths.dart' show loginLocation, loginPath, splashPath, updateRequiredPath;
 
 /// 강제 업데이트 가드. 모든 가드보다 먼저 평가한다. 순수 함수라 따로 테스트한다.
 ///
@@ -35,9 +32,6 @@ String? updateRedirect({required bool required, required Uri uri}) {
   if (required) return atUpdate ? null : updateRequiredPath;
   return atUpdate ? '/' : null;
 }
-
-/// 시작 작업이 끝나기 전까지 모든 요청이 머무는 화면
-const splashPath = '/splash';
 
 /// 꺼졌거나 장애인 서비스로 들어왔을 때 보내는 화면
 const unavailableBase = '/unavailable';
@@ -193,10 +187,12 @@ GoRouter buildRouter({
         ],
       ),
     ],
-    errorBuilder: (context, state) => AppScaffold(
-      appBar: AppTopBar(title: const Text('페이지를 찾을 수 없습니다')),
-      body: CenteredScrollView(
-        child: FilledButton(onPressed: () => context.go('/'), child: const Text('홈으로')),
+    errorBuilder: (context, state) => AppBackAbsorb(
+      child: AppScaffold(
+        appBar: AppTopBar(title: const Text('페이지를 찾을 수 없습니다')),
+        body: CenteredScrollView(
+          child: FilledButton(onPressed: () => context.go('/'), child: const Text('홈으로')),
+        ),
       ),
     ),
   );

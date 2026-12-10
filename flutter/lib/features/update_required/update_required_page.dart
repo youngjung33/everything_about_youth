@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/launch.dart';
 import '../../core/layout/app_scaffold.dart';
 import '../../core/layout/centered_scroll_view.dart';
+import '../../core/navigation/app_back.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_fonts.dart';
 import '../../core/update/update_gate.dart';
@@ -25,45 +26,47 @@ class UpdateRequiredPage extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
     final storeUrl = requirement?.storeUrl;
 
-    return PopScope(
-      canPop: false,
-      child: AppScaffold(
-        backgroundColor: AppColors.surface,
-        body: CenteredScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const AppLogo(),
-              const SizedBox(height: 32),
-              Icon(Icons.system_update_outlined, size: 48, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(height: 16),
-              Text(
-                '업데이트가 필요합니다',
-                textAlign: TextAlign.center,
-                style: textTheme.titleLarge?.copyWith(fontWeight: AppFonts.bold),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                requirement?.message ?? '앱을 최신 버전으로 업데이트해야 사용할 수 있습니다.',
-                textAlign: TextAlign.center,
-                style: textTheme.bodyLarge?.copyWith(color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 24),
-              if (storeUrl != null)
-                FilledButton.icon(
-                  key: buttonKey,
-                  onPressed: () => openExternal(context, storeUrl),
-                  icon: const Icon(Icons.open_in_new),
-                  label: const Text('업데이트하기'),
-                )
-              else
+    return AppBackAbsorb(
+      child: PopScope(
+        canPop: false,
+        child: AppScaffold(
+          backgroundColor: AppColors.surface,
+          body: CenteredScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const AppLogo(),
+                const SizedBox(height: 32),
+                Icon(Icons.system_update_outlined, size: 48, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(height: 16),
                 Text(
-                  // 웹은 서버와 같이 배포되므로 새로고침하면 최신이 된다. 모바일은 스토어 주소를 모를 때의 안내.
-                  kIsWeb ? '페이지를 새로고침해 주세요.' : '앱 스토어에서 최신 버전으로 업데이트해 주세요.',
+                  '업데이트가 필요합니다',
                   textAlign: TextAlign.center,
-                  style: textTheme.bodyMedium,
+                  style: textTheme.titleLarge?.copyWith(fontWeight: AppFonts.bold),
                 ),
-            ],
+                const SizedBox(height: 8),
+                Text(
+                  requirement?.message ?? '앱을 최신 버전으로 업데이트해야 사용할 수 있습니다.',
+                  textAlign: TextAlign.center,
+                  style: textTheme.bodyLarge?.copyWith(color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 24),
+                if (storeUrl != null)
+                  FilledButton.icon(
+                    key: buttonKey,
+                    onPressed: () => openExternal(context, storeUrl),
+                    icon: const Icon(Icons.open_in_new),
+                    label: const Text('업데이트하기'),
+                  )
+                else
+                  Text(
+                    // 웹은 서버와 같이 배포되므로 새로고침하면 최신이 된다. 모바일은 스토어 주소를 모를 때의 안내.
+                    kIsWeb ? '페이지를 새로고침해 주세요.' : '앱 스토어에서 최신 버전으로 업데이트해 주세요.',
+                    textAlign: TextAlign.center,
+                    style: textTheme.bodyMedium,
+                  ),
+              ],
+            ),
           ),
         ),
       ),
