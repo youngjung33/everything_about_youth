@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/design/service_accent.dart';
+import '../../../../core/notifications/next_reminder.dart';
 import '../../../../core/notifications/reminder_sync_outcome.dart';
 import '../../../../core/layout/app_scaffold.dart';
 import '../../../../core/layout/app_top_bar.dart';
-import '../../../../core/tracking/application_record.dart';
+import '../../../../core/tracking/application_record.dart' show SavedStageGroup, groupSavedByStage, isoDateOf;
 import '../../../../core/tracking/application_status_panel.dart';
+import '../../../../core/widgets/reminder_settings_tile.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../providers.dart';
 import '../saved_posting_reminder_sync.dart';
@@ -23,7 +25,7 @@ class SavedPostingsPage extends ConsumerStatefulWidget {
   ConsumerState<SavedPostingsPage> createState() => _SavedPostingsPageState();
 }
 
-/// 위젯의 편집·로딩 등 내부 상태.
+/// 위젯의 저장·로딩 등 화면 상태.
 class _SavedPostingsPageState extends ConsumerState<SavedPostingsPage> {
   String? _reminderHint;
 
@@ -40,6 +42,8 @@ class _SavedPostingsPageState extends ConsumerState<SavedPostingsPage> {
     final async = ref.watch(savedPostingListProvider);
     final reminderPrefs = ref.read(jobsContainerProvider).reminderPrefs;
     final remindersOn = !kIsWeb && reminderPrefs.enabled;
+    final leadDays = reminderPrefs.deadlineLeadDays;
+    final today = isoDateOf(DateTime.now());
 
     return AppScaffold(
       appBar: AppTopBar(title: Text(_accent.savedAppBarTitle)),
@@ -62,21 +66,21 @@ class _SavedPostingsPageState extends ConsumerState<SavedPostingsPage> {
               padding: const EdgeInsets.all(16),
               children: [
                 if (!kIsWeb)
-                  Card(
-                    child: SwitchListTile(
-                      title: const Text('접수·마감 알림'),
-                      subtitle: Text(
-                        _reminderHint ?? _accent.savedReminderSubtitle,
-                        style: _reminderHint == null
-                            ? null
-                            : TextStyle(color: Theme.of(context).colorScheme.error),
-                      ),
-                      value: remindersOn,
-                      onChanged: (value) async {
-                        await reminderPrefs.setEnabled(value);
-                        await _syncReminders();
-                      },
-                    ),
+                  ReminderSettingsCard(
+                    enabled: remindersOn,
+                    leadDays: leadDays,
+                    subtitle: _reminderHint ?? _accent.savedReminderSubtitle,
+                    subtitleIsError: _reminderHint != null,
+                    onEnabledChanged: (value) async {
+                      await reminderPrefs.setEnabled(value);
+                      await _syncReminders();
+                      if (mounted) setState(() {});
+                    },
+                    onLeadDaysChanged: (days) async {
+                      await reminderPrefs.setDeadlineLeadDays(days);
+                      await _syncReminders();
+                      if (mounted) setState(() {});
+                    },
                   ),
                 if (list.items.isEmpty)
                   Padding(
@@ -101,6 +105,16 @@ class _SavedPostingsPageState extends ConsumerState<SavedPostingsPage> {
                                   children: [
                                     ApplicationStageTag(record: records[posting.id]),
                                     PostingCard(posting: posting),
+                                    if (!kIsWeb && remindersOn)
+                                      NextReminderLine(
+                                        label: nextReminderLabel(
+                                          today: today,
+                                          applicationStart: posting.applicationStart,
+                                          applicationEnd: posting.applicationEnd,
+                                          record: records[posting.id],
+                                          deadlineLeadDays: leadDays,
+                                        ),
+                                      ),
                                   ],
                                 ),
                               ),

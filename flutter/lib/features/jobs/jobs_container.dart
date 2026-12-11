@@ -1,6 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/recent/recent_views_store.dart';
 import '../../../core/security/field_cipher.dart';
 import '../../../core/tracking/application_tracker_store.dart';
 import 'data/api_jobs_repository.dart';
@@ -44,6 +45,7 @@ class JobsContainer {
     required this.paginatedPostingList,
     required this.reminderPrefs,
     required this.applicationStore,
+    required this.recentViewsStore,
   });
 
   final JobsRepository repository;
@@ -51,6 +53,7 @@ class JobsContainer {
   final SavedPostingLocalStore savedPostingLocalStore;
   final SavedPostingReminderPrefsStore reminderPrefs;
   final ApplicationTrackerStore applicationStore; // 신청 기록
+  final RecentViewsStore recentViewsStore; // 최근 본
 
   final SearchJobPostingsUseCase searchPostings;
   final GetPostingDetailUseCase getPostingDetail;
@@ -83,6 +86,12 @@ class JobsContainer {
         storageKey: 'eay.jobsApplications.v1',
         cipherContext: 'jobs.applications',
       ),
+      recentViewsStore: PrefsRecentViewsStore(
+        prefs,
+        cipher,
+        storageKey: 'eay.jobsRecent.v1',
+        cipherContext: 'jobs.recent',
+      ),
     );
   }
 
@@ -92,6 +101,7 @@ class JobsContainer {
     required SavedPostingLocalStore savedPostingLocalStore,
     required SavedPostingReminderPrefsStore reminderPrefs,
     ApplicationTrackerStore? applicationStore,
+    RecentViewsStore? recentViewsStore,
   }) {
     final getPostingDetail = GetPostingDetailUseCase(repository);
     final searchPostings = SearchJobPostingsUseCase(repository);
@@ -112,6 +122,7 @@ class JobsContainer {
       paginatedPostingList: PaginatedPostingListUseCase(searchPostings),
       reminderPrefs: reminderPrefs,
       applicationStore: applicationStore ?? MemoryApplicationTrackerStore(),
+      recentViewsStore: recentViewsStore ?? MemoryRecentViewsStore(),
     );
   }
 }

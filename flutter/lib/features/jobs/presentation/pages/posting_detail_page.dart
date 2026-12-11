@@ -66,14 +66,30 @@ class PostingDetailPage extends ConsumerWidget {
   }
 }
 
-/// 상세 본문(설명·판정·액션) 영역.
-class _DetailBody extends StatelessWidget {
+/// 상세 본문(설명·판정·액션) 영역. 열릴 때 최근 본에 남긴다.
+class _DetailBody extends ConsumerStatefulWidget {
   const _DetailBody({required this.detail});
 
   final PostingDetail detail; // 상세 모델
 
   @override
+  ConsumerState<_DetailBody> createState() => _DetailBodyState();
+}
+
+class _DetailBodyState extends ConsumerState<_DetailBody> {
+  @override
+  void initState() {
+    super.initState();
+    final posting = widget.detail.summary;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(jobsRecentViewsProvider.notifier).touch(posting.id, posting.title);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final detail = widget.detail;
     final posting = detail.summary;
     final textTheme = Theme.of(context).textTheme;
 

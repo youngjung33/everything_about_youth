@@ -27,6 +27,7 @@ Future<ReminderSyncOutcome> applySavedGuideReminders({
     return ReminderSyncOutcome.denied;
   }
 
+  final leadDays = prefs.deadlineLeadDays;
   final targets = [
     for (final item in list.items)
       ?savedReminderTarget(
@@ -35,6 +36,7 @@ Future<ReminderSyncOutcome> applySavedGuideReminders({
         applicationStart: item.applicationStart,
         applicationEnd: item.applicationEnd,
         record: records[item.id],
+        deadlineLeadDays: leadDays,
       ),
   ];
   await service.syncSavedNotices(livingReminderScope, targets);

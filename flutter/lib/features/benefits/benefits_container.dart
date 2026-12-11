@@ -1,6 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/recent/recent_views_store.dart';
 import '../../../core/security/field_cipher.dart';
 import '../../../core/tracking/application_tracker_store.dart';
 import 'data/api_benefits_repository.dart';
@@ -44,6 +45,7 @@ class BenefitsContainer {
     required this.paginatedProgramList,
     required this.reminderPrefs,
     required this.applicationStore,
+    required this.recentViewsStore,
   });
 
   final BenefitsRepository repository;
@@ -51,6 +53,7 @@ class BenefitsContainer {
   final SavedProgramLocalStore savedProgramLocalStore;
   final SavedProgramReminderPrefsStore reminderPrefs;
   final ApplicationTrackerStore applicationStore; // 신청 기록
+  final RecentViewsStore recentViewsStore; // 최근 본
 
   final SearchProgramsUseCase searchPrograms;
   final GetProgramDetailUseCase getProgramDetail;
@@ -83,6 +86,12 @@ class BenefitsContainer {
         storageKey: 'eay.benefitsApplications.v1',
         cipherContext: 'benefits.applications',
       ),
+      recentViewsStore: PrefsRecentViewsStore(
+        prefs,
+        cipher,
+        storageKey: 'eay.benefitsRecent.v1',
+        cipherContext: 'benefits.recent',
+      ),
     );
   }
 
@@ -92,6 +101,7 @@ class BenefitsContainer {
     required SavedProgramLocalStore savedProgramLocalStore,
     required SavedProgramReminderPrefsStore reminderPrefs,
     ApplicationTrackerStore? applicationStore,
+    RecentViewsStore? recentViewsStore,
   }) {
     final getProgramDetail = GetProgramDetailUseCase(repository);
     final searchPrograms = SearchProgramsUseCase(repository);
@@ -112,6 +122,7 @@ class BenefitsContainer {
       paginatedProgramList: PaginatedProgramListUseCase(searchPrograms),
       reminderPrefs: reminderPrefs,
       applicationStore: applicationStore ?? MemoryApplicationTrackerStore(),
+      recentViewsStore: recentViewsStore ?? MemoryRecentViewsStore(),
     );
   }
 }

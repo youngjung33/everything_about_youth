@@ -37,7 +37,7 @@ void main() {
     expect(formatPeriod('2026-10-01', '2026-10-01'), '2026.10.01');
     expect(formatPeriod(null, '2026-10-16'), '~ 2026.10.16');
     expect(formatPeriod('2026-10-01', null), '2026.10.01 ~');
-    expect(formatPeriod(null, null), '일정 미정/상시');
+    expect(formatPeriod(null, null), '마감일 없음');
   });
 
   test('formatUpdatedAt: UTC 를 한국 시간으로', () {

@@ -103,7 +103,8 @@ enum ServiceAccent {
 
   String get savedLoadingMessage => '관심 $itemAccusative 불러오는 중…';
 
-  String get savedReminderSubtitle => '관심 $itemNoun의 접수 시작·마감 하루 전·당일 오전 9시(한국 시간)에 알려 줍니다.';
+  String get savedReminderSubtitle =>
+      '관심 $itemNoun의 접수 시작·마감 N일 전(1일 또는 3일)·당일 오전 9시(한국 시간)에 알려 줍니다.';
 
   String get savedEmptyMessage => '저장한 관심 $itemNoun$itemSubjectJosa 없습니다.';
 

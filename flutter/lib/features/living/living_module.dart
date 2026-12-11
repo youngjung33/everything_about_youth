@@ -4,9 +4,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/bootstrap/bootstrap_task.dart';
 import '../../core/feature/feature_module.dart';
+import '../../core/feature/profile_home.dart';
 import '../../core/feature/saved_home.dart';
 import '../../core/feature/week_deadline.dart';
+import '../../core/recent/recent_home.dart';
 import 'presentation/bootstrap_tasks.dart';
+import 'presentation/living_profile_home.dart';
+import 'presentation/living_recent_home.dart';
 import 'presentation/living_saved_home.dart';
 import 'presentation/living_week_deadlines.dart';
 import 'presentation/living_routes.dart';
@@ -65,4 +69,10 @@ class LivingModule extends FeatureModule {
 
   @override
   SavedHomeSnapshot loadSaved(WidgetRef ref) => watchLivingSaved(ref, section: entry.title);
+
+  @override
+  ProfileHomeSnapshot loadProfileStatus(WidgetRef ref) => watchLivingProfile(ref, section: entry.title);
+
+  @override
+  RecentHomeSnapshot loadRecent(WidgetRef ref) => watchLivingRecent(ref, section: entry.title);
 }

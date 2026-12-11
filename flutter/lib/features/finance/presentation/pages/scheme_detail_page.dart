@@ -66,14 +66,30 @@ class SchemeDetailPage extends ConsumerWidget {
   }
 }
 
-/// 상세 본문(설명·판정·액션) 영역.
-class _DetailBody extends StatelessWidget {
+/// 상세 본문(설명·판정·액션) 영역. 열릴 때 최근 본에 남긴다.
+class _DetailBody extends ConsumerStatefulWidget {
   const _DetailBody({required this.detail});
 
   final SchemeDetail detail; // 상세 모델
 
   @override
+  ConsumerState<_DetailBody> createState() => _DetailBodyState();
+}
+
+class _DetailBodyState extends ConsumerState<_DetailBody> {
+  @override
+  void initState() {
+    super.initState();
+    final scheme = widget.detail.summary;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(financeRecentViewsProvider.notifier).touch(scheme.id, scheme.title);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final detail = widget.detail;
     final scheme = detail.summary;
     final textTheme = Theme.of(context).textTheme;
 

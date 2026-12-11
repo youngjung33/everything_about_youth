@@ -8,14 +8,22 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/finance_fixtures.dart';
 
 class FakeReminderPrefs implements SavedSchemeReminderPrefsStore {
-  FakeReminderPrefs({this.enabled = true});
+  FakeReminderPrefs({this.enabled = true, this.deadlineLeadDays = 1});
 
   @override
   bool enabled;
 
   @override
+  int deadlineLeadDays;
+
+  @override
   Future<void> setEnabled(bool value) async {
     enabled = value;
+  }
+
+  @override
+  Future<void> setDeadlineLeadDays(int days) async {
+    deadlineLeadDays = days;
   }
 }
 

@@ -7,6 +7,7 @@ import '../../../../core/format/format.dart';
 import '../../../../core/layout/app_bottom_sheet.dart';
 import '../../../../core/layout/app_scaffold.dart';
 import '../../../../core/layout/app_top_bar.dart';
+import '../../../../core/widgets/recent_views_section.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../providers.dart';
 import '../../domain/housing_filters.dart';
@@ -223,6 +224,10 @@ class _Header extends ConsumerWidget {
         children: [
           const ServiceIntroBanner(accent: _accent),
           const SizedBox(height: 12),
+          RecentViewsSection(
+            entries: ref.watch(housingRecentViewsProvider),
+            onOpen: (entry) => context.push(HousingRoutes.notice(entry.id)),
+          ),
           ServiceQuickActions(
             accent: _accent.accent,
             actions: [

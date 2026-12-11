@@ -13,6 +13,8 @@ class RecordingBackend implements DeadlineAlarmBackend {
   String? channelId;
   String? channelName;
   final scheduled = <int, String>{};
+  final scheduledAt = <int, tz.TZDateTime>{};
+  final scheduledTitle = <int, String>{};
   final calls = <String>[];
   var cancelAllCalls = 0;
 
@@ -55,6 +57,8 @@ class RecordingBackend implements DeadlineAlarmBackend {
   }) async {
     calls.add('schedule');
     scheduled[id] = payload;
+    scheduledAt[id] = at;
+    scheduledTitle[id] = title;
   }
 }
 
@@ -158,6 +162,24 @@ void main() {
         SavedNoticeReminderTarget(id: 'old', title: '지난 공고', applicationStart: '2000-01-01', applicationEnd: '2000-01-02'),
       ]);
       expect(backend.scheduled, isEmpty);
+    });
+
+    test('마감 3일 전을 고르면 하루 전 대신 그 날에 건다', () async {
+      await service.initialize();
+      await service.syncSavedNotices('housing', const [
+        SavedNoticeReminderTarget(
+          id: 'n1',
+          title: '공고',
+          applicationEnd: '2099-06-20',
+          deadlineLeadDays: 3,
+        ),
+      ]);
+      final leadId = reminderNotificationId('housing', 'n1', 1);
+      final dayId = reminderNotificationId('housing', 'n1', 2);
+      expect(backend.scheduledTitle[leadId], '접수 마감이 3일 남았습니다');
+      expect(backend.scheduledAt[leadId]?.day, 17);
+      expect(backend.scheduledAt[leadId]?.month, 6);
+      expect(backend.scheduledTitle[dayId], '오늘 접수가 마감됩니다');
     });
 
     test('신청한 항목은 접수 알림 대신 결과 발표 알림 하나만 건다', () async {

@@ -30,6 +30,7 @@ class SavedNoticeReminderTarget {
     this.applicationEnd,
     this.applied = false,
     this.resultDate,
+    this.deadlineLeadDays = 1,
   });
 
   final String id; // 항목 식별자
@@ -38,6 +39,7 @@ class SavedNoticeReminderTarget {
   final String? applicationEnd; // 접수 마감일
   final bool applied; // 이미 신청함
   final String? resultDate; // 결과 발표 예정일
+  final int deadlineLeadDays; // 마감 N일 전 알림 (1 또는 3)
 }
 
 /// 플러그인 호출. 테스트는 이 포트를 가짜로 바꾼다.
@@ -239,14 +241,15 @@ class LocalDeadlineNotificationService implements DeadlineNotificationService {
     final end = _parseDate(item.applicationEnd);
     if (end == null) return;
     final endMorning = _morningKst(end);
-    final dayBefore = endMorning.subtract(const Duration(days: 1));
-    if (dayBefore.isAfter(now)) {
+    final lead = item.deadlineLeadDays == 3 ? 3 : 1;
+    final leadMorning = endMorning.subtract(Duration(days: lead));
+    if (leadMorning.isAfter(now) && leadMorning.isBefore(endMorning)) {
       await _schedule(
         scope: scope,
         item: item,
         slot: 1,
-        at: dayBefore,
-        title: '접수 마감이 하루 남았습니다',
+        at: leadMorning,
+        title: lead == 1 ? '접수 마감이 하루 남았습니다' : '접수 마감이 $lead일 남았습니다',
         next: next,
       );
     }

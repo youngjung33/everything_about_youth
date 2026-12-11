@@ -4,9 +4,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/bootstrap/bootstrap_task.dart';
 import '../../core/feature/feature_module.dart';
+import '../../core/feature/profile_home.dart';
 import '../../core/feature/saved_home.dart';
 import '../../core/feature/week_deadline.dart';
+import '../../core/recent/recent_home.dart';
 import 'presentation/bootstrap_tasks.dart';
+import 'presentation/finance_profile_home.dart';
+import 'presentation/finance_recent_home.dart';
 import 'presentation/finance_saved_home.dart';
 import 'presentation/finance_week_deadlines.dart';
 import 'presentation/finance_routes.dart';
@@ -65,4 +69,10 @@ class FinanceModule extends FeatureModule {
 
   @override
   SavedHomeSnapshot loadSaved(WidgetRef ref) => watchFinanceSaved(ref, section: entry.title);
+
+  @override
+  ProfileHomeSnapshot loadProfileStatus(WidgetRef ref) => watchFinanceProfile(ref, section: entry.title);
+
+  @override
+  RecentHomeSnapshot loadRecent(WidgetRef ref) => watchFinanceRecent(ref, section: entry.title);
 }

@@ -1,6 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/recent/recent_views_store.dart';
 import '../../../core/security/field_cipher.dart';
 import '../../../core/tracking/application_tracker_store.dart';
 import 'data/api_housing_repository.dart';
@@ -44,6 +45,7 @@ class HousingContainer {
     required this.paginatedNoticeList,
     required this.reminderPrefs,
     required this.applicationStore,
+    required this.recentViewsStore,
   });
 
   final HousingRepository repository;
@@ -51,6 +53,7 @@ class HousingContainer {
   final SavedNoticeLocalStore savedNoticeLocalStore;
   final SavedNoticeReminderPrefsStore reminderPrefs;
   final ApplicationTrackerStore applicationStore; // 신청 기록
+  final RecentViewsStore recentViewsStore; // 최근 본
 
   final SearchNoticesUseCase searchNotices;
   final GetNoticeDetailUseCase getNoticeDetail;
@@ -83,6 +86,12 @@ class HousingContainer {
         storageKey: 'eay.housingApplications.v1',
         cipherContext: 'housing.applications',
       ),
+      recentViewsStore: PrefsRecentViewsStore(
+        prefs,
+        cipher,
+        storageKey: 'eay.housingRecent.v1',
+        cipherContext: 'housing.recent',
+      ),
     );
   }
 
@@ -92,6 +101,7 @@ class HousingContainer {
     required SavedNoticeLocalStore savedNoticeLocalStore,
     required SavedNoticeReminderPrefsStore reminderPrefs,
     ApplicationTrackerStore? applicationStore,
+    RecentViewsStore? recentViewsStore,
   }) {
     final getNoticeDetail = GetNoticeDetailUseCase(repository);
     final searchNotices = SearchNoticesUseCase(repository);
@@ -112,6 +122,7 @@ class HousingContainer {
       paginatedNoticeList: PaginatedNoticeListUseCase(searchNotices),
       reminderPrefs: reminderPrefs,
       applicationStore: applicationStore ?? MemoryApplicationTrackerStore(),
+      recentViewsStore: recentViewsStore ?? MemoryRecentViewsStore(),
     );
   }
 }

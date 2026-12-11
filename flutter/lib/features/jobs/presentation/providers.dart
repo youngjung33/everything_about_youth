@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_user_message.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/recent/recent_views_notifier.dart';
+import '../../../core/recent/recent_views_store.dart';
 import '../../../core/tracking/application_record.dart';
 import '../../../core/tracking/application_tracker_notifier.dart';
 import '../../../core/tracking/application_tracker_store.dart';
@@ -155,6 +157,16 @@ class JobsApplicationsNotifier extends ApplicationTrackerNotifier {
 
 final jobsApplicationsProvider = NotifierProvider<JobsApplicationsNotifier, Map<String, ApplicationRecord>>(
   JobsApplicationsNotifier.new,
+);
+
+/// 일자리 최근 본. 이 기기에만 둔다.
+class JobsRecentViewsNotifier extends RecentViewsNotifier {
+  @override
+  RecentViewsStore get store => ref.read(jobsContainerProvider).recentViewsStore;
+}
+
+final jobsRecentViewsProvider = NotifierProvider<JobsRecentViewsNotifier, List<RecentViewEntry>>(
+  JobsRecentViewsNotifier.new,
 );
 
 final jobsSchedulePostingsProvider = FutureProvider<({String today, List<PostingSummary> items})>(

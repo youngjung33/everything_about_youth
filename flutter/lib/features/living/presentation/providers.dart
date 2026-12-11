@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_user_message.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/recent/recent_views_notifier.dart';
+import '../../../core/recent/recent_views_store.dart';
 import '../../../core/tracking/application_record.dart';
 import '../../../core/tracking/application_tracker_notifier.dart';
 import '../../../core/tracking/application_tracker_store.dart';
@@ -165,6 +167,16 @@ class LivingApplicationsNotifier extends ApplicationTrackerNotifier {
 
 final livingApplicationsProvider = NotifierProvider<LivingApplicationsNotifier, Map<String, ApplicationRecord>>(
   LivingApplicationsNotifier.new,
+);
+
+/// 이사·생활 최근 본. 이 기기에만 둔다.
+class LivingRecentViewsNotifier extends RecentViewsNotifier {
+  @override
+  RecentViewsStore get store => ref.read(livingContainerProvider).recentViewsStore;
+}
+
+final livingRecentViewsProvider = NotifierProvider<LivingRecentViewsNotifier, List<RecentViewEntry>>(
+  LivingRecentViewsNotifier.new,
 );
 
 /// 가이드별 체크리스트 진행. 이 기기에만 둔다.

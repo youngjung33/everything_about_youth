@@ -1,6 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/recent/recent_views_store.dart';
 import '../../../core/security/field_cipher.dart';
 import '../../../core/tracking/application_tracker_store.dart';
 import 'data/api_finance_repository.dart';
@@ -44,6 +45,7 @@ class FinanceContainer {
     required this.paginatedSchemeList,
     required this.reminderPrefs,
     required this.applicationStore,
+    required this.recentViewsStore,
   });
 
   final FinanceRepository repository;
@@ -51,6 +53,7 @@ class FinanceContainer {
   final SavedSchemeLocalStore savedSchemeLocalStore;
   final SavedSchemeReminderPrefsStore reminderPrefs;
   final ApplicationTrackerStore applicationStore; // 신청 기록
+  final RecentViewsStore recentViewsStore; // 최근 본
 
   final SearchSchemesUseCase searchSchemes;
   final GetSchemeDetailUseCase getSchemeDetail;
@@ -83,6 +86,12 @@ class FinanceContainer {
         storageKey: 'eay.financeApplications.v1',
         cipherContext: 'finance.applications',
       ),
+      recentViewsStore: PrefsRecentViewsStore(
+        prefs,
+        cipher,
+        storageKey: 'eay.financeRecent.v1',
+        cipherContext: 'finance.recent',
+      ),
     );
   }
 
@@ -92,6 +101,7 @@ class FinanceContainer {
     required SavedSchemeLocalStore savedSchemeLocalStore,
     required SavedSchemeReminderPrefsStore reminderPrefs,
     ApplicationTrackerStore? applicationStore,
+    RecentViewsStore? recentViewsStore,
   }) {
     final getSchemeDetail = GetSchemeDetailUseCase(repository);
     final searchSchemes = SearchSchemesUseCase(repository);
@@ -112,6 +122,7 @@ class FinanceContainer {
       paginatedSchemeList: PaginatedSchemeListUseCase(searchSchemes),
       reminderPrefs: reminderPrefs,
       applicationStore: applicationStore ?? MemoryApplicationTrackerStore(),
+      recentViewsStore: recentViewsStore ?? MemoryRecentViewsStore(),
     );
   }
 }

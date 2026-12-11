@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_user_message.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/recent/recent_views_notifier.dart';
+import '../../../core/recent/recent_views_store.dart';
 import '../../../core/tracking/application_record.dart';
 import '../../../core/tracking/application_tracker_notifier.dart';
 import '../../../core/tracking/application_tracker_store.dart';
@@ -155,6 +157,16 @@ class FinanceApplicationsNotifier extends ApplicationTrackerNotifier {
 
 final financeApplicationsProvider = NotifierProvider<FinanceApplicationsNotifier, Map<String, ApplicationRecord>>(
   FinanceApplicationsNotifier.new,
+);
+
+/// 청년 주거·자금 최근 본. 이 기기에만 둔다.
+class FinanceRecentViewsNotifier extends RecentViewsNotifier {
+  @override
+  RecentViewsStore get store => ref.read(financeContainerProvider).recentViewsStore;
+}
+
+final financeRecentViewsProvider = NotifierProvider<FinanceRecentViewsNotifier, List<RecentViewEntry>>(
+  FinanceRecentViewsNotifier.new,
 );
 
 final financeScheduleSchemesProvider = FutureProvider<({String today, List<SchemeSummary> items})>(

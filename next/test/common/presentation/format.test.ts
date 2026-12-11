@@ -22,7 +22,7 @@ describe("format", () => {
     expect(formatArea(26.5)).toBe("26.5㎡");
     expect(formatArea(36)).toBe("36㎡");
     expect(formatPeriod("2026-10-01", "2026-10-20")).toBe("2026.10.01 ~ 2026.10.20");
-    expect(formatPeriod(null, null)).toBe("일정 미정/상시");
+    expect(formatPeriod(null, null)).toBe("마감일 없음");
   });
   it("D-day", () => {
     expect(formatDday("2026-10-01", "2026-10-15", "2026-10-12")).toBe("D-3");

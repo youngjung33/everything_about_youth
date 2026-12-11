@@ -40,9 +40,10 @@ String formatArea(double? m2) {
 /// "2026-10-14" → "2026.10.14"
 String formatDate(String? isoDate) => isoDate == null ? '-' : isoDate.replaceAll('-', '.');
 
-/// 접수기간. 시작/종료가 모두 없으면 "일정 미정/상시"
+/// 접수기간. 시작/종료가 모두 없으면 "마감일 없음"(일정 화면과 같은 말).
+/// 상시로 알려진 제도는 일정 화면의 "상시 신청" 구역에서만 말한다.
 String formatPeriod(String? start, String? end) {
-  if (start == null && end == null) return '일정 미정/상시';
+  if (start == null && end == null) return '마감일 없음';
   if (start != null && end != null && start == end) return formatDate(start);
   if (start == null) return '~ ${formatDate(end)}';
   if (end == null) return '${formatDate(start)} ~';

@@ -1,6 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/recent/recent_views_store.dart';
 import '../../../core/security/field_cipher.dart';
 import '../../../core/tracking/application_tracker_store.dart';
 import 'data/api_living_repository.dart';
@@ -46,6 +47,7 @@ class LivingContainer {
     required this.reminderPrefs,
     required this.applicationStore,
     required this.checklistProgressStore,
+    required this.recentViewsStore,
   });
 
   final LivingRepository repository;
@@ -54,6 +56,7 @@ class LivingContainer {
   final SavedGuideReminderPrefsStore reminderPrefs;
   final ApplicationTrackerStore applicationStore; // 신청 기록
   final ChecklistProgressStore checklistProgressStore; // 체크리스트 진행
+  final RecentViewsStore recentViewsStore; // 최근 본
 
   final SearchGuidesUseCase searchGuides;
   final GetGuideDetailUseCase getGuideDetail;
@@ -87,6 +90,12 @@ class LivingContainer {
         cipherContext: 'living.applications',
       ),
       checklistProgressStore: ChecklistProgressPrefs(prefs, cipher),
+      recentViewsStore: PrefsRecentViewsStore(
+        prefs,
+        cipher,
+        storageKey: 'eay.livingRecent.v1',
+        cipherContext: 'living.recent',
+      ),
     );
   }
 
@@ -97,6 +106,7 @@ class LivingContainer {
     required SavedGuideReminderPrefsStore reminderPrefs,
     ApplicationTrackerStore? applicationStore,
     ChecklistProgressStore? checklistProgressStore,
+    RecentViewsStore? recentViewsStore,
   }) {
     final getGuideDetail = GetGuideDetailUseCase(repository);
     final searchGuides = SearchGuidesUseCase(repository);
@@ -118,6 +128,7 @@ class LivingContainer {
       reminderPrefs: reminderPrefs,
       applicationStore: applicationStore ?? MemoryApplicationTrackerStore(),
       checklistProgressStore: checklistProgressStore ?? MemoryChecklistProgressStore(),
+      recentViewsStore: recentViewsStore ?? MemoryRecentViewsStore(),
     );
   }
 }

@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../bootstrap/bootstrap_task.dart';
+import '../recent/recent_home.dart';
+import 'profile_home.dart';
 import 'saved_home.dart';
 import 'week_deadline.dart';
 
@@ -52,4 +54,10 @@ abstract class FeatureModule {
 
   /// 홈의 관심 건수. 관심 화면이 없는 서비스는 비어 있는 스냅샷을 반환한다.
   SavedHomeSnapshot loadSaved(WidgetRef _) => const SavedHomeSnapshot();
+
+  /// 홈의 내 조건 미입력 안내. 조건 화면이 없는 서비스는 비어 있는 스냅샷을 반환한다.
+  ProfileHomeSnapshot loadProfileStatus(WidgetRef _) => const ProfileHomeSnapshot();
+
+  /// 홈의 최근 본. 쓰지 않는 서비스는 비어 있는 스냅샷을 반환한다.
+  RecentHomeSnapshot loadRecent(WidgetRef _) => const RecentHomeSnapshot();
 }

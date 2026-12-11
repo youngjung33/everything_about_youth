@@ -33,9 +33,9 @@ export function formatDate(date: IsoDate | null): string {
   return date ? date.replaceAll("-", ".") : "-";
 }
 
-/** 신청·모집 기간 문구(상시·미정 포함). */
+/** 신청·모집 기간. 시작·종료가 모두 없으면 "마감일 없음"(앱과 같음). 상시는 일정 화면에서만 말한다. */
 export function formatPeriod(start: IsoDate | null, end: IsoDate | null): string {
-  if (!start && !end) return "일정 미정/상시";
+  if (!start && !end) return "마감일 없음";
   if (start && end && start === end) return formatDate(start);
   if (!start) return `~ ${formatDate(end)}`;
   if (!end) return `${formatDate(start)} ~`;
