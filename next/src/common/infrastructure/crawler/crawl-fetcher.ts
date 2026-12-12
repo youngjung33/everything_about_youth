@@ -14,19 +14,19 @@ export type FetchText = (url: string) => Promise<string>;
 
 /** 크롤 fetcher 지연·User-Agent. */
 export interface CrawlFetcherOptions {
-  userAgent: string; // userAgent
+  userAgent: string; // User-Agent
   /** 같은 호스트에 대한 요청 간 최소 간격(ms) */
   delayMs: number; // 같은 호스트에 대한 요청 간 최소 간격(ms)
   /** 테스트용 저수준 GET 대체 */
   rawGet?: (url: string, headers: Record<string, string>) => Promise<string>; // 테스트용 저수준 GET 대체
-  encoding?: string; // encoding
-  signal?: AbortSignal; // signal
+  encoding?: string; // 문자 인코딩
+  signal?: AbortSignal; // 중단 신호
   /**
    * robots.txt 확인을 건너뛸 호스트(명시적으로 허용한 경우만). 기본은 비어 있어 모든 호스트의 robots.txt 를 따른다.
    * User-Agent 를 속이지 않고, 요청 간격(delayMs)도 그대로 적용된다.
    */
-  ignoreRobotsHosts?: string[]; // ignoreRobotsHosts
-  onRobotsIgnored?: (host: string) => void; // onRobotsIgnored
+  ignoreRobotsHosts?: string[]; // robots 무시 호스트
+  onRobotsIgnored?: (host: string) => void; // robots 무시 콜백
 }
 
 /**

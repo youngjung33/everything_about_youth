@@ -19,18 +19,19 @@ import {
 } from "../admin-table-sort-cycle";
 
 type Row = {
-  loginId: string;
-  role: AdminRole;
-  roleLabel: string;
-  disabled: boolean;
-  isRoot: boolean;
-  hasCustomPermissions?: boolean;
-  permissionsOverride?: AdminPermissionsOverride | null;
-  effectivePermissions?: AdminPermissions;
-  createdAt: string;
-  createdBy: string | null;
+  loginId: string; // 로그인 id
+  role: AdminRole; // 등급
+  roleLabel: string; // 등급 한글 라벨
+  disabled: boolean; // 비활성 여부
+  isRoot: boolean; // 루트 계정 여부
+  hasCustomPermissions?: boolean; // 권한 덮어쓰기 여부
+  permissionsOverride?: AdminPermissionsOverride | null; // 권한 덮어쓰기
+  effectivePermissions?: AdminPermissions; // 실제 적용 권한
+  createdAt: string; // 생성 시각
+  createdBy: string | null; // 만든 계정
 };
 
+/** 관리자 계정 목록·생성·권한 편집 화면. */
 export function AdminAccountsPanel(props: {
   actorRole: AdminRole;
   actorPermissions: AdminPermissions;

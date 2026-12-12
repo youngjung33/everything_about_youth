@@ -73,6 +73,12 @@ describe("1. API 버전", () => {
 });
 
 describe("2. CORS", () => {
+  it("사전 요청 Allow-Methods 에 PATCH 가 없으면 실패", async () => {
+    const res = await runGateway(request(apiPath("/admin/accounts/demo"), { method: "OPTIONS" }), setup().deps);
+    expect(res.status).toBe(204);
+    expect(res.headers.get("access-control-allow-methods")).toMatch(/\bPATCH\b/);
+  });
+
   it("사전 요청은 204 와 앱 헤더 허용 목록을 준다", async () => {
     const res = await runGateway(request(apiPath("/features"), { method: "OPTIONS" }), setup().deps);
     expect(res.status).toBe(204);

@@ -4,20 +4,21 @@ import { isProfileEmpty, type ApplicantProfile } from "./applicant";
 import { HIRE_TYPE_RULES, YOUTH_MAX_AGE, YOUTH_MIN_AGE } from "./rules";
 import type { HireTypeId } from "../enums";
 
-/** 도메인 type: EligibilityVerdict. */
+/** 자격 판정 결과 코드. */
 export type EligibilityVerdict = "eligible" | "check" | "ineligible";
 
+/** 자격 판정 한글 라벨. */
 export const VERDICT_LABELS: Record<EligibilityVerdict, string> = {
   eligible: "신청 가능",
   check: "조건 확인 필요",
   ineligible: "신청 불가",
 };
 
-/** 도메인 interface: EligibilityResult. */
+/** 자격 판정 결과와 사유. */
 export interface EligibilityResult {
-  verdict: EligibilityVerdict; // verdict
-  reasons: string[]; // reasons
-  notes: string[]; // notes
+  verdict: EligibilityVerdict; // 판정 코드
+  reasons: string[]; // 판정 사유
+  notes: string[]; // 추가 안내
 }
 
 /** 일반 자격 판정이 다루지 않는 기준. 법적 단정이 아니라 안내 문장이다. */
@@ -85,7 +86,7 @@ export function evaluateEligibility(
   return { verdict: "eligible", reasons: ["입력하신 조건이 이 공고의 일반 기준을 충족합니다."], notes };
 }
 
-/** 도메인 function: ruleForCategory. */
+/** 분류에 해당하는 자격 규칙을 고른다. */
 export function ruleForCategory(hireTypeId: HireTypeId) {
   return HIRE_TYPE_RULES[hireTypeId];
 }

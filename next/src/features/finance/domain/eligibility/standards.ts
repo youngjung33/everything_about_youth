@@ -11,7 +11,9 @@ export const URBAN_WORKER_INCOME_100: readonly number[] = [
   3_813_363, 5_866_270, 8_168_429, 8_802_202, 9_326_985, 9_906_263, 10_485_541, 11_064_819,
 ];
 
+/** 청년 최대 나이 */
 export const YOUTH_MAX_AGE = 39;
+/** 청년 최소 나이 */
 export const YOUTH_MIN_AGE = 19;
 
 /** 가구원수를 표 범위(1~8)로 맞춘다. */

@@ -5,7 +5,7 @@ import type { NoticeDraft } from "@/features/housing/domain/notice";
 export interface SourceContext {
   /** 수집 시각 (ISO) */
   fetchedAt: string; // 수집 시각 (ISO)
-  signal?: AbortSignal; // signal
+  signal?: AbortSignal; // 중단 신호
 }
 
 /** 소스 가용성 */
@@ -18,15 +18,16 @@ export interface SourceAvailability {
 /** 수집 중 소스가 스스로 "이번엔 건너뛴다"고 알릴 때 던진다 (예: robots.txt 가 접근을 금지). 실패가 아니라 skipped 로 기록된다. */
 export class SourceSkippedError extends Error {
   constructor(reason: string) {
-    super(reason); // super
+    super(reason);
     this.name = "SourceSkippedError";
   }
 }
 
 /** 모든 데이터 소스(OpenAPI, 크롤러)가 구현하는 공통 포트 */
 export interface NoticeSourcePort {
-  readonly id: SourceId;
-  readonly label: string;
+  readonly id: SourceId; // 소스 id
+  readonly label: string; // 화면용 소스 이름
   checkAvailability(): SourceAvailability; // 소스 가용성 확인
   fetchNotices(ctx: SourceContext): Promise<NoticeDraft[]>; // 공고 목록 가져오기
 }
+

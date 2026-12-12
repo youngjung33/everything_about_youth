@@ -16,24 +16,24 @@ import { OntongFinanceSource } from "./sources/ontong/ontong-finance-source";
 
 /** 금융·자금 섹션에 주입되는 유스케이스·저장소 묶음 */
 export interface FinanceContainer {
-  config: FinanceConfig; // config
+  config: FinanceConfig; // 설정
   clock: Clock; // 시계
   logger: Logger; // 로거
-  schemes: SchemeRepository; // schemes
-  savedSchemes: SavedSchemeRepository; // savedSchemes
-  syncRuns: SyncRunRepository; // syncRuns
+  schemes: SchemeRepository; // 제도 저장소
+  savedSchemes: SavedSchemeRepository; // 관심 제도 저장소
+  syncRuns: SyncRunRepository; // 수집 실행 저장소
   /** 등록된 모든 소스 (활성 여부와 무관) */
   allSources: SchemeSourcePort[]; // 등록된 모든 소스 (활성 여부와 무관)
-  searchSchemes: SearchSchemes; // searchSchemes
-  getSchemeDetail: GetSchemeDetail; // getSchemeDetail
-  evaluateEligibility: EvaluateEligibility; // evaluateEligibility
-  manageSavedSchemes: ManageSavedSchemes; // manageSavedSchemes
-  syncSchemes: SyncSchemesFromSource; // syncSchemes
+  searchSchemes: SearchSchemes; // 제도 검색 유스케이스
+  getSchemeDetail: GetSchemeDetail; // 제도 상세 유스케이스
+  evaluateEligibility: EvaluateEligibility; // 자격 판정 유스케이스
+  manageSavedSchemes: ManageSavedSchemes; // 관심 제도 유스케이스
+  syncSchemes: SyncSchemesFromSource; // 제도 수집 유스케이스
 }
 
-/** FinanceOverrides */
+/** 주거·자금 테스트·로컬 설정 덮어쓰기. */
 export interface FinanceOverrides {
-  config?: Partial<FinanceConfig>; // config
+  config?: Partial<FinanceConfig>; // 설정
 }
 
 /** 금융·자금 섹션의 의존성 조립 지점. 공통 의존성은 CommonContainer 에서 받는다. */

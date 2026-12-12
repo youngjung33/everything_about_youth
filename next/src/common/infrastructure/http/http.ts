@@ -3,11 +3,11 @@ export const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(r
 
 /** fetch 래퍼 옵션(timeout·재시도). */
 export interface HttpOptions {
-  headers?: Record<string, string>; // headers
-  timeoutMs?: number; // timeoutMs
-  retries?: number; // retries
-  retryDelayMs?: number; // retryDelayMs
-  signal?: AbortSignal; // signal
+  headers?: Record<string, string>; // HTTP 헤더
+  timeoutMs?: number; // 제한 시간(ms)
+  retries?: number; // 재시도 횟수
+  retryDelayMs?: number; // 재시도 대기(ms)
+  signal?: AbortSignal; // 중단 신호
   /** 응답 본문 디코딩 인코딩 (기본 utf-8). 구형 한국 사이트는 "euc-kr" */
   encoding?: string; // 응답 본문 디코딩 인코딩 (기본 utf-8). 구형 한국 사이트는 "euc-kr"
 }

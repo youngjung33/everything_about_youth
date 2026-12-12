@@ -3,12 +3,12 @@ export interface RateLimitPolicy {
   /** 키 이름공간. 정책마다 따로 센다. */
   name: string; // 키 이름공간. 정책마다 따로 센다
   limit: number; // 최대 건수
-  windowMs: number; // windowMs
+  windowMs: number; // 집계 구간(ms)
 }
 
 /** 남은 호출·리셋 시각. */
 export interface RateLimitResult {
-  allowed: boolean; // 허용 redirect URI 목록
+  allowed: boolean; // 이번 요청이 한도 안이면 true
   limit: number; // 최대 건수
   /** 이번 요청을 센 뒤 남은 횟수 (거절이면 0) */
   remaining: number; // 이번 요청을 센 뒤 남은 횟수 (거절이면 0)
@@ -91,4 +91,5 @@ export class FixedWindowRateLimiter implements RateLimiter {
     }
   }
 }
+
 

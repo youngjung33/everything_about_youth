@@ -23,7 +23,7 @@ export interface SearchProgramsInput {
 /** 목록·상세 한 행 */
 export interface ProgramListItem {
   program: BenefitProgram; // 정책
-  status: ProgramStatus; // 상태
+  status: ProgramStatus; // 신청 상태
   eligibility: EligibilityResult | null; // 자격 판정 결과
 }
 
@@ -84,3 +84,4 @@ export class SearchPrograms {
     };
   }
 }
+

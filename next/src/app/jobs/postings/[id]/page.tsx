@@ -8,6 +8,7 @@ import { regionLabel } from "@/features/jobs/presentation/region-label";
 import { JOBS_BASE } from "@/features/jobs/presentation/routes";
 import { getFeatureFlags } from "@/features/registry";
 
+/** 요청마다 최신 데이터·기능 플래그를 반영한다(정적 캐시 없음). */
 export const dynamic = "force-dynamic";
 
 /** 청년·공공 일자리 공개 상세. */

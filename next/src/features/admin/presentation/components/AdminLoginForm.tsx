@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ADMIN_API_LOGIN } from "../routes";
 
+/** 관리자 로그인 폼. 성공하면 nextPath 로 이동한다. */
 export function AdminLoginForm(props: { nextPath: string }) {
   const router = useRouter();
   const [loginId, setLoginId] = useState("");

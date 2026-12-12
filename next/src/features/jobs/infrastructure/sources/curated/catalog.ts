@@ -1,15 +1,15 @@
 import type { HireTypeId } from "@/features/jobs/domain/enums";
 import type { JobPostingDraft } from "@/features/jobs/domain/job-posting";
 
-/** CuratedCatalogEntry */
+/** 큐레이션 목록 한 줄. */
 export interface CuratedCatalogEntry {
-  slug: string; // slug
-  title: string; // title
-  organization: string; // organization
-  hireTypeId: HireTypeId; // hireTypeId
+  slug: string; // 경로용 이름
+  title: string; // 대표 항목 제목
+  organization: string; // 운영·주관 기관
+  hireTypeId: HireTypeId; // 채용 유형 id
   tags: string[]; // 태그 필터
-  summary: string; // summary
-  url: string; // url
+  summary: string; // 요약
+  url: string; // 기관 안내 주소. 없으면 null
 }
 
 /** 큐레이션 catalog — sync `curated` 소스 단일 출처 */
@@ -96,7 +96,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
   },
 ];
 
-/** curatedDrafts 함수 */
+/** 큐레이션 표를 수집 초안으로 바꾼다. */
 export function curatedDrafts(fetchedAt: string): JobPostingDraft[] {
   return CURATED_CATALOG.map((e) => ({
     title: e.title,
@@ -112,3 +112,4 @@ export function curatedDrafts(fetchedAt: string): JobPostingDraft[] {
     sources: [{ source: "curated", externalId: e.slug, url: e.url, raw: e, fetchedAt }],
   }));
 }
+

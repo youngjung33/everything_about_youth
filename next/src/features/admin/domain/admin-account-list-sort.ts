@@ -13,6 +13,7 @@ export interface AdminAccountListSort {
   order: AdminSortOrder; // 방향
 }
 
+/** 계정 목록 기본 정렬. 로그인 id 오름차순. */
 export const DEFAULT_ADMIN_ACCOUNT_LIST_SORT: AdminAccountListSort = {
   field: "loginId",
   order: "asc",

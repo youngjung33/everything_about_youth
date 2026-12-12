@@ -7,9 +7,10 @@ export const PRODUCT_TYPE_IDS = [
   "tax_benefit",
   "other",
 ] as const;
-/** 도메인 type: ProductTypeId. */
+/** 주거·자금 제도 유형 id. */
 export type ProductTypeId = (typeof PRODUCT_TYPE_IDS)[number];
 
+/** 주거·자금 유형 한글 라벨. */
 export const PRODUCT_TYPE_LABELS: Record<ProductTypeId, string> = {
   jeonse_loan: "전세·주택자금대출",
   lease_deposit: "임대보증금",
@@ -19,10 +20,12 @@ export const PRODUCT_TYPE_LABELS: Record<ProductTypeId, string> = {
   other: "기타",
 };
 
+/** 주거·자금 신청 상태 코드. */
 export const SCHEME_STATUSES = ["upcoming", "open", "closed"] as const;
-/** 도메인 type: SchemeStatus. */
+/** 주거·자금 신청 상태. */
 export type SchemeStatus = (typeof SCHEME_STATUSES)[number];
 
+/** 주거·자금 신청 상태 한글 라벨. */
 export const SCHEME_STATUS_LABELS: Record<SchemeStatus, string> = {
   upcoming: "신청예정",
   open: "신청중",
@@ -31,7 +34,7 @@ export const SCHEME_STATUS_LABELS: Record<SchemeStatus, string> = {
 
 /** 운영 sync id. 추가 후보는 next/README.md «청년 주거·자금» */
 export const SOURCE_IDS = ["curated", "ontong-finance", "demo"] as const;
-/** 도메인 type: SourceId. */
+/** 수집 소스 id. */
 export type SourceId = (typeof SOURCE_IDS)[number];
 
 /** 데이터 소스 표시명 */

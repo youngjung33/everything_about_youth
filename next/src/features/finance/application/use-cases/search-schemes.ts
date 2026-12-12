@@ -23,7 +23,7 @@ export interface SearchSchemesInput {
 /** 목록·상세 한 행 */
 export interface SchemeListItem {
   program: FinanceScheme; // 정책
-  status: SchemeStatus; // 상태
+  status: SchemeStatus; // 신청 상태
   eligibility: EligibilityResult | null; // 자격 판정 결과
 }
 
@@ -84,3 +84,4 @@ export class SearchSchemes {
     };
   }
 }
+

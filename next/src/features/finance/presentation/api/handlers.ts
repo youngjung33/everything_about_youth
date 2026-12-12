@@ -21,10 +21,10 @@ import {
 
 /** HTTP 와 무관한 API 처리 로직. 라우트 파일은 이 결과를 Response 로 감싸기만 한다. */
 export interface FinanceApiDeps {
-  searchSchemes: SearchSchemes; // searchSchemes
-  getSchemeDetail: GetSchemeDetail; // getSchemeDetail
-  manageSavedSchemes: ManageSavedSchemes; // manageSavedSchemes
-  syncRuns: Pick<SyncRunRepository, "lastSuccessAt">; // syncRuns
+  searchSchemes: SearchSchemes; // 제도 검색 유스케이스
+  getSchemeDetail: GetSchemeDetail; // 제도 상세 유스케이스
+  manageSavedSchemes: ManageSavedSchemes; // 관심 제도 유스케이스
+  syncRuns: Pick<SyncRunRepository, "lastSuccessAt">; // 수집 실행 저장소
   clock: Clock; // 시계
 }
 
@@ -47,7 +47,7 @@ function parsePageSize(searchParams: URLSearchParams): number {
   return Math.min(MAX_API_PAGE_SIZE, Math.floor(n));
 }
 
-/** handleListSchemes 함수 */
+/** GET /api/v1/finance/schemes — 주거·자금 목록. '내 조건' 쿼리가 있으면 자격 판정 포함 */
 export async function handleListSchemes(
   searchParams: URLSearchParams,
   deps: FinanceApiDeps,
@@ -64,7 +64,7 @@ export async function handleListSchemes(
   return { status: 200, body: toSchemeListDto(result, todayInKst(deps.clock.now())) };
 }
 
-/** handleGetScheme 함수 */
+/** GET /api/v1/finance/schemes/:id — 제도 상세. '내 조건' 쿼리가 있으면 자격 판정 포함 */
 export async function handleGetScheme(
   id: string,
   searchParams: URLSearchParams,
@@ -81,12 +81,12 @@ export async function handleGetMeta(deps: Pick<FinanceApiDeps, "syncRuns">): Pro
   return { status: 200, body: buildFinanceMeta(await deps.syncRuns.lastSuccessAt()) };
 }
 
-/** SavedIdsDto */
+/** 저장한 항목 id 목록 JSON. */
 export interface SavedIdsDto {
-  ids: string[]; // ids
+  ids: string[]; // 식별자 목록
 }
 
-/** SavedListDto */
+/** 저장한 항목 목록 JSON. */
 export interface SavedListDto {
   items: SchemeSummaryDto[]; // 결과 목록
   total: number; // 전체 건수
@@ -110,7 +110,7 @@ export async function handleListSaved(
   return { status: 200, body: { items: items.map((i) => toSchemeSummaryDto(i, today)), total: items.length, today } };
 }
 
-/** handleSaveScheme 함수 */
+/** PUT /api/v1/finance/saved/:id — 관심 제도 저장 */
 export async function handleSaveScheme(
   userId: string,
   schemeId: string,
@@ -124,7 +124,7 @@ export async function handleSaveScheme(
   return { status: 200, body: { saved: true } };
 }
 
-/** handleUnsaveScheme 함수 */
+/** DELETE /api/v1/finance/saved/:id — 관심 제도 해제 */
 export async function handleUnsaveScheme(
   userId: string,
   schemeId: string,
@@ -143,7 +143,7 @@ export async function handleMergeSaved(
   return { status: 200, body: { ids: await deps.manageSavedSchemes.merge(userId, body.ids) } };
 }
 
-/** handleSchemeCalendar 함수 */
+/** GET /api/v1/finance/schemes/:id/calendar — 마감 ICS */
 export async function handleSchemeCalendar(
   id: string,
   deps: Pick<FinanceApiDeps, "getSchemeDetail" | "clock">,

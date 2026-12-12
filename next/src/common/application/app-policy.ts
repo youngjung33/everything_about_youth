@@ -30,7 +30,7 @@ export type UpdateStatus = "none" | "optional" | "required";
 
 /** 강제·선택 업데이트 판정. */
 export interface UpdateDecision {
-  status: UpdateStatus; // 상태
+  status: UpdateStatus; // 업데이트 필요 여부
   storeUrl: string | null; // 스토어 URL
 }
 
@@ -61,4 +61,5 @@ export function evaluateUpdateFromHeaders(
     policy,
   );
 }
+
 

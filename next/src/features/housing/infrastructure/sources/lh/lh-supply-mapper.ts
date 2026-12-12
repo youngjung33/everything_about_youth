@@ -17,13 +17,13 @@ import type { Complex, NoticeDraft, UnitType } from "@/features/housing/domain/n
  */
 
 interface SupplyRow {
-  complexName: string | null; // complexName
-  address: string | null; // address
-  unitName: string | null; // unitName
-  areaM2: number | null; // areaM2
-  households: number | null; // households
-  deposit: number | null; // deposit
-  monthlyRent: number | null; // monthlyRent
+  complexName: string | null; // 단지 이름
+  address: string | null; // 공급 단지 주소
+  unitName: string | null; // 세대 유형 이름
+  areaM2: number | null; // 면적(㎡)
+  households: number | null; // 세대 수
+  deposit: number | null; // 보증금 또는 분양가(원)
+  monthlyRent: number | null; // 월 임대료(원)
 }
 
 /** "12,000" / 12000 / "55.86" 만 숫자로 인정한다. ("공고문 참조", "10~20만원" 같은 문자열은 null) */
@@ -99,10 +99,10 @@ function collectRows(root: unknown, out: Json[] = []): Json[] {
   return out;
 }
 
-/** LhSupply */
+/** LH 공급 정보. */
 export interface LhSupply {
-  complexes: Complex[]; // complexes
-  totalHouseholds: number | null; // totalHouseholds
+  complexes: Complex[]; // 단지 목록
+  totalHouseholds: number | null; // 전체 공급 세대
 }
 
 /** 공급정보가 없거나 알 수 없는 형식이면 null */
@@ -165,3 +165,4 @@ export function applyLhSupply(draft: NoticeDraft, supply: LhSupply): NoticeDraft
     totalHouseholds: supply.totalHouseholds ?? draft.totalHouseholds,
   };
 }
+

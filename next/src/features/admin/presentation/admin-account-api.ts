@@ -7,16 +7,16 @@ import { adminDevDiagnosticsEnabled } from "./admin-dev-diagnostics";
 
 /** GET /admin/accounts 항목 (클라이언트 노출). */
 export interface AdminAccountApiItem {
-  loginId: string;
-  role: AdminAccount["role"];
-  roleLabel: string;
-  disabled: boolean;
-  isRoot: boolean;
-  createdAt: string;
-  createdBy: string | null;
-  hasCustomPermissions?: boolean;
-  permissionsOverride?: AdminPermissionsOverride | null;
-  effectivePermissions?: AdminPermissions;
+  loginId: string; // 로그인 id
+  role: AdminAccount["role"]; // 등급
+  roleLabel: string; // 등급 한글 라벨
+  disabled: boolean; // 비활성 여부
+  isRoot: boolean; // 루트 계정 여부
+  createdAt: string; // 생성 시각
+  createdBy: string | null; // 만든 계정
+  hasCustomPermissions?: boolean; // 권한 덮어쓰기 여부
+  permissionsOverride?: AdminPermissionsOverride | null; // 권한 덮어쓰기
+  effectivePermissions?: AdminPermissions; // 실제 적용 권한
 }
 
 /** 요청자 권한보다 많은 내부 정보는 빼서 반환한다. */

@@ -40,6 +40,37 @@ describe("켜진 섹션만 내비에 남긴다", () => {
 });
 
 describe("공개 섹션 페이지", () => {
+  it("공개 섹션 layout 메타가 없으면 실패", () => {
+    for (const section of SECTIONS) {
+      const layout = path.join(root, "src", "app", section.href.replace(/^\//, ""), "layout.tsx");
+      expect(fs.existsSync(layout), section.href).toBe(true);
+      const source = fs.readFileSync(layout, "utf8");
+      expect(source, layout).toContain("export const metadata");
+      expect(source, layout).toContain(`${section.title} | 청년의 모든 것`);
+      expect(source, layout).toContain('export const dynamic = "force-dynamic"');
+    }
+  });
+
+  it("임대주택 공개 화면에 필터·내 조건 UI 가 있으면 실패", () => {
+    const files = ["src/app/housing/page.tsx", "src/app/housing/notices/[id]/page.tsx", "src/app/housing/layout.tsx"];
+    const banned = ["FilterForm", "ProfileStorage", "HousingSectionNav", "EligibilityBadge", "내 조건", "/admin"];
+    for (const rel of files) {
+      const source = fs.readFileSync(path.join(root, rel), "utf8");
+      for (const token of banned) {
+        expect(source, `${rel} ${token}`).not.toContain(token);
+      }
+    }
+  });
+
+  it("공개 카탈로그가 공유 푸터를 안 쓰면 실패", () => {
+    const catalog = fs.readFileSync(path.join(root, "src/common/presentation/public-catalog.tsx"), "utf8");
+    const home = fs.readFileSync(path.join(root, "src/app/page.tsx"), "utf8");
+    const housingLayout = fs.readFileSync(path.join(root, "src/app/housing/layout.tsx"), "utf8");
+    expect(catalog).toContain("CATALOG_SITE_FOOTER");
+    expect(home).toContain("CATALOG_SITE_FOOTER");
+    expect(housingLayout).not.toContain("site-footer");
+  });
+
   it("목록 href 에 page.tsx 가 없으면 실패", () => {
     for (const section of SECTIONS) {
       const page = path.join(root, "src", "app", section.href.replace(/^\//, ""), "page.tsx");

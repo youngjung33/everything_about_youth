@@ -1,6 +1,6 @@
 # 청년의 모든 것 (everything_about_youth)
 
-한국 청년이 이용할 수 있는 정보를 섹션별로 모으는 사이트. **API·앱이 동작하는 섹션은 임대주택(`housing`)·청년 혜택(`benefits`)·청년 주거·자금(`finance`)·청년·공공 일자리(`jobs`)·이사·생활(`living`)** 입니다. **섹션 기능 플래그는 모두 기본 켜짐** (`features/registry.ts`, `npm run features`). `living` 은 curated + `checklistSteps`·참고 판정, `jobs` 1차는 curated + `jobs:seed-demo`(finance 와 동형 UX).
+한국 청년이 이용할 수 있는 정보를 섹션별로 모으는 사이트. **API·앱이 동작하는 섹션은 임대주택(`housing`)·청년 혜택(`benefits`)·청년 주거·자금(`finance`)·청년·공공 일자리(`jobs`)·이사·생활(`living`)** 입니다. **섹션 기능 플래그는 모두 기본 켜짐** (`features/registry.ts`, `npm run features`). `living` 은 curated + `checklistSteps`·참고 판정, `jobs` 1차는 curated + `work24` + `jobs:seed-demo`(finance 와 동형 UX).
 
 - Next.js 16 (App Router) + TypeScript
 - 클린 아키텍처 + **섹션(feature) 단위 폴더 구조**
@@ -52,10 +52,10 @@ src/
   app/                       ← Next.js 라우트 (조립만)
     page.tsx                   섹션 목록 홈
     housing/                   /housing, /housing/notices/[id], /housing/admin/sync
-    benefits/                  /benefits/admin/sync (앱·API는 /api/v1/benefits)
-    finance/                   /finance/admin/sync (앱·API는 /api/v1/finance)
-    jobs/                      /jobs/admin/sync (앱·API는 /api/v1/jobs)
-    living/                    /living/admin/sync (앱·API는 /api/v1/living)
+    benefits/                  /benefits, /benefits/programs/[id], /benefits/admin/sync
+    finance/                   /finance, /finance/schemes/[id], /finance/admin/sync
+    jobs/                      /jobs, /jobs/postings/[id], /jobs/admin/sync
+    living/                    /living, /living/guides/[id], /living/admin/sync
     api/v1/housing/sync/       수동 수집 API
     api/v1/benefits/           혜택 JSON API
     api/v1/finance/            주거·자금 JSON API
@@ -249,7 +249,7 @@ API 소스는 서비스키를 넣고 `npm run housing:sync -- --source=lh` 등�
 
 ## 청년 혜택·정책 섹션
 
-전국 청년정책을 **온통청년 OPEN API** 로 모아 목록·필터·내 조건 판정(참고용)·관심·일정을 제공합니다. Flutter 앱이 주 UI이고, Next 공개 목록 페이지(`/benefits`)는 아직 없습니다 (`/benefits/admin/sync`, `/api/v1/benefits/*` 는 있음).
+전국 청년정책을 **온통청년 OPEN API** 로 모아 목록·필터·내 조건 판정(참고용)·관심·일정을 제공합니다. Flutter 앱이 주 UI이고, Next 공개 카탈로그는 `/benefits` · `/benefits/programs/[id]` 입니다 (`/benefits/admin/sync`, `/api/v1/benefits/*` 도 있음). 웹 목록은 `?page=` 만 씁니다. 필터·내 조건은 앱과 API에 있습니다.
 
 **정보 우선:** 앱·API 본문은 수집한 **제목·기관·요약·기간·지역·태그·판정** 입니다. 공식 URL 은 **더 보기·검증**용입니다.
 
@@ -319,7 +319,7 @@ API 소스는 서비스키를 넣고 `npm run housing:sync -- --source=lh` 등�
 
 ## 청년 주거·자금 섹션
 
-전세·보증금·청약저축 등 **주거 자금 제도**를 큐레이션 catalog와 온통 목록(금융·세금 분류만)으로 모아, benefits 와 **동형** UX(목록·필터·내 조건·관심·일정·로컬 알림)를 제공합니다. Flutter `/finance`, API `/api/v1/finance/*`, 관리 `/finance/admin/sync`. **공개 Next 목록 페이지는 없습니다.**
+전세·보증금·청약저축 등 **주거 자금 제도**를 큐레이션 catalog와 온통 목록(금융·세금 분류만)으로 모아, benefits 와 **동형** UX(목록·필터·내 조건·관심·일정·로컬 알림)를 제공합니다. Flutter `/finance`, API `/api/v1/finance/*`, 관리 `/finance/admin/sync`. Next 공개 카탈로그는 `/finance` · `/finance/schemes/[id]` 입니다. 웹 목록은 `?page=` 만 씁니다.
 
 benefits DB 의 `finance` **분류 필터**와 **별도 SQLite 테이블**(`finance_*`)입니다. 같은 온통 `plcyId` 가 benefits·finance 양쪽에 있을 수 있고, finance id 는 `finance:ontong:…` 처럼 benefits 와 공유하지 않습니다.
 
@@ -359,7 +359,7 @@ benefits DB 의 `finance` **분류 필터**와 **별도 SQLite 테이블**(`fina
 
 ## 청년·공공 일자리 섹션
 
-청년·신입·공공기관 채용 **안내·대표 공고 허브**를 `job_postings` SQLite 에 모아, finance 와 **동형** UX(목록·필터·내 조건·관심·일정·로컬 알림)를 제공합니다. Flutter `/jobs`, API `/api/v1/jobs/*`, 관리 `/jobs/admin/sync`. **공개 Next 목록 페이지는 없습니다.** 기능 플래그 `jobs` 는 **기본 켜짐**.
+청년·신입·공공기관 채용 **안내·대표 공고 허브**를 `job_postings` SQLite 에 모아, finance 와 **동형** UX(목록·필터·내 조건·관심·일정·로컬 알림)를 제공합니다. Flutter `/jobs`, API `/api/v1/jobs/*`, 관리 `/jobs/admin/sync`. Next 공개 카탈로그는 `/jobs` · `/jobs/postings/[id]` 입니다. 웹 목록은 `?page=` 만 씁니다. 기능 플래그 `jobs` 는 **기본 켜짐**.
 
 benefits 의 **온통 일자리 분류 정책**은 `jobs` 로 옮기지 않습니다. jobs id 는 `jobs:…` prefix 로 다른 섹션 id 와 분리합니다.
 
@@ -368,9 +368,10 @@ benefits 의 **온통 일자리 분류 정책**은 `jobs` 로 옮기지 않습�
 | 소스 | 방식 | 1차 sync |
 | --- | --- | --- |
 | `curated` | repo catalog (`infrastructure/sources/curated/catalog.ts`, 6~10건) | **등록됨** · 키 불필요 · `npm run jobs:sync -- --source=curated` |
+| `work24` | 고용24 OPEN API | **등록됨** · `JOBS_WORK24_API_KEY` 없으면 skipped · `npm run jobs:sync -- --source=work24` |
 | 데모 | `npm run jobs:seed-demo` | sync 아님 · 화면 확인용 `[데모]` |
 
-`container.ts` 의 `allSources`: **`curated`**. `JOBS_SYNC_SOURCES` 가 비어 있으면 등록 소스를 시도합니다.
+`container.ts` 의 `allSources` 순서: **`curated` → `work24`**. `JOBS_SYNC_SOURCES` 가 비어 있으면 등록 소스를 시도합니다.
 
 ### 1차 수집 vs 2차 후보
 
@@ -389,7 +390,7 @@ benefits 의 **온통 일자리 분류 정책**은 `jobs` 로 옮기지 않습�
 
 ## 이사·생활 섹션
 
-전입·임대차·공과금 등 **절차 안내**를 `living_guides` SQLite 에 모읍니다. Flutter `/living`, API `/api/v1/living/guides/*`, 관리 `/living/admin/sync`. 상세 DTO 에 **`checklistSteps[]`** (title, summary, url). jobs/finance 와 **동형 UX**(목록·필터·내 조건·관심·일정·로컬 알림). **공개 Next 목록 페이지는 없습니다.** 기능 플래그 `living` 은 **기본 켜짐**.
+전입·임대차·공과금 등 **절차 안내**를 `living_guides` SQLite 에 모읍니다. Flutter `/living`, API `/api/v1/living/guides/*`, 관리 `/living/admin/sync`. 상세 DTO 에 **`checklistSteps[]`** (title, summary, url). jobs/finance 와 **동형 UX**(목록·필터·내 조건·관심·일정·로컬 알림). Next 공개 카탈로그는 `/living` · `/living/guides/[id]` 입니다. 웹 목록은 `?page=` 만 씁니다. 기능 플래그 `living` 은 **기본 켜짐**.
 
 **정보 우선:** sync 로 DB에 넣는 `title`·`organization`·`summary`·`checklistSteps`·`regions`·`tags` 가 앱 본문입니다. `url` 은 더 보기·검증용입니다.
 
@@ -602,7 +603,7 @@ benefits 의 **온통 일자리 분류 정책**은 `jobs` 로 옮기지 않습�
 
   `GET /housing/meta` 의 `standards`(적용 연도, 가구원수별 도시근로자 월평균소득·기준 중위소득)로 앱이 입력 화면에서 "내 소득은 도시근로자 월평균소득의 약 N%"를 안내합니다.
 - 응답은 값(코드)과 한글 라벨을 함께 주고, 금액은 원, 면적은 ㎡, 날짜는 `YYYY-MM-DD`(KST)입니다. 원본(raw) 응답은 노출하지 않습니다.
-- **CORS**: gateway 가 모든 응답에 한 곳에서 붙입니다(`cors.ts`). `GET, PUT, DELETE, POST, OPTIONS` 와 헤더 `Authorization`, `Content-Type`, `X-App-Version`, `X-App-Platform` 을 허용하고, 앱이 읽는 `Retry-After`, `RateLimit-*`, `X-Request-Id` 를 노출합니다. 토큰은 쿠키가 아니라 헤더로 보내므로 `*` 출처여도 자격 증명이 새지 않지만, 허용 출처는 `API_CORS_ORIGIN`(기본 `*`)으로 배포할 때 Flutter 웹 주소로 좁히세요. 동기화(`POST /api/v1/housing/sync`)에는 CORS 를 열지 않습니다.
+- **CORS**: gateway 가 모든 응답에 한 곳에서 붙입니다(`cors.ts`). `GET, PUT, PATCH, DELETE, POST, OPTIONS` 와 헤더 `Authorization`, `Content-Type`, `X-App-Version`, `X-App-Platform` 을 허용하고, 앱이 읽는 `Retry-After`, `RateLimit-*`, `X-Request-Id` 를 노출합니다. 토큰은 쿠키가 아니라 헤더로 보내므로 `*` 출처여도 자격 증명이 새지 않지만, 허용 출처는 `API_CORS_ORIGIN`(기본 `*`)으로 배포할 때 Flutter 웹 주소로 좁히세요. 동기화(`POST /api/v1/housing/sync`)에는 CORS 를 열지 않습니다.
 - 모바일 앱(Android/iOS)은 CORS 와 무관하지만, 서버 주소는 앱 빌드 시 `--dart-define=API_BASE_URL=...` 로 지정합니다.
 
 ## 2차(Supabase Postgres · Redis) 전환 가이드

@@ -4,7 +4,8 @@ import { AdminSyncAccessNotices } from "@/features/admin/presentation/components
 import { formatAdminSyncErrorText } from "@/features/admin/presentation/admin-sync-presentation";
 import { SOURCE_LABELS } from "@/features/jobs/domain/enums";
 import { getJobsContainer } from "@/features/jobs/jobs-container";
-import { JobsSyncButton } from "@/features/jobs/presentation/components/SyncButtonClient";
+import { AdminSyncButtonClient } from "@/common/presentation/admin-sync-button-client";
+import { JOBS_SYNC_API_PATH } from "@/features/jobs/presentation/routes";
 import { AdminSyncRecentRunsTable } from "@/features/admin/presentation/components/AdminSyncRecentRunsTable";
 import { AdminSyncSourcesTable } from "@/features/admin/presentation/components/AdminSyncSourcesTable";
 import { toAdminSyncRunRow, toAdminSyncSourceRow } from "@/features/admin/presentation/admin-sync-table-rows";
@@ -43,7 +44,7 @@ export default async function JobsSyncAdminPage() {
       <AdminSyncAccessNotices session={session} access={access} />
       {access.canTrigger && (
         <div className="btn-container">
-          <JobsSyncButton label="전체 수집" />
+          <AdminSyncButtonClient apiPath={JOBS_SYNC_API_PATH} label="전체 수집" />
         </div>
       )}
 
@@ -72,7 +73,7 @@ export default async function JobsSyncAdminPage() {
               statusLabel: run ? (STATUS_LABEL[run.status] ?? run.status) : "-",
               session,
               canViewRuns: access.canViewRuns,
-              trigger: access.canTrigger && availability.available ? <JobsSyncButton source={s.id} label="수집" /> : undefined,
+              trigger: access.canTrigger && availability.available ? <AdminSyncButtonClient apiPath={JOBS_SYNC_API_PATH} source={s.id} label="수집" /> : undefined,
             });
           })}
         />

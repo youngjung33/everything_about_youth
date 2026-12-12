@@ -1,17 +1,3 @@
-/** 관리자 권한 등급(숫자가 클수록 상위). */
-export const ADMIN_ROLES = ["viewer", "operator", "admin", "super"] as const;
-
-/** 관리자 권한 등급 */
-export type AdminRole = (typeof ADMIN_ROLES)[number];
-
-/** 화면 표시용 */
-export const ADMIN_ROLE_LABELS: Record<AdminRole, string> = {
-  viewer: "조회 전용",
-  operator: "수집 실행",
-  admin: "관리자",
-  super: "최고 관리자",
-};
-
 import {
   ADMIN_SYNC_SECTIONS,
   type AdminPermissions,
@@ -21,6 +7,20 @@ import {
   canTriggerSync,
   permissionsForRole,
 } from "./permissions";
+
+/** 관리자 권한 등급(숫자가 클수록 상위). */
+export const ADMIN_ROLES = ["viewer", "operator", "admin", "super"] as const;
+
+/** 관리자 권한 등급 값. */
+export type AdminRole = (typeof ADMIN_ROLES)[number];
+
+/** 계정 목록·권한 화면에 쓰는 등급 한글 라벨. */
+export const ADMIN_ROLE_LABELS: Record<AdminRole, string> = {
+  viewer: "조회 전용",
+  operator: "수집 실행",
+  admin: "관리자",
+  super: "최고 관리자",
+};
 
 /** 역할별 허용 작업. */
 export const ADMIN_ACTIONS = [
@@ -33,7 +33,7 @@ export const ADMIN_ACTIONS = [
   "password_reset_other",
 ] as const;
 
-/** 관리자가 할 수 있는 작업 */
+/** 관리자 작업 코드. */
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 
 const ROLE_RANK: Record<AdminRole, number> = {
@@ -43,7 +43,7 @@ const ROLE_RANK: Record<AdminRole, number> = {
   super: 4,
 };
 
-/** 등급 비교 */
+/** 등급을 숫자 순위로 바꾼다. 숫자가 클수록 상위다. */
 export function roleRank(role: AdminRole): number {
   return ROLE_RANK[role];
 }
@@ -89,7 +89,7 @@ export function canManageRole(actor: AdminRole, target: AdminRole): boolean {
   return roleRank(target) < roleRank(actor);
 }
 
-/** 문자열이 등록된 등급인지 */
+/** 문자열이 등록된 등급이면 그 값을, 아니면 null 을 돌려준다. */
 export function parseAdminRole(value: string): AdminRole | null {
   return (ADMIN_ROLES as readonly string[]).includes(value) ? (value as AdminRole) : null;
 }

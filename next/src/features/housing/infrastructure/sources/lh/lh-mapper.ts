@@ -4,9 +4,9 @@ import type { NoticeDraft } from "@/features/housing/domain/notice";
 import { parseSido } from "@/common/domain/region";
 import { str, type Json } from "@/common/infrastructure/http/mapping";
 
-/** LhMapContext */
+/** LH 응답을 공고로 바꿀 때 쓰는 값. */
 export interface LhMapContext {
-  fetchedAt: string; // fetchedAt
+  fetchedAt: string; // 수집 시각
   /** 오늘(KST) */
   today: IsoDate; // 오늘(KST)
 }
@@ -16,13 +16,13 @@ const LH_APPLY_URL = "https://apply.lh.or.kr";
 const NON_HOUSING_TYPES = /어린이집|상가|토지|점포|주차/;
 
 function buildLhEligibilityExcerpt(input: {
-  item: Json; // item
-  status: string; // 상태
-  typeName: string; // typeName
-  upperName: string; // upperName
-  posted: IsoDate | null; // posted
-  end: IsoDate | null; // end
-  title: string; // title
+  item: Json; // LH 상세 응답 한 건
+  status: string; // 공고 상태 문구
+  typeName: string; // 하위 공급유형 이름
+  upperName: string; // 상위 공급유형 이름
+  posted: IsoDate | null; // 공고일
+  end: IsoDate | null; // 접수 마감일
+  title: string; // 공고 제목
 }): string | null {
   const parts: string[] = [];
   if (input.status) parts.push(`공고 상태: ${input.status}`);

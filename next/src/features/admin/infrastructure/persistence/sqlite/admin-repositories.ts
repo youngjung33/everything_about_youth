@@ -1,33 +1,16 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
-import {
-  DEFAULT_ADMIN_ACCOUNT_LIST_SORT,
-  type AdminAccountListSort,
-} from "@/features/admin/domain/admin-account-list-sort";
+import { DEFAULT_ADMIN_ACCOUNT_LIST_SORT } from "@/features/admin/domain/admin-account-list-sort";
 import type { Clock } from "@/common/application/system";
 import type { SqliteDb } from "@/common/infrastructure/persistence/sqlite/client";
 import type { AdminAccount } from "@/features/admin/domain/admin-account";
-import { parsePermissionsOverride, serializePermissionsOverride, type AdminPermissionsOverride } from "@/features/admin/domain/permissions";
+import type { AdminAccountRepository } from "@/features/admin/application/ports/admin-account-repository";
+import type { AdminSessionRepository } from "@/features/admin/application/ports/admin-session-repository";
+import { parsePermissionsOverride, serializePermissionsOverride } from "@/features/admin/domain/permissions";
 import type { AdminRole } from "@/features/admin/domain/role";
 import { adminAccounts, adminSessions } from "./schema";
 
-export interface AdminAccountRepository {
-  count(): number;
-  findByLoginId(loginId: string): Promise<AdminAccount | null>;
-  findPasswordHash(loginId: string): Promise<string | null>;
-  list(sort?: AdminAccountListSort): Promise<AdminAccount[]>;
-  insert(account: AdminAccount, passwordHash: string): Promise<void>;
-  updateRole(loginId: string, role: AdminRole, updatedAt: string): Promise<boolean>;
-  setDisabled(loginId: string, disabled: boolean, updatedAt: string): Promise<boolean>;
-  updatePassword(loginId: string, passwordHash: string, updatedAt: string): Promise<boolean>;
-  updatePermissions(loginId: string, override: AdminPermissionsOverride | null, updatedAt: string): Promise<boolean>;
-}
-
-export interface AdminSessionRepository {
-  create(id: string, loginId: string, expiresAt: string, createdAt: string): Promise<void>;
-  findActive(id: string, nowIso: string): Promise<{ loginId: string } | null>;
-  revoke(id: string): Promise<void>;
-  revokeAllFor(loginId: string): Promise<void>;
-}
+/** 포트 타입은 application 에 두고, 기존 import 경로를 위해 다시 내보낸다. */
+export type { AdminAccountRepository, AdminSessionRepository };
 
 function mapAccount(row: typeof adminAccounts.$inferSelect): AdminAccount {
   return {

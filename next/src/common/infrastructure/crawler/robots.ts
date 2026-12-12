@@ -1,16 +1,16 @@
 /** 최소한의 robots.txt 해석기: User-agent 그룹 선택, Allow/Disallow 최장 일치(동률이면 Allow 우선), * 와 $ 지원 */
 
 interface Rule {
-  allow: boolean; // allow
-  pattern: string; // pattern
+  allow: boolean; // 허용 여부
+  pattern: string; // 패턴
 }
 
 /** robots.txt 파싱 결과(allow/disallow). */
 export interface RobotsPolicy {
-  isAllowed(pathAndQuery: string): boolean; // isAllowed
+  isAllowed(pathAndQuery: string): boolean; // 경로·쿼리가 허용되면 true
 }
 
-/** 모듈 상수 ALLOW_ALL. */
+/** 모든 경로를 허용하는 robots 정책. */
 export const ALLOW_ALL: RobotsPolicy = { isAllowed: () => true };
 
 function patternToRegExp(pattern: string): RegExp {

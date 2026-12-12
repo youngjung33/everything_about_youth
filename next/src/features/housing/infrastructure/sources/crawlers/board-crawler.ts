@@ -12,15 +12,15 @@ import {
 } from "./board-text";
 import { RobotsDisallowedError, type FetchText } from "@/common/infrastructure/crawler/crawl-fetcher";
 
-/** BoardRow */
+/** 게시판 목록 한 행. */
 export interface BoardRow {
-  externalId: string; // externalId
-  title: string; // title
-  postedDate: IsoDate | null; // postedDate
-  detailUrl: string; // detailUrl
+  externalId: string; // 원본 외부 id
+  title: string; // 게시글 제목
+  postedDate: IsoDate | null; // 게시일
+  detailUrl: string; // 상세 URL
 }
 
-/** BoardDetail */
+/** 게시판 상세. */
 export interface BoardDetail {
   /** 본문 텍스트(공백 정리 전) */
   text: string; // 본문 텍스트(공백 정리 전)
@@ -28,27 +28,27 @@ export interface BoardDetail {
 
 /** 소스(공사)별로 달라지는 부분. 나머지(수집 순서, 필터, 정규화)는 BoardCrawlerSource 가 공통 처리한다. */
 export interface BoardStrategy {
-  id: SourceId; // 식별자
-  label: string; // label
-  organization: string; // organization
-  sido: Sido; // sido
+  id: SourceId; // 크롤 소스 id
+  label: string; // 화면 이름
+  organization: string; // 공고를 올린 공사
+  sido: Sido; // 시·도
   /** 게시판 목록 URL 생성기들 (카테고리별) */
   lists: Array<{ maxPages: number; url: (page: number) => string }>; // 게시판 목록 URL 생성기들 (카테고리별)
-  parseList(html: string, listUrl: string): BoardRow[]; // parseList
-  parseDetail(html: string): BoardDetail; // parseDetail
-  guessSigungu?(title: string): string | null; // guessSigungu
+  parseList(html: string, listUrl: string): BoardRow[]; // 목록 HTML 에서 행을 읽는다
+  parseDetail(html: string): BoardDetail; // 상세 HTML 에서 본문을 읽는다
+  guessSigungu?(title: string): string | null; // 제목으로 시·군·구를 추정한다
   /** 제목 기반 공급유형 보정 (공사별 고유 명칭) */
   resolveSupplyType?(title: string): SupplyType | null; // 제목 기반 공급유형 보정 (공사별 고유 명칭)
 }
 
-/** BoardCrawlerOptions */
+/** 게시판 크롤러 옵션. */
 export interface BoardCrawlerOptions {
-  fetchText: FetchText; // fetchText
+  fetchText: FetchText; // 본문 텍스트 조회
   /** 오늘로부터 며칠 전 게시글까지 볼지 */
   lookbackDays?: number; // 오늘로부터 며칠 전 게시글까지 볼지
   /** 접수기간을 알 수 없는 글을 유효한 것으로 볼 최대 경과일 */
   undatedMaxAgeDays?: number; // 접수기간을 알 수 없는 글을 유효한 것으로 볼 최대 경과일
-  onWarn?: (message: string) => void; // onWarn
+  onWarn?: (message: string) => void; // 경고 콜백
 }
 
 function shiftDays(date: IsoDate, days: number): IsoDate {
@@ -57,7 +57,7 @@ function shiftDays(date: IsoDate, days: number): IsoDate {
   return d.toISOString().slice(0, 10);
 }
 
-/** BoardCrawlerSource */
+/** 게시판 크롤러 수집 소스. */
 export class BoardCrawlerSource implements NoticeSourcePort {
   readonly id: SourceId;
   readonly label: string;
@@ -159,3 +159,4 @@ export class BoardCrawlerSource implements NoticeSourcePort {
     };
   }
 }
+

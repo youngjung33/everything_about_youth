@@ -4,7 +4,8 @@ import { AdminSyncAccessNotices } from "@/features/admin/presentation/components
 import { formatAdminSyncErrorText } from "@/features/admin/presentation/admin-sync-presentation";
 import { SOURCE_LABELS } from "@/features/benefits/domain/enums";
 import { getBenefitsContainer } from "@/features/benefits/benefits-container";
-import { BenefitsSyncButton } from "@/features/benefits/presentation/components/SyncButton";
+import { AdminSyncButtonClient } from "@/common/presentation/admin-sync-button-client";
+import { BENEFITS_SYNC_API_PATH } from "@/features/benefits/presentation/routes";
 import { AdminSyncRecentRunsTable } from "@/features/admin/presentation/components/AdminSyncRecentRunsTable";
 import { AdminSyncSourcesTable } from "@/features/admin/presentation/components/AdminSyncSourcesTable";
 import { toAdminSyncRunRow, toAdminSyncSourceRow } from "@/features/admin/presentation/admin-sync-table-rows";
@@ -43,7 +44,7 @@ export default async function BenefitsSyncAdminPage() {
       <AdminSyncAccessNotices session={session} access={access} />
       {access.canTrigger && (
         <div className="btn-container">
-          <BenefitsSyncButton label="전체 수집" />
+          <AdminSyncButtonClient apiPath={BENEFITS_SYNC_API_PATH} label="전체 수집" />
         </div>
       )}
 
@@ -72,7 +73,7 @@ export default async function BenefitsSyncAdminPage() {
               statusLabel: run ? (STATUS_LABEL[run.status] ?? run.status) : "-",
               session,
               canViewRuns: access.canViewRuns,
-              trigger: access.canTrigger && availability.available ? <BenefitsSyncButton source={s.id} label="수집" /> : undefined,
+              trigger: access.canTrigger && availability.available ? <AdminSyncButtonClient apiPath={BENEFITS_SYNC_API_PATH} source={s.id} label="수집" /> : undefined,
             });
           })}
         />

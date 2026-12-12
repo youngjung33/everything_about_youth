@@ -15,24 +15,24 @@ import { OntongSource } from "./sources/ontong/ontong-source";
 
 /** 청년 혜택 섹션 의존성 묶음 */
 export interface BenefitsContainer {
-  config: BenefitsConfig; // config
+  config: BenefitsConfig; // 설정
   clock: Clock; // 시계
   logger: Logger; // 로거
-  programs: ProgramRepository; // programs
-  savedPrograms: SavedProgramRepository; // savedPrograms
-  syncRuns: SyncRunRepository; // syncRuns
+  programs: ProgramRepository; // 정책 저장소
+  savedPrograms: SavedProgramRepository; // 관심 정책 저장소
+  syncRuns: SyncRunRepository; // 수집 실행 저장소
   /** 등록된 모든 소스 (활성 여부 무관) */
   allSources: ProgramSourcePort[]; // 등록된 모든 소스 (활성 여부 무관)
-  searchPrograms: SearchPrograms; // searchPrograms
-  getProgramDetail: GetProgramDetail; // getProgramDetail
-  evaluateEligibility: EvaluateEligibility; // evaluateEligibility
-  manageSavedPrograms: ManageSavedPrograms; // manageSavedPrograms
-  syncPrograms: SyncProgramsFromSource; // syncPrograms
+  searchPrograms: SearchPrograms; // 정책 검색 유스케이스
+  getProgramDetail: GetProgramDetail; // 정책 상세 유스케이스
+  evaluateEligibility: EvaluateEligibility; // 자격 판정 유스케이스
+  manageSavedPrograms: ManageSavedPrograms; // 관심 정책 유스케이스
+  syncPrograms: SyncProgramsFromSource; // 정책 수집 유스케이스
 }
 
 /** 테스트·로컬용 설정 덮어쓰기 */
 export interface BenefitsOverrides {
-  config?: Partial<BenefitsConfig>; // config
+  config?: Partial<BenefitsConfig>; // 설정
 }
 
 /** 청년 혜택 의존성 조립. 공통 의존성은 CommonContainer 에서 받는다. */

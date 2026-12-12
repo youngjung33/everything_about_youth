@@ -3,9 +3,9 @@ import { adminDevDiagnosticsEnabled } from "../admin-dev-diagnostics";
 import type { AdminSessionView } from "../../application/use-cases/verify-admin-session";
 
 type SyncAccess = {
-  canViewSources: boolean;
-  canViewRuns: boolean;
-  canTrigger: boolean;
+  canViewSources: boolean; // 소스 상태 조회 가능 여부
+  canViewRuns: boolean; // 수집 이력 조회 가능 여부
+  canTrigger: boolean; // 수집 실행 가능 여부
 };
 
 /** 수집 관리 화면: 권한별로 숨겨진 블록을 안내한다. */

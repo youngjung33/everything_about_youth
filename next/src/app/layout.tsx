@@ -3,6 +3,9 @@ import Link from "next/link";
 import { enabledSections } from "./enabled-sections";
 import "./globals.css";
 
+/** 요청마다 최신 기능 플래그를 반영한다(정적 캐시 없음). */
+export const dynamic = "force-dynamic";
+
 /** 브라우저 탭 제목·설명(Next Metadata). */
 export const metadata: Metadata = {
   title: "청년의 모든 것",

@@ -1,15 +1,15 @@
 import type { ProductTypeId } from "../enums";
 import { YOUTH_MAX_AGE, YOUTH_MIN_AGE } from "./standards";
 
-/** 도메인 interface: ProductTypeRule. */
+/** 제도 유형별 자격 규칙. */
 export interface ProductTypeRule {
-  minAge?: number; // minAge
-  maxAge?: number; // maxAge
-  requiresYouth?: boolean; // requiresYouth
-  requiresHomeless?: boolean; // requiresHomeless
-  requiresResidenceMatch?: boolean; // requiresResidenceMatch
-  incomePercent?: number; // incomePercent
-  alwaysCheck?: string; // alwaysCheck
+  minAge?: number; // 최소 나이
+  maxAge?: number; // 최대 나이
+  requiresYouth?: boolean; // 청년 필수 여부
+  requiresHomeless?: boolean; // 무주택 필수 여부
+  requiresResidenceMatch?: boolean; // 거주 지역 일치 필요 여부
+  incomePercent?: number; // 소득 비율(%)
+  alwaysCheck?: string; // 항상 확인할 안내
 }
 
 /** 제도 유형별 참고용 자격 기준 */

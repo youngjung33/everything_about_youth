@@ -10,6 +10,6 @@ export const HOUSING_SYNC_API_PATH = apiPath("/housing/sync");
 /** 공고 상세 경로 */
 export const noticePath = (id: string) => `${HOUSING_BASE}/notices/${id}`;
 
-/** 임대주택 화면(목록·상세)인지 — 내 조건 복원 대상 판단용 */
+/** 임대주택 공개 화면(목록·상세)인지 */
 export const isHousingPath = (pathname: string) =>
   pathname === HOUSING_BASE || pathname.startsWith(`${HOUSING_BASE}/notices/`);

@@ -1,5 +1,6 @@
 import { AdminLoginForm } from "@/features/admin/presentation/components/AdminLoginForm";
 
+/** 요청마다 최신 관리자 화면을 연다(정적 캐시 없음). */
 export const dynamic = "force-dynamic";
 
 /** 관리자 로그인(미들웨어 제외). */

@@ -15,19 +15,19 @@ const BASE = "https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1";
 const PER_PAGE = 100;
 const MAX_PAGES = 20;
 
-/** ApplyhomeSourceOptions */
+/** 청약홈 수집 소스 옵션. */
 export interface ApplyhomeSourceOptions {
-  serviceKey?: string; // serviceKey
-  getText?: (url: string) => Promise<string>; // getText
-  delayMs?: number; // delayMs
+  serviceKey?: string; // 서비스 키
+  getText?: (url: string) => Promise<string>; // 텍스트 조회
+  delayMs?: number; // 대기(ms)
   /** 모집공고일 조회 시작: 오늘로부터 며칠 전 */
   lookbackDays?: number; // 모집공고일 조회 시작: 오늘로부터 며칠 전
   /** 주택형(면적/분양가) 조회를 접수 마감이 지난 공고에도 할지 여부 (기본 false) */
   includeClosedModels?: boolean; // 주택형(면적/분양가) 조회를 접수 마감이 지난 공고에도 할지 여부 (기본 false)
-  onWarn?: (message: string) => void; // onWarn
+  onWarn?: (message: string) => void; // 경고 콜백
 }
 
-/** ApplyhomeSource */
+/** 청약홈 수집 소스. */
 export class ApplyhomeSource implements NoticeSourcePort {
   readonly id = "applyhome" as const;
   readonly label = "청약홈";

@@ -10,6 +10,6 @@ export const LIVING_SYNC_API_PATH = apiPath("/living/sync");
 /** 생활·행정 안내 상세 경로 */
 export const guidePath = (id: string) => `${LIVING_BASE}/guides/${id}`;
 
-/** 생활정보 화면(목록·상세)인지 — 내 조건 복원 대상 판단용 */
+/** 이사·생활 공개 화면(목록·상세)인지 */
 export const isLivingPath = (pathname: string) =>
   pathname === LIVING_BASE || pathname.startsWith(`${LIVING_BASE}/guides/`);

@@ -14,11 +14,11 @@ import { SIDO_LIST, type Sido } from "@/common/domain/region";
 import type { NoticeSort } from "@/features/housing/application/ports/notice-repository";
 import type { NoticeFilters } from "@/features/housing/application/use-cases/search-notices";
 
-/** RawSearchParams */
+/** URL 검색 파라미터 원본. */
 export type RawSearchParams = Record<string, string | string[] | undefined>;
 
 /**
- * URL 의 '내 조건' 파라미터 키 (localStorage 저장 대상)
+ * API·앱이 보내는 '내 조건' 파라미터 키
  *  - household: 가구원수(1~8), monthly: 세대 월 소득(만원), dual: 맞벌이(y/n)
  *  - asset: 총자산(만원), car: 자동차 가액(만원, 없으면 0), account: 청약통장(y/n)
  *  - income: 도시근로자 월평균소득 대비 비율(%). household·monthly 이전 버전 호환용
@@ -41,28 +41,29 @@ export const PROFILE_KEYS = [
 /** 금액 입력 상한(만원). 터무니없는 값을 걸러낸다. */
 const MAX_MONTHLY_INCOME_MAN = 100_000;
 const MAX_ASSET_MAN = 10_000_000;
+/** 자격 판정 필터 값. */
 export const VERDICTS: EligibilityVerdict[] = ["eligible", "check", "ineligible"];
 
-/** ParsedSearch */
+/** 목록·API 검색 파라미터를 파싱한 결과. */
 export interface ParsedSearch {
   filters: NoticeFilters; // 검색 필터
   sort: NoticeSort; // 정렬 기준
   page: number; // 현재 페이지
   profile: ApplicantProfile; // 신청자 프로필
-  hasProfile: boolean; // hasProfile
+  hasProfile: boolean; // 내 조건 입력 여부
   verdicts: EligibilityVerdict[]; // 자격 판정 필터
   /** 폼에 다시 채워 넣기 위한 값 */
-  form: {
+  form: { // 폼 값
     sidos: Sido[]; // 시·도 필터
     sigungu: string; // 시·군·구 필터
     supplyTypes: SupplyType[]; // 공급 유형 필터
     housingTypes: HousingType[]; // 주택 유형 필터
     statuses: NoticeStatus[]; // 상태 필터
-    q: string; // q
-    maxDepositMan: string; // maxDepositMan
-    maxRentMan: string; // maxRentMan
-    minArea: string; // minArea
-    maxArea: string; // maxArea
+    q: string; // 검색어
+    maxDepositMan: string; // 최대 보증금(만원)
+    maxRentMan: string; // 최대 월세(만원)
+    minArea: string; // 최소 면적
+    maxArea: string; // 최대 면적
   };
 }
 

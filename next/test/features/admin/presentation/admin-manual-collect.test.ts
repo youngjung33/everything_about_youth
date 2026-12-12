@@ -57,22 +57,22 @@ describe("수동 수집 마지막 실행", () => {
 
 describe("소스별 마지막 실행", () => {
   it("끝난 실행이 없으면 소스 이력을 거절한다", () => {
-    expect(collectSourceLines("housing", [])).toEqual([]);
+    expect(collectSourceLines({}, [])).toEqual([]);
     expect(
-      collectSourceLines("housing", [{ source: "lh", finishedAt: null, status: "running", fetchedCount: 0 }]),
+      collectSourceLines({ lh: "LH 분양임대공고" }, [{ source: "lh", finishedAt: null, status: "running", fetchedCount: 0 }]),
     ).toEqual([]);
   });
 
   it("소스 id 가 없으면 줄을 거절한다", () => {
     expect(
-      collectSourceLines("housing", [
+      collectSourceLines({ lh: "LH 분양임대공고" }, [
         { finishedAt: "2026-12-04T00:00:00.000Z", status: "success", fetchedCount: 1 },
       ]),
     ).toEqual([]);
   });
 
   it("등록되지 않은 소스 이름은 id 로 남긴다", () => {
-    const lines = collectSourceLines("jobs", [
+    const lines = collectSourceLines({ work24: "고용24 채용" }, [
       { source: "mystery", finishedAt: "2026-12-04T00:00:00.000Z", status: "failed", fetchedCount: 0, error: "끊김" },
     ]);
     expect(lines[0]?.label).toBe("mystery");
@@ -80,7 +80,7 @@ describe("소스별 마지막 실행", () => {
   });
 
   it("성공한 소스가 건너뛴 소스의 실패 이유를 지우지 않는다", () => {
-    const lines = collectSourceLines("jobs", [
+    const lines = collectSourceLines({ curated: "큐레이션 catalog", work24: "고용24 채용" }, [
       { source: "curated", finishedAt: "2026-12-05T00:00:00.000Z", status: "success", fetchedCount: 4, error: null },
       {
         source: "work24",
@@ -95,7 +95,7 @@ describe("소스별 마지막 실행", () => {
   });
 
   it("고용24 이름을 마지막 실행에 붙인다", () => {
-    const lines = collectSourceLines("jobs", [
+    const lines = collectSourceLines({ work24: "고용24 채용" }, [
       { source: "work24", finishedAt: "2026-12-04T00:00:00.000Z", status: "success", fetchedCount: 2 },
     ]);
     expect(lines[0]?.label).toBe("고용24 채용");

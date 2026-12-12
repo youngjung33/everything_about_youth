@@ -8,9 +8,9 @@ export interface HealthDto {
   status: "ok"; // 프로세스는 살아 있다
   /** DB 등 준비가 끝났으면 true. false 이면 로드밸런서가 트래픽을 빼야 한다 */
   ready: boolean; // DB 등 준비가 끝났으면 true. false 이면 로드밸런서가 트래픽을 빼야 한다
-  appEnv: string; // appEnv
-  checks: {
-    database: "ok" | "fail"; // database
+  appEnv: string; // 실행 환경 이름
+  checks: { // 상태 점검 결과
+    database: "ok" | "fail"; // 데이터베이스
   };
 }
 

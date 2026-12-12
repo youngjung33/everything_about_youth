@@ -4,7 +4,9 @@ import { mapAdminAccountError, mapAdminLoginError, requireAdminApi } from "@/fea
 import { apiHandler, respond } from "@/common/presentation/api/respond";
 import { z } from "zod";
 
+/** 요청마다 최신 관리자 데이터를 반영한다(정적 캐시 없음). */
 export const dynamic = "force-dynamic";
+/** SQLite 등 네이티브 모듈을 쓰므로 Node.js 런타임. */
 export const runtime = "nodejs";
 
 const schema = z.object({
@@ -12,6 +14,7 @@ const schema = z.object({
   newPassword: z.string().min(1),
 });
 
+/** POST — 본인 비밀번호 변경. */
 export const POST = apiHandler(async (request) => {
   const session = await requireAdminApi(request, "password_change_self");
   const body = schema.parse(await request.json());

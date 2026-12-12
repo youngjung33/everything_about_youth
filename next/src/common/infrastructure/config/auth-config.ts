@@ -11,11 +11,11 @@ const schema = z.object({
 
 /** JWT·세션 수명 설정. */
 export interface AuthConfig {
-  secret: string; // secret
-  issuer: string; // issuer
-  audience: string; // audience
-  accessTtlSec: number; // accessTtlSec
-  refreshTtlSec: number; // refreshTtlSec
+  secret: string; // 비밀 키
+  issuer: string; // 토큰 issuer
+  audience: string; // 토큰 audience
+  accessTtlSec: number; // 액세스 토큰 유효 시간(초)
+  refreshTtlSec: number; // 리프레시 토큰 유효 시간(초)
 }
 
 /** 모듈 상수 MIN_SECRET_LENGTH. */

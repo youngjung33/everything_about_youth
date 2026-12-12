@@ -12,13 +12,13 @@ import { SUPPORTED_API_VERSIONS, splitApiPath } from "./version";
 
 /** API 프록시 조립 의존성. */
 export interface GatewayDeps {
-  tokens: TokenService; // tokens
-  policy: AppPolicy; // policy
+  tokens: TokenService; // 토큰 서비스
+  policy: AppPolicy; // 앱 정책
   /** null 이면 요청 제한을 하지 않는다. (RATE_LIMIT_DISABLED) */
   limiter: RateLimiter | null; // null 이면 요청 제한을 하지 않는다. (RATE_LIMIT_DISABLED)
-  corsOrigin: string; // corsOrigin
+  corsOrigin: string; // 허용 CORS origin
   now?: () => number; // 현재 시각
-  newRequestId?: () => string; // newRequestId
+  newRequestId?: () => string; // 요청 id 생성
 }
 
 /**

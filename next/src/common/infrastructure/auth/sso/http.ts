@@ -5,7 +5,7 @@ export type FetchFn = typeof fetch;
 
 /** SSO 제공자 HTTP·client 설정. */
 export interface ProviderDeps {
-  fetch: FetchFn; // fetch
+  fetch: FetchFn; // HTTP fetch
   now: () => Date; // 현재 시각
 }
 

@@ -6,6 +6,7 @@ import { regionLabel } from "@/features/finance/presentation/region-label";
 import { FINANCE_BASE, schemePath } from "@/features/finance/presentation/routes";
 import { getFeatureFlags } from "@/features/registry";
 
+/** 요청마다 최신 데이터·기능 플래그를 반영한다(정적 캐시 없음). */
 export const dynamic = "force-dynamic";
 
 /** 청년 주거·자금 공개 목록. */

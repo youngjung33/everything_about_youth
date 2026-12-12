@@ -11,15 +11,16 @@ import type { ChecklistStep, LivingGuideDraft } from "@/features/living/domain/g
  * - **판정**: `regions` 가 비어 있으면 거주지 불일치 판정을 쓰지 않음(`requiresResidenceMatch` + `evaluate.ts`).
  */
 
+/** curated 안내 한 줄. slug 가 DB id 가 된다. */
 export interface CuratedCatalogEntry {
-  slug: string; // slug
-  title: string; // title
-  organization: string; // organization
-  procedureTypeId: ProcedureTypeId; // procedureTypeId
+  slug: string; // 경로용 이름
+  title: string; // 대표 항목 제목
+  organization: string; // 운영·주관 기관
+  procedureTypeId: ProcedureTypeId; // 절차 유형 id
   tags: string[]; // 태그 필터
-  summary: string; // summary
-  url: string | null; // url
-  steps: Omit<ChecklistStep, "order">[]; // steps
+  summary: string; // 요약
+  url: string | null; // 기관 안내 주소. 없으면 null
+  steps: Omit<ChecklistStep, "order">[]; // 체크리스트 단계. order 는 초안에서 부여
 }
 
 /** 큐레이션 catalog — sync `curated` 소스 단일 출처 */
@@ -321,3 +322,4 @@ export function curatedDrafts(fetchedAt: string): LivingGuideDraft[] {
     sources: [{ source: "curated", externalId: e.slug, url: e.url, raw: e, fetchedAt }],
   }));
 }
+

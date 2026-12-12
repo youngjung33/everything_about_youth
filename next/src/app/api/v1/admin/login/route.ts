@@ -5,7 +5,9 @@ import { mapAdminLoginError } from "@/features/admin/presentation/admin-auth";
 import { apiHandler, respond } from "@/common/presentation/api/respond";
 import { z } from "zod";
 
+/** 요청마다 최신 관리자 데이터를 반영한다(정적 캐시 없음). */
 export const dynamic = "force-dynamic";
+/** SQLite 등 네이티브 모듈을 쓰므로 Node.js 런타임. */
 export const runtime = "nodejs";
 
 const bodySchema = z.object({

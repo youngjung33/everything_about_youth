@@ -4,14 +4,16 @@ import {
 } from "../../domain/permissions";
 import type { AdminRole } from "../../domain/role";
 import { AdminSessionError } from "../admin-errors";
-import type { AdminAccountRepository, AdminSessionRepository } from "../../infrastructure/persistence/sqlite/admin-repositories";
+import type { AdminAccountRepository } from "../ports/admin-account-repository";
+import type { AdminSessionRepository } from "../ports/admin-session-repository";
 
+/** 검증된 관리자 세션. 화면·API 가 권한 판단에 쓴다. */
 export interface AdminSessionView {
-  sessionId: string; // sid
-  loginId: string; // loginId
-  role: AdminRole; // role
-  isRoot: boolean; // root account
-  permissions: AdminPermissions; // effective permissions
+  sessionId: string; // 세션 id
+  loginId: string; // 계정 id
+  role: AdminRole; // 등급
+  isRoot: boolean; // 루트 계정 여부
+  permissions: AdminPermissions; // 실제 적용 권한
 }
 
 /** DB 에 살아 있는 관리자 세션인지 확인한다. */

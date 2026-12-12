@@ -19,16 +19,16 @@ import {
   type GuideSummaryDto,
 } from "./dto";
 
-/** LivingApiDeps */
+/** 이사·생활 API 핸들러가 쓰는 의존성. */
 export interface LivingApiDeps {
-  searchGuides: SearchGuides; // searchGuides
-  getGuideDetail: GetGuideDetail; // getGuideDetail
-  manageSavedGuides: ManageSavedGuides; // manageSavedGuides
-  syncRuns: Pick<SyncRunRepository, "lastSuccessAt">; // syncRuns
+  searchGuides: SearchGuides; // 안내 검색 유스케이스
+  getGuideDetail: GetGuideDetail; // 안내 상세 유스케이스
+  manageSavedGuides: ManageSavedGuides; // 관심 안내 유스케이스
+  syncRuns: Pick<SyncRunRepository, "lastSuccessAt">; // 수집 실행 저장소
   clock: Clock; // 시계
 }
 
-/** MAX_API_PAGE_SIZE */
+/** 목록 API pageSize 상한 */
 export const MAX_API_PAGE_SIZE = 50;
 
 /** `?sido=서울&sido=경기` 처럼 반복된 키를 배열로 유지해 웹 페이지와 같은 파서를 재사용한다. */
@@ -47,7 +47,7 @@ function parsePageSize(searchParams: URLSearchParams): number {
   return Math.min(MAX_API_PAGE_SIZE, Math.floor(n));
 }
 
-/** handleListGuides 함수 */
+/** GET /api/v1/living/guides — 안내 목록. '내 조건' 쿼리가 있으면 참고 판정 포함 */
 export async function handleListGuides(
   searchParams: URLSearchParams,
   deps: LivingApiDeps,
@@ -64,7 +64,7 @@ export async function handleListGuides(
   return { status: 200, body: toGuideListDto(result, todayInKst(deps.clock.now())) };
 }
 
-/** handleGetGuide 함수 */
+/** GET /api/v1/living/guides/:id — 안내 상세. '내 조건' 쿼리가 있으면 참고 판정 포함 */
 export async function handleGetGuide(
   id: string,
   searchParams: URLSearchParams,
@@ -81,12 +81,12 @@ export async function handleGetMeta(deps: Pick<LivingApiDeps, "syncRuns">): Prom
   return { status: 200, body: buildLivingMeta(await deps.syncRuns.lastSuccessAt()) };
 }
 
-/** SavedIdsDto */
+/** 저장한 항목 id 목록 JSON. */
 export interface SavedIdsDto {
-  ids: string[]; // ids
+  ids: string[]; // 식별자 목록
 }
 
-/** SavedListDto */
+/** 저장한 항목 목록 JSON. */
 export interface SavedListDto {
   items: GuideSummaryDto[]; // 결과 목록
   total: number; // 전체 건수
@@ -110,7 +110,7 @@ export async function handleListSaved(
   return { status: 200, body: { items: items.map((i) => toGuideSummaryDto(i, today)), total: items.length, today } };
 }
 
-/** handleSaveGuide 함수 */
+/** PUT /api/v1/living/saved/:id — 관심 안내 저장 */
 export async function handleSaveGuide(
   userId: string,
   guideId: string,
@@ -124,7 +124,7 @@ export async function handleSaveGuide(
   return { status: 200, body: { saved: true } };
 }
 
-/** handleUnsaveGuide 함수 */
+/** DELETE /api/v1/living/saved/:id — 관심 안내 해제 */
 export async function handleUnsaveGuide(
   userId: string,
   guideId: string,
@@ -143,7 +143,7 @@ export async function handleMergeSaved(
   return { status: 200, body: { ids: await deps.manageSavedGuides.merge(userId, body.ids) } };
 }
 
-/** handleGuideCalendar 함수 */
+/** GET /api/v1/living/guides/:id/calendar — 마감 ICS */
 export async function handleGuideCalendar(
   id: string,
   deps: Pick<LivingApiDeps, "getGuideDetail" | "clock">,

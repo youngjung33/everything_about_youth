@@ -20,7 +20,7 @@ import type { Clock, Logger } from "./system";
 
 /** 제공자 노출·설정 오류. */
 export interface SsoProviderStatus {
-  id: SsoProviderId; // 식별자
+  id: SsoProviderId; // SSO 업체 id
   name: string; // 화면 표시 이름
   /** 설정이 되어 지금 쓸 수 있으면 true. 아니면 앱이 "준비 중"으로 비활성 표시한다. */
   enabled: boolean; // 설정이 되어 지금 쓸 수 있으면 true. 아니면 앱이 "준비 중"으로 비활성 표시한다
@@ -192,5 +192,6 @@ export class SsoService {
     await this.deps.users.delete(client.userId);
   }
 }
+
 
 

@@ -23,10 +23,10 @@ const MAX_PAGES = 30;
 
 const dotted = (iso: string) => iso.replaceAll("-", ".");
 
-/** LhSourceOptions */
+/** LH 수집 소스 옵션. */
 export interface LhSourceOptions {
-  serviceKey?: string; // serviceKey
-  getText?: (url: string) => Promise<string>; // getText
+  serviceKey?: string; // 서비스 키
+  getText?: (url: string) => Promise<string>; // 텍스트 조회
   /** 요청 간 대기(ms) */
   delayMs?: number; // 요청 간 대기(ms)
   /** 게시일 조회 시작: 오늘로부터 며칠 전 */
@@ -41,7 +41,7 @@ export interface LhSourceOptions {
   onWarn?: (message: string) => void; // 공고 하나의 공급정보 조회 실패 등 수집을 막지 않는 문제 알림
 }
 
-/** LhSource */
+/** LH 분양임대 수집 소스. */
 export class LhSource implements NoticeSourcePort {
   readonly id = "lh" as const;
   readonly label = "LH 분양임대공고";

@@ -75,7 +75,7 @@ describe("LoginAdmin", () => {
     const conn = openSqlite(":memory:");
     runMigrations(conn.db);
     const { accounts, sessions } = createAdminRepositories(conn.db, systemClock);
-    await ensureBootstrapAdmin(accounts, "2026-01-01T00:00:00.000Z");
+    await ensureBootstrapAdmin(accounts, "2026-01-01T00:00:00.000Z", { loginId: "ADMIN", password: "123456" });
     const login = new LoginAdmin(accounts, sessions, () => "sid-2", 60_000);
     const out = await login.execute("ADMIN", "123456", "2026-01-01T00:00:00.000Z", Date.parse("2026-01-01T00:00:00.000Z"));
     expect(out.loginId).toBe("ADMIN");

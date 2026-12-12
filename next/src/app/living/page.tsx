@@ -6,6 +6,7 @@ import { regionLabel } from "@/features/living/presentation/region-label";
 import { guidePath, LIVING_BASE } from "@/features/living/presentation/routes";
 import { getFeatureFlags } from "@/features/registry";
 
+/** 요청마다 최신 데이터·기능 플래그를 반영한다(정적 캐시 없음). */
 export const dynamic = "force-dynamic";
 
 /** 이사·생활 공개 목록. */

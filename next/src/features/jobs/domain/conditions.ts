@@ -1,8 +1,9 @@
 /** 지원 경력 조건 */
 export const CAREER_LEVELS = ["newcomer", "experienced", "any"] as const;
-/** 도메인 type: CareerLevel. */
+/** 경력 조건 코드. */
 export type CareerLevel = (typeof CAREER_LEVELS)[number];
 
+/** 경력 조건 한글 라벨. */
 export const CAREER_LABELS: Record<CareerLevel, string> = {
   newcomer: "신입",
   experienced: "경력",
@@ -11,9 +12,10 @@ export const CAREER_LABELS: Record<CareerLevel, string> = {
 
 /** 최소 학력 조건 */
 export const EDUCATION_LEVELS = ["any", "high_school", "college", "university", "graduate"] as const;
-/** 도메인 type: EducationLevel. */
+/** 학력 조건 코드. */
 export type EducationLevel = (typeof EDUCATION_LEVELS)[number];
 
+/** 학력 조건 한글 라벨. */
 export const EDUCATION_LABELS: Record<EducationLevel, string> = {
   any: "학력 무관",
   high_school: "고졸 이상",

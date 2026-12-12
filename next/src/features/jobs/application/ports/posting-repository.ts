@@ -13,7 +13,7 @@ export interface PostingSearchQuery {
   today: IsoDate; // 상태 계산 기준일
   sidos?: Sido[]; // 시·도 필터
   sigungu?: string; // 시·군·구 필터
-  hireTypeIds?: HireTypeId[]; // hireTypeIds
+  hireTypeIds?: HireTypeId[]; // 채용 유형 목록
   tags?: string[]; // 태그 필터
   /** 조건이 비어 있는 공고는 걸러진다 */
   careerLevels?: CareerLevel[]; // 경력 조건 필터

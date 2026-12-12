@@ -24,18 +24,18 @@ const STARTUP_DELAY_MS = 60_000;
 const globalKey = Symbol.for("everything_about_youth.background-jobs");
 type GlobalWithJobs = typeof globalThis & {
   [globalKey]?: {
-    housingSync?: SyncScheduler;
-    benefitsSync?: BenefitsSyncScheduler;
-    financeSync?: FinanceSyncScheduler;
-    livingSync?: LivingSyncScheduler;
-    jobsSync?: JobsSyncScheduler;
+    housingSync?: SyncScheduler; // 임대주택 자동 수집
+    benefitsSync?: BenefitsSyncScheduler; // 혜택 자동 수집
+    financeSync?: FinanceSyncScheduler; // 주거·자금 자동 수집
+    livingSync?: LivingSyncScheduler; // 이사·생활 자동 수집
+    jobsSync?: JobsSyncScheduler; // 일자리 자동 수집
   };
 };
 
 /**
  * 서버 프로세스 안에서 도는 백그라운드 작업을 시작한다. (`instrumentation.ts` 가 서버 시작 때 한 번 부른다)
  *
- * `HOUSING_SYNC_INTERVAL_MINUTES` / `BENEFITS_SYNC_INTERVAL_MINUTES` / `FINANCE_SYNC_INTERVAL_MINUTES` 가 0 이면 해당 수집은 하지 않는다.
+ * `HOUSING_SYNC_INTERVAL_MINUTES` / `BENEFITS_SYNC_INTERVAL_MINUTES` / `FINANCE_SYNC_INTERVAL_MINUTES` / `JOBS_SYNC_INTERVAL_MINUTES` / `LIVING_SYNC_INTERVAL_MINUTES` 가 0 이면 해당 수집은 하지 않는다.
  */
 export async function startBackgroundJobs(): Promise<void> {
   const g = globalThis as GlobalWithJobs;

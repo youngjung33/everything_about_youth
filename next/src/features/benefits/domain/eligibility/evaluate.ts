@@ -17,24 +17,24 @@ export const VERDICT_LABELS: Record<EligibilityVerdict, string> = {
 
 /** 자격 판정 결과 */
 export interface EligibilityResult {
-  verdict: EligibilityVerdict; // verdict
+  verdict: EligibilityVerdict; // 판정 코드
   /** 판정 사유(불가/확인 필요) */
-  reasons: string[]; // reasons
+  reasons: string[]; // 판정 사유
   /** 항상 참고할 안내 */
-  notes: string[]; // notes
+  notes: string[]; // 추가 안내
 }
 
 /** 일반 자격 판정이 다루지 않는 기준. 법적 단정이 아니라 안내 문장이다. */
 export const BENEFITS_UNJUDGED_NOTE =
   "이번 판정에 넣지 않은 기준: 학력·재학, 가구 유형, 사업자·업력, 필요 서류. 기관 안내가 우선합니다.";
 
-/** 도메인 interface: Outcome. */
+/** 판정 중간 결과. */
 interface Outcome {
-  fails: string[]; // fails
-  unknowns: string[]; // unknowns
+  fails: string[]; // 탈락 사유
+  unknowns: string[]; // 확인이 필요한 항목
 }
 
-/** 도메인 function: checkIncome. */
+/** 소득 기준을 판정한다. */
 function checkIncome(percent: number, profile: ApplicantProfile): Outcome {
   const out: Outcome = { fails: [], unknowns: [] };
   const { householdSize: size, monthlyIncomeWon: income } = profile;
@@ -58,7 +58,7 @@ function checkIncome(percent: number, profile: ApplicantProfile): Outcome {
  * 정책과 신청자 조건으로 신청 가능 여부 판정 (순수 함수).
  * 불충족 → ineligible, 입력 부족 → check, 충족 → eligible
  */
-/** 도메인 function: evaluateEligibility. */
+/** 지원자 조건으로 자격을 판정한다. */
 export function evaluateEligibility(
   program: Pick<BenefitProgram, "categoryId" | "applicationStart" | "applicationEnd" | "regions">,
   profile: ApplicantProfile,
@@ -124,7 +124,7 @@ export function evaluateEligibility(
 }
 
 /** 분야별 자격 규칙 조회 */
-/** 도메인 function: ruleForCategory. */
+/** 분류에 해당하는 자격 규칙을 고른다. */
 export function ruleForCategory(categoryId: CategoryId) {
   return CATEGORY_RULES[categoryId];
 }

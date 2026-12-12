@@ -4,29 +4,30 @@ import { isProfileEmpty, type ApplicantProfile } from "./applicant";
 import { SUPPLY_RULES, YOUTH_MAX, YOUTH_MIN, type ApplicantGroup, type AssetRule, type IncomeRule, type MoneyRule } from "./rules";
 import { INCOME_BASE_LABELS, STANDARDS_YEAR, formatWon, incomeLimitWon } from "./standards";
 
-/** 도메인 type: EligibilityVerdict. */
+/** 자격 판정 결과 코드. */
 export type EligibilityVerdict = "eligible" | "check" | "ineligible";
 
+/** 자격 판정 한글 라벨. */
 export const VERDICT_LABELS: Record<EligibilityVerdict, string> = {
   eligible: "신청 가능",
   check: "조건 확인 필요",
   ineligible: "신청 불가",
 };
 
-/** 도메인 interface: EligibilityResult. */
+/** 자격 판정 결과와 사유. */
 export interface EligibilityResult {
-  verdict: EligibilityVerdict; // verdict
+  verdict: EligibilityVerdict; // 판정 코드
   /** 판정 사유(불가/확인 필요 이유) */
-  reasons: string[]; // reasons
+  reasons: string[]; // 판정 사유
   /** 항상 참고해야 하는 안내 */
-  notes: string[]; // notes
+  notes: string[]; // 추가 안내
 }
 
 /** 일반 자격 판정이 다루지 않는 기준. 법적 단정이 아니라 안내 문장이다. */
 export const HOUSING_UNJUDGED_NOTE =
   "이번 판정에 넣지 않은 기준: 순위·배점, 거주지 우선공급, 특별공급의 소득·자산, 청약통장 가입기간·납입횟수. 공고문이 우선합니다.";
 
-/** 도메인 type: GroupState. */
+/** 대상 그룹 충족 상태. */
 type GroupState = "yes" | "no" | "unknown";
 
 const GROUP_LABELS: Record<ApplicantGroup, string> = {
@@ -35,19 +36,19 @@ const GROUP_LABELS: Record<ApplicantGroup, string> = {
   student: "대학생·취준생",
 };
 
-/** 도메인 function: youthState. */
+/** 청년 연령 충족 여부. */
 function youthState(profile: ApplicantProfile): GroupState {
   if (profile.age === undefined) return "unknown";
   return profile.age >= YOUTH_MIN && profile.age <= YOUTH_MAX ? "yes" : "no";
 }
 
-/** 도메인 function: booleanState. */
+/** 예·아니오·미입력을 판정 상태로 바꾼다. */
 function booleanState(value: boolean | undefined): GroupState {
   if (value === undefined) return "unknown";
   return value ? "yes" : "no";
 }
 
-/** 도메인 function: groupState. */
+/** 대상 그룹 충족 여부. */
 function groupState(group: ApplicantGroup, profile: ApplicantProfile): GroupState {
   if (group === "youth") return youthState(profile);
   if (group === "newlywed") return booleanState(profile.isNewlywed);
@@ -56,13 +57,13 @@ function groupState(group: ApplicantGroup, profile: ApplicantProfile): GroupStat
 
 /** 한 묶음의 판정 결과. fails 가 하나라도 있으면 불가, unknowns 만 있으면 확인 필요. */
 interface Outcome {
-  fails: string[]; // fails
-  unknowns: string[]; // unknowns
+  fails: string[]; // 탈락 사유
+  unknowns: string[]; // 확인이 필요한 항목
 }
 
 const man = (won: number): string => `${Math.round(won / 10_000).toLocaleString("en-US")}만원`;
 
-/** 도메인 function: checkIncome. */
+/** 소득 기준을 판정한다. */
 function checkIncome(rule: IncomeRule, profile: ApplicantProfile): Outcome {
   const out: Outcome = { fails: [], unknowns: [] };
   const baseLabel = INCOME_BASE_LABELS[rule.base];
@@ -102,7 +103,7 @@ function checkIncome(rule: IncomeRule, profile: ApplicantProfile): Outcome {
   return out;
 }
 
-/** 도메인 function: checkAssets. */
+/** 자산 기준을 판정한다. */
 function checkAssets(rule: AssetRule, profile: ApplicantProfile): Outcome {
   const out: Outcome = { fails: [], unknowns: [] };
 
@@ -127,7 +128,7 @@ function checkAssets(rule: AssetRule, profile: ApplicantProfile): Outcome {
   return out;
 }
 
-/** 도메인 function: checkMoney. */
+/** 소득·자산 기준을 판정한다. */
 function checkMoney(rule: MoneyRule, profile: ApplicantProfile): Outcome {
   const income = rule.income ? checkIncome(rule.income, profile) : { fails: [], unknowns: [] };
   const assets = rule.assets ? checkAssets(rule.assets, profile) : { fails: [], unknowns: [] };

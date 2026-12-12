@@ -1,14 +1,14 @@
 import type { ProcedureTypeId } from "../enums";
 import { YOUTH_MAX_AGE, YOUTH_MIN_AGE } from "./standards";
 
-/** 도메인 interface: ProcedureTypeRule. */
+/** 절차 유형별 자격 규칙. */
 export interface ProcedureTypeRule {
-  minAge?: number; // minAge
-  maxAge?: number; // maxAge
+  minAge?: number; // 최소 나이
+  maxAge?: number; // 최대 나이
   /** 청년 전용 지원·안내에 연령 입력을 요구할 때 */
-  requiresYouth?: boolean; // requiresYouth
-  requiresResidenceMatch?: boolean; // requiresResidenceMatch
-  alwaysCheck?: string; // alwaysCheck
+  requiresYouth?: boolean; // 청년 필수 여부
+  requiresResidenceMatch?: boolean; // 거주 지역 일치 필요 여부
+  alwaysCheck?: string; // 항상 확인할 안내
 }
 
 export { YOUTH_MAX_AGE, YOUTH_MIN_AGE };
@@ -52,6 +52,7 @@ export const PROCEDURE_TYPE_RULES: Record<ProcedureTypeId, ProcedureTypeRule> = 
 };
 
 // 평가기 호환 별칭
+/** 절차 유형 규칙의 평가기 호환 별칭. */
 export const PRODUCT_TYPE_RULES = PROCEDURE_TYPE_RULES;
-/** 도메인 type: ProductTypeRule. */
+/** 절차 유형 규칙의 호환 타입. */
 export type ProductTypeRule = ProcedureTypeRule;

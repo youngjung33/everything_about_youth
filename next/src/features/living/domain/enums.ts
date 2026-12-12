@@ -1,8 +1,9 @@
 /** 이사·생활 절차 유형 */
 export const PROCEDURE_TYPE_IDS = ["move_in", "lease", "moving", "utilities", "registry", "waste", "other"] as const;
-/** 도메인 type: ProcedureTypeId. */
+/** 이사·생활 절차 유형 id. */
 export type ProcedureTypeId = (typeof PROCEDURE_TYPE_IDS)[number];
 
+/** 절차 유형 한글 라벨. */
 export const PROCEDURE_TYPE_LABELS: Record<ProcedureTypeId, string> = {
   move_in: "전입·전출",
   lease: "임대차·확정일자",
@@ -13,10 +14,12 @@ export const PROCEDURE_TYPE_LABELS: Record<ProcedureTypeId, string> = {
   other: "기타",
 };
 
+/** 안내 상태 코드. */
 export const GUIDE_STATUSES = ["upcoming", "open", "closed"] as const;
-/** 도메인 type: GuideStatus. */
+/** 안내 상태. */
 export type GuideStatus = (typeof GUIDE_STATUSES)[number];
 
+/** 안내 상태 한글 라벨. */
 export const GUIDE_STATUS_LABELS: Record<GuideStatus, string> = {
   upcoming: "예정",
   open: "진행중",
@@ -25,7 +28,7 @@ export const GUIDE_STATUS_LABELS: Record<GuideStatus, string> = {
 
 /** 운영 sync id */
 export const SOURCE_IDS = ["curated", "demo"] as const;
-/** 도메인 type: SourceId. */
+/** 수집 소스 id. */
 export type SourceId = (typeof SOURCE_IDS)[number];
 
 /** 데이터 소스 표시명 */
@@ -34,7 +37,7 @@ export const SOURCE_LABELS: Record<SourceId, string> = {
   demo: "데모 데이터",
 };
 
-/** 도메인 function: inferProcedureTypeFromText. */
+/** 제목에서 절차 유형을 추정한다. */
 export function inferProcedureTypeFromText(text: string | null | undefined): ProcedureTypeId {
   const t = (text ?? "").replace(/\s+/g, "");
   if (!t) return "other";

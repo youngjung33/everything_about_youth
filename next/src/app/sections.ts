@@ -17,32 +17,32 @@ export const SECTIONS: Section[] = [
   {
     id: "housing",
     title: "임대주택",
-    description: "청년이 신청할 수 있는 임대·분양 공고를 지역, 유형, 금액, 내 조건으로 조회합니다.",
+    description: "청년이 신청할 수 있는 임대·분양 공고를 모아 봅니다.",
     href: HOUSING_BASE,
   },
   {
     id: "benefits",
     title: "청년 혜택·정책",
-    description: "주거·생활비·취업 연계 공공 지원을 모아 보고, 내 조건으로 신청 가능 여부를 확인합니다.",
+    description: "주거·생활비·취업 연계 공공 지원을 모아 봅니다.",
     href: BENEFITS_BASE,
   },
   // 다섯 섹션 모두 공개 목록·상세가 있다. 수집 조작은 관리자 sync.
   {
     id: "finance",
     title: "청년 주거·자금",
-    description: "전세·보증금·청약저축 등 주거 자금 제도를 모아 보고, 내 조건으로 신청 가능 여부를 확인합니다.",
+    description: "전세·보증금·청약저축 등 주거 자금 제도를 모아 봅니다.",
     href: FINANCE_BASE,
   },
   {
     id: "jobs",
     title: "청년·공공 일자리",
-    description: "청년·신입·공공 채용 공고를 모아 보고, 내 조건·관심·일정으로 추립니다.",
+    description: "청년·신입·공공 채용 공고를 모아 봅니다.",
     href: JOBS_BASE,
   },
   {
     id: "living",
     title: "이사·생활",
-    description: "전입·임대차 등 절차 안내와 체크리스트, 내 조건 참고 판정.",
+    description: "전입·임대차 등 절차 안내와 체크리스트를 모아 봅니다.",
     href: LIVING_BASE,
   },
 ];

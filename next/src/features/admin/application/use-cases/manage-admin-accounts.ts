@@ -8,7 +8,7 @@ import {
 } from "../../domain/permissions";
 import { canManageRole, type AdminRole } from "../../domain/role";
 import { AdminAccountError } from "../admin-errors";
-import type { AdminAccountRepository } from "../../infrastructure/persistence/sqlite/admin-repositories";
+import type { AdminAccountRepository } from "../ports/admin-account-repository";
 import type { AdminAccountListSort } from "../../domain/admin-account-list-sort";
 import { DEFAULT_ADMIN_ACCOUNT_LIST_SORT } from "../../domain/admin-account-list-sort";
 

@@ -20,26 +20,26 @@ import { shStrategy } from "./sources/crawlers/sh/sh-strategy";
 import { LhSource } from "./sources/lh/lh-source";
 import { MyhomeSource } from "./sources/myhome/myhome-source";
 
-/** HousingContainer */
+/** 임대주택 섹션 의존성 묶음. */
 export interface HousingContainer {
-  config: HousingConfig; // config
+  config: HousingConfig; // 설정
   clock: Clock; // 시계
   logger: Logger; // 로거
-  notices: NoticeRepository; // notices
-  savedNotices: SavedNoticeRepository; // savedNotices
-  syncRuns: SyncRunRepository; // syncRuns
+  notices: NoticeRepository; // 공고 저장소
+  savedNotices: SavedNoticeRepository; // 관심 공고 저장소
+  syncRuns: SyncRunRepository; // 수집 실행 저장소
   /** 등록된 모든 소스 (활성 여부와 무관) */
   allSources: NoticeSourcePort[]; // 등록된 모든 소스 (활성 여부와 무관)
-  searchNotices: SearchNotices; // searchNotices
-  getNoticeDetail: GetNoticeDetail; // getNoticeDetail
-  evaluateEligibility: EvaluateEligibility; // evaluateEligibility
-  manageSavedNotices: ManageSavedNotices; // manageSavedNotices
-  syncNotices: SyncNoticesFromSource; // syncNotices
+  searchNotices: SearchNotices; // 공고 검색 유스케이스
+  getNoticeDetail: GetNoticeDetail; // 공고 상세 유스케이스
+  evaluateEligibility: EvaluateEligibility; // 자격 판정 유스케이스
+  manageSavedNotices: ManageSavedNotices; // 관심 공고 유스케이스
+  syncNotices: SyncNoticesFromSource; // 공고 수집 유스케이스
 }
 
 /** 테스트·로컬용 설정 덮어쓰기 */
 export interface HousingOverrides {
-  config?: Partial<HousingConfig>; // config
+  config?: Partial<HousingConfig>; // 설정
 }
 
 /** 임대주택 섹션의 의존성 조립 지점. 공통 의존성은 CommonContainer 에서 받는다. */

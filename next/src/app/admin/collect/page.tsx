@@ -7,7 +7,13 @@ import { getFinanceContainer } from "@/features/finance/finance-container";
 import { getHousingContainer } from "@/features/housing/housing-container";
 import { getJobsContainer } from "@/features/jobs/jobs-container";
 import { getLivingContainer } from "@/features/living/living-container";
+import { SOURCE_LABELS as BENEFITS_SOURCE_LABELS } from "@/features/benefits/domain/enums";
+import { SOURCE_LABELS as FINANCE_SOURCE_LABELS } from "@/features/finance/domain/enums";
+import { SOURCE_LABELS as HOUSING_SOURCE_LABELS } from "@/features/housing/domain/enums";
+import { SOURCE_LABELS as JOBS_SOURCE_LABELS } from "@/features/jobs/domain/enums";
+import { SOURCE_LABELS as LIVING_SOURCE_LABELS } from "@/features/living/domain/enums";
 
+/** 요청마다 최신 관리자 화면을 연다(정적 캐시 없음). */
 export const dynamic = "force-dynamic";
 
 /** 최고 관리자가 다섯 섹션을 지금 수집하는 화면. */
@@ -22,11 +28,11 @@ export default async function AdminCollectPage() {
     getLivingContainer().syncRuns.latestPerSource(),
   ]);
   const sourceLines = {
-    housing: collectSourceLines("housing", housing),
-    benefits: collectSourceLines("benefits", benefits),
-    finance: collectSourceLines("finance", finance),
-    jobs: collectSourceLines("jobs", jobs),
-    living: collectSourceLines("living", living),
+    housing: collectSourceLines(HOUSING_SOURCE_LABELS, housing),
+    benefits: collectSourceLines(BENEFITS_SOURCE_LABELS, benefits),
+    finance: collectSourceLines(FINANCE_SOURCE_LABELS, finance),
+    jobs: collectSourceLines(JOBS_SOURCE_LABELS, jobs),
+    living: collectSourceLines(LIVING_SOURCE_LABELS, living),
   };
   return (
     <AdminPageShell session={session}>

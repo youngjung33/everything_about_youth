@@ -10,6 +10,6 @@ export const JOBS_SYNC_API_PATH = apiPath("/jobs/sync");
 /** 채용 공고 상세 경로 */
 export const postingPath = (id: string) => `${JOBS_BASE}/postings/${id}`;
 
-/** 일자리 화면(목록·상세)인지 — 내 조건 복원 대상 판단용 */
+/** 일자리 공개 화면(목록·상세)인지 */
 export const isJobsPath = (pathname: string) =>
   pathname === JOBS_BASE || pathname.startsWith(`${JOBS_BASE}/postings/`);

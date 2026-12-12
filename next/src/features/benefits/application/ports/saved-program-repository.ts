@@ -1,7 +1,7 @@
 /** 관심 정책 한 건 */
 export interface SavedProgram {
-  programId: string; // programId
-  savedAt: string; // savedAt
+  programId: string; // 정책 id
+  savedAt: string; // 저장 시각
 }
 
 /** 회원 관심 정책 저장소 포트 */

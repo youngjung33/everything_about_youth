@@ -41,6 +41,7 @@ async function guardAdminPage(request: NextRequest) {
   return NextResponse.next();
 }
 
+/** API 입구와 관리자 페이지 쿠키 검사를 한곳에서 처리한다. */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (isAdminPagePath(pathname)) {
@@ -57,6 +58,7 @@ export async function proxy(request: NextRequest) {
   });
 }
 
+/** proxy 가 붙는 경로. API 와 관리자 화면. */
 export const config = {
   matcher: [
     "/api/:path*",

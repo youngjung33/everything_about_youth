@@ -13,6 +13,7 @@ export const URBAN_WORKER_INCOME_100: readonly number[] = [
 
 /** 청년 연령 상·하한(만) */
 export const YOUTH_MAX_AGE = 39;
+/** 청년 최소 나이 */
 export const YOUTH_MIN_AGE = 19;
 
 /** 1~MAX_HOUSEHOLD_SIZE 로 고정 */

@@ -53,7 +53,7 @@ export function setupAdminIntegration(): AdminIntegrationHarness {
 
   async function bootstrapAndLogin(): Promise<string> {
     const { accounts } = createAdminRepositories(conn.db, fixedClock);
-    await ensureBootstrapAdmin(accounts, fixedClock.now().toISOString());
+    await ensureBootstrapAdmin(accounts, fixedClock.now().toISOString(), { loginId: "ADMIN", password: "123456" });
     return loginAs("ADMIN", "123456");
   }
 

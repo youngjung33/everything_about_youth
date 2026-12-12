@@ -1,13 +1,15 @@
 import { SignJWT, jwtVerify } from "jose";
 import type { AdminRole } from "../domain/role";
 
+/** 관리자 세션 쿠키 이름 */
 export const ADMIN_SESSION_COOKIE = "eay_admin_session";
 const ADMIN_JWT_USE = "admin";
 
+/** 관리자 세션 쿠키에 담는 값 */
 export interface AdminCookiePayload {
   sid: string; // session id
   loginId: string; // login id
-  role: AdminRole; // role
+  role: AdminRole; // 등급
 }
 
 /** 관리자 세션 JWT (쿠키 값). */
@@ -46,6 +48,7 @@ export async function parseAdminSessionCookie(
   }
 }
 
+/** 관리자 세션 쿠키 옵션. HttpOnly·SameSite=Lax. */
 export function adminCookieOptions(expiresAtIso: string, secure: boolean): {
   httpOnly: true;
   sameSite: "lax";

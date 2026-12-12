@@ -5,8 +5,8 @@ import type { ApiResult } from "./respond";
 
 /** GET /app-config 응답. */
 export interface AppConfigDto {
-  api: { version: string }; // api
-  update: {
+  api: { version: string }; // API 설정
+  update: { // 앱 업데이트 안내
     /** none: 괜찮음, optional: 업데이트 권장, required: 강제 업데이트 */
     status: UpdateStatus; // none: 괜찮음, optional: 업데이트 권장, required: 강제 업데이트
     minVersion: string; // 최소 허용 앱 버전

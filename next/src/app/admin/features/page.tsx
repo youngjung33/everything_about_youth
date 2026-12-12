@@ -4,6 +4,7 @@ import { AdminPageShell } from "@/features/admin/presentation/components/AdminPa
 import { guardFeatureFlags, requireAdminSession } from "@/features/admin/presentation/admin-page-access";
 import { getFeatureFlags } from "@/features/registry";
 
+/** 요청마다 최신 관리자 화면을 연다(정적 캐시 없음). */
 export const dynamic = "force-dynamic";
 
 /** 최고 관리자가 서비스 켜짐을 바꾸는 화면. */

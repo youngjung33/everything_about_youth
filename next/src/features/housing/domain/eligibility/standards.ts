@@ -38,9 +38,10 @@ export const TOTAL_ASSET_LIMIT_WON = {
 /** 자동차 가액 기준 (원) */
 export const CAR_LIMIT_WON = 45_420_000;
 
-/** 도메인 type: IncomeBase. */
+/** 소득 기준 종류. */
 export type IncomeBase = "urban_worker" | "median";
 
+/** 소득 기준 한글 라벨. */
 export const INCOME_BASE_LABELS: Record<IncomeBase, string> = {
   urban_worker: "도시근로자 월평균소득",
   median: "기준 중위소득",

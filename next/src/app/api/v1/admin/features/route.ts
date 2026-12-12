@@ -6,9 +6,12 @@ import { applyFeatureFlagCommand, parseFeatureFlagCommand } from "@/features/adm
 import { getVerifiedAdminSession } from "@/features/admin/presentation/admin-auth";
 import { getFeatureFlags } from "@/features/registry";
 
+/** 요청마다 최신 관리자 데이터를 반영한다(정적 캐시 없음). */
 export const dynamic = "force-dynamic";
+/** SQLite 등 네이티브 모듈을 쓰므로 Node.js 런타임. */
 export const runtime = "nodejs";
 
+/** POST — 서비스 켜기·끄기. */
 export const POST = apiHandler(async (request) => {
   const session = await getVerifiedAdminSession();
   if (!session) throw new ApiError("ADMIN_AUTH_REQUIRED");

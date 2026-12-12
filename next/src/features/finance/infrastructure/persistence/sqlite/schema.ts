@@ -30,7 +30,7 @@ export const financeSchemes = sqliteTable(
   ],
 );
 
-/** financeSchemeRegions */
+/** 주거·자금 제도 지역 테이블. */
 export const financeSchemeRegions = sqliteTable(
   "finance_scheme_regions",
   {
@@ -43,7 +43,7 @@ export const financeSchemeRegions = sqliteTable(
   (t) => [primaryKey({ columns: [t.schemeId, t.sido, t.sigungu] }), index("finance_scheme_regions_sido_idx").on(t.sido, t.sigungu)],
 );
 
-/** financeSchemeTags */
+/** 주거·자금 제도 태그 테이블. */
 export const financeSchemeTags = sqliteTable(
   "finance_scheme_tags",
   {
@@ -55,7 +55,7 @@ export const financeSchemeTags = sqliteTable(
   (t) => [primaryKey({ columns: [t.schemeId, t.tag] }), index("finance_scheme_tags_tag_idx").on(t.tag)],
 );
 
-/** financeSchemeSources */
+/** 주거·자금 제도 출처 테이블. */
 export const financeSchemeSources = sqliteTable(
   "finance_scheme_sources",
   {
@@ -71,7 +71,7 @@ export const financeSchemeSources = sqliteTable(
   (t) => [primaryKey({ columns: [t.source, t.externalId] }), index("finance_scheme_sources_program_idx").on(t.schemeId)],
 );
 
-/** savedFinanceSchemes */
+/** 관심 주거·자금 제도 테이블. */
 export const savedFinanceSchemes = sqliteTable(
   "saved_finance_schemes",
   {
@@ -86,7 +86,7 @@ export const savedFinanceSchemes = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.schemeId] }), index("saved_finance_schemes_user_idx").on(t.userId, t.createdAt)],
 );
 
-/** financeSyncRuns */
+/** 주거·자금 수집 실행 테이블. */
 export const financeSyncRuns = sqliteTable("finance_sync_runs", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   source: text("source").notNull(),

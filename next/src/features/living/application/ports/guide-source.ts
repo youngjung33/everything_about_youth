@@ -3,8 +3,8 @@ import type { LivingGuideDraft } from "@/features/living/domain/guide";
 
 /** 소스 호출 컨텍스트 */
 export interface SourceContext {
-  fetchedAt: string; // fetchedAt
-  signal?: AbortSignal; // signal
+  fetchedAt: string; // 수집 시각
+  signal?: AbortSignal; // 중단 신호
 }
 
 /** 소스 가용성 */
@@ -16,15 +16,16 @@ export interface SourceAvailability {
 /** 수집 중 소스가 스스로 "이번엔 건너뛴다"고 알릴 때 던진다 (예: robots.txt 가 접근을 금지). 실패가 아니라 skipped 로 기록된다. */
 export class SourceSkippedError extends Error {
   constructor(reason: string) {
-    super(reason); // super
+    super(reason);
     this.name = "SourceSkippedError";
   }
 }
 
 /** 안내 소스 포트 */
 export interface GuideSourcePort {
-  readonly id: SourceId;
-  readonly label: string;
+  readonly id: SourceId; // 소스 id
+  readonly label: string; // 화면용 소스 이름
   checkAvailability(): SourceAvailability; // 소스 가용성 확인
   fetchGuides(ctx: SourceContext): Promise<LivingGuideDraft[]>; // 안내 목록 가져오기
 }
+

@@ -1,14 +1,5 @@
-import { SOURCE_LABELS as BENEFITS_SOURCE_LABELS } from "@/features/benefits/domain/enums";
-import { BENEFITS_SYNC_ADMIN_PATH, BENEFITS_SYNC_API_PATH } from "@/features/benefits/presentation/routes";
-import { SOURCE_LABELS as FINANCE_SOURCE_LABELS } from "@/features/finance/domain/enums";
-import { FINANCE_SYNC_ADMIN_PATH, FINANCE_SYNC_API_PATH } from "@/features/finance/presentation/routes";
-import { SOURCE_LABELS as HOUSING_SOURCE_LABELS } from "@/features/housing/domain/enums";
-import { HOUSING_SYNC_ADMIN_PATH, HOUSING_SYNC_API_PATH } from "@/features/housing/presentation/routes";
-import { SOURCE_LABELS as JOBS_SOURCE_LABELS } from "@/features/jobs/domain/enums";
-import { JOBS_SYNC_ADMIN_PATH, JOBS_SYNC_API_PATH } from "@/features/jobs/presentation/routes";
-import { SOURCE_LABELS as LIVING_SOURCE_LABELS } from "@/features/living/domain/enums";
-import { LIVING_SYNC_ADMIN_PATH, LIVING_SYNC_API_PATH } from "@/features/living/presentation/routes";
 import type { AdminSyncSection } from "../domain/permissions";
+import { ADMIN_SECTION_SYNC_ADMIN_PATHS, ADMIN_SECTION_SYNC_API_PATHS } from "./routes";
 
 /** 수동 수집 한 섹션 */
 export interface ManualCollectTarget {
@@ -22,7 +13,7 @@ export interface ManualCollectTarget {
 export interface CollectRunSlice {
   source?: string; // 소스 id
   finishedAt: string | null; // 끝난 시각
-  status: string; // 상태
+  status: string; // 마지막 수집 상태
   fetchedCount: number; // 가져온 건수
   error?: string | null; // 실패 이유
 }
@@ -34,17 +25,9 @@ export interface CollectSourceLine {
   line: string; // 마지막 실행 문장
 }
 
-const SOURCE_LABELS_BY_SECTION: Record<AdminSyncSection, Record<string, string>> = {
-  housing: HOUSING_SOURCE_LABELS,
-  benefits: BENEFITS_SOURCE_LABELS,
-  finance: FINANCE_SOURCE_LABELS,
-  jobs: JOBS_SOURCE_LABELS,
-  living: LIVING_SOURCE_LABELS,
-};
-
 /** 소스 id 의 화면 이름. 등록되지 않은 id 는 id 그대로 쓴다. */
-export function collectSourceLabel(section: AdminSyncSection, source: string): string {
-  return SOURCE_LABELS_BY_SECTION[section][source] ?? source;
+export function collectSourceLabel(labels: Record<string, string>, source: string): string {
+  return labels[source] ?? source;
 }
 
 /** 수동 수집 화면에 보여줄 마지막 실행 */
@@ -74,7 +57,7 @@ export function formatCollectRun(run: CollectLastRun): string {
 }
 
 /** 소스별 마지막 실행. 끝난 실행만 남기고, 성공한 소스가 건너뛴 소스를 지우지 않는다. */
-export function collectSourceLines(section: AdminSyncSection, runs: readonly CollectRunSlice[]): CollectSourceLine[] {
+export function collectSourceLines(labels: Record<string, string>, runs: readonly CollectRunSlice[]): CollectSourceLine[] {
   return runs.flatMap((run) => {
     const source = run.source?.trim() ?? "";
     if (!source || !run.finishedAt) return [];
@@ -82,7 +65,7 @@ export function collectSourceLines(section: AdminSyncSection, runs: readonly Col
     return [
       {
         source,
-        label: collectSourceLabel(section, source),
+        label: collectSourceLabel(labels, source),
         line: formatCollectRun({ finishedAt: run.finishedAt, status: run.status, fetched: run.fetchedCount, error }),
       },
     ];
@@ -91,9 +74,10 @@ export function collectSourceLines(section: AdminSyncSection, runs: readonly Col
 
 /** 최고 관리자 화면에서 한 번에 돌릴 다섯 섹션. */
 export const MANUAL_COLLECT_TARGETS: readonly ManualCollectTarget[] = [
-  { id: "housing", label: "임대주택", apiPath: HOUSING_SYNC_API_PATH, detailPath: HOUSING_SYNC_ADMIN_PATH },
-  { id: "benefits", label: "청년 혜택", apiPath: BENEFITS_SYNC_API_PATH, detailPath: BENEFITS_SYNC_ADMIN_PATH },
-  { id: "finance", label: "주거·자금", apiPath: FINANCE_SYNC_API_PATH, detailPath: FINANCE_SYNC_ADMIN_PATH },
-  { id: "jobs", label: "일자리", apiPath: JOBS_SYNC_API_PATH, detailPath: JOBS_SYNC_ADMIN_PATH },
-  { id: "living", label: "이사·생활", apiPath: LIVING_SYNC_API_PATH, detailPath: LIVING_SYNC_ADMIN_PATH },
+  { id: "housing", label: "임대주택", apiPath: ADMIN_SECTION_SYNC_API_PATHS.housing, detailPath: ADMIN_SECTION_SYNC_ADMIN_PATHS.housing },
+  { id: "benefits", label: "청년 혜택", apiPath: ADMIN_SECTION_SYNC_API_PATHS.benefits, detailPath: ADMIN_SECTION_SYNC_ADMIN_PATHS.benefits },
+  { id: "finance", label: "주거·자금", apiPath: ADMIN_SECTION_SYNC_API_PATHS.finance, detailPath: ADMIN_SECTION_SYNC_ADMIN_PATHS.finance },
+  { id: "jobs", label: "일자리", apiPath: ADMIN_SECTION_SYNC_API_PATHS.jobs, detailPath: ADMIN_SECTION_SYNC_ADMIN_PATHS.jobs },
+  { id: "living", label: "이사·생활", apiPath: ADMIN_SECTION_SYNC_API_PATHS.living, detailPath: ADMIN_SECTION_SYNC_ADMIN_PATHS.living },
 ];
+

@@ -1,7 +1,7 @@
 import type { JobPosting, JobPostingDraft, JobPostingSourceRef } from "./job-posting";
 import { uniqueRegions } from "@/common/domain/region";
 
-/** 도메인 function: cyrb53. */
+/** 문자열 해시. 안내·공고 id 에 쓴다. */
 function cyrb53(str: string, seed = 0): number {
   let h1 = 0xdeadbeef ^ seed;
   let h2 = 0x41c6ce57 ^ seed;
@@ -35,24 +35,24 @@ export function buildMergeKey(draft: Pick<JobPostingDraft, "sources"> & { mergeK
   return draft.mergeKeyHint ?? "unknown";
 }
 
-/** 도메인 function: buildJobPostingId. */
+/** 채용 공고 id 를 만든다. */
 export function buildJobPostingId(mergeKey: string): string {
   return `j_${cyrb53(mergeKey).toString(36)}`;
 }
 
-/** 도메인 function: createJobPosting. */
+/** 초안에서 채용 공고를 만든다. */
 export function createJobPosting(draft: JobPostingDraft): JobPosting {
   const mergeKey = buildMergeKey(draft);
   return { ...draft, mergeKey, id: buildJobPostingId(mergeKey) };
 }
 
-/** 도메인 function: isSameJobPosting. */
+/** 같은 채용 공고인지. */
 export function isSameJobPosting(a: JobPosting, b: JobPosting): boolean {
   if (a.mergeKey === b.mergeKey) return true;
   return a.sources.some((sa) => b.sources.some((sb) => sa.source === sb.source && sa.externalId === sb.externalId));
 }
 
-/** 도메인 function: unionSources. */
+/** 두 출처 목록을 합친다. */
 function unionSources(existing: JobPostingSourceRef[], incoming: JobPostingSourceRef[]): JobPostingSourceRef[] {
   const map = new Map<string, JobPostingSourceRef>();
   for (const s of existing) map.set(`${s.source}:${s.externalId}`, s);
@@ -60,7 +60,7 @@ function unionSources(existing: JobPostingSourceRef[], incoming: JobPostingSourc
   return [...map.values()];
 }
 
-/** 도메인 function: mergeJobPosting. */
+/** 같은 채용 공고를 하나로 합친다. */
 export function mergeJobPosting(existing: JobPosting, incoming: JobPosting): JobPosting {
   const tags = [...new Set([...existing.tags, ...incoming.tags])];
   return {

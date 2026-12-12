@@ -17,37 +17,37 @@ export interface SyncSectionPermissions {
   triggerSync: boolean; // 수집 버튼·API
 }
 
-/** 계정 관리 화면 필드별 */
+/** 계정 관리 화면에서 필드마다 허용하는 접근 수준. */
 export interface AccountsFieldPermissions {
-  loginId: AccessLevel;
-  password: AccessLevel;
-  role: AccessLevel;
-  disabled: AccessLevel;
-  permissions: AccessLevel;
-  resetPassword: AccessLevel;
+  loginId: AccessLevel; // 로그인 id
+  password: AccessLevel; // 비밀번호
+  role: AccessLevel; // 등급
+  disabled: AccessLevel; // 비활성 여부
+  permissions: AccessLevel; // 권한
+  resetPassword: AccessLevel; // 비밀번호 재설정 권한
 }
 
-/** 계정 관리 화면 */
+/** 계정 관리 화면 전체 권한. */
 export interface AccountsPermissions {
-  page: AccessLevel;
-  create: boolean;
-  fields: AccountsFieldPermissions;
+  page: AccessLevel; // 계정 화면 진입
+  create: boolean; // 계정 생성 가능 여부
+  fields: AccountsFieldPermissions; // 필드별 권한
 }
 
 /** 관리자 전체 권한(저장·검사 단위) */
 export interface AdminPermissions {
-  dashboard: AccessLevel;
-  passwordSelf: AccessLevel;
-  accounts: AccountsPermissions;
-  sync: Record<AdminSyncSection, SyncSectionPermissions>;
+  dashboard: AccessLevel; // 대시보드 접근
+  passwordSelf: AccessLevel; // 본인 비밀번호 접근
+  accounts: AccountsPermissions; // 계정 저장소
+  sync: Record<AdminSyncSection, SyncSectionPermissions>; // 수집 권한
 }
 
 /** DB 에 저장하는 역할 대비 부분 덮어쓰기 */
 export type AdminPermissionsOverride = {
-  dashboard?: AccessLevel;
-  passwordSelf?: AccessLevel;
-  accounts?: Partial<Omit<AccountsPermissions, "fields">> & { fields?: Partial<AccountsFieldPermissions> };
-  sync?: Partial<Record<AdminSyncSection, Partial<SyncSectionPermissions>>>;
+  dashboard?: AccessLevel; // 대시보드 접근
+  passwordSelf?: AccessLevel; // 본인 비밀번호 접근
+  accounts?: Partial<Omit<AccountsPermissions, "fields">> & { fields?: Partial<AccountsFieldPermissions> }; // 계정 저장소
+  sync?: Partial<Record<AdminSyncSection, Partial<SyncSectionPermissions>>>; // 수집 권한
 };
 
 const FULL_SYNC = (): SyncSectionPermissions => ({
@@ -219,6 +219,7 @@ export function parsePermissionsOverride(raw: string | null | undefined): AdminP
   }
 }
 
+/** 권한 덮어쓰기를 JSON 으로 직렬화한다. 비어 있으면 null. */
 export function serializePermissionsOverride(override: AdminPermissionsOverride | null): string | null {
   if (!override || Object.keys(override).length === 0) return null;
   return JSON.stringify(override);
@@ -231,22 +232,27 @@ export function hasAnyAdminAccess(perms: AdminPermissions): boolean {
   return ADMIN_SYNC_SECTIONS.some((s) => perms.sync[s].page !== "none");
 }
 
+/** 대시보드를 열 수 있는지 */
 export function canOpenDashboard(perms: AdminPermissions): boolean {
   return perms.dashboard !== "none";
 }
 
+/** 계정 관리 화면을 열 수 있는지 */
 export function canOpenAccountsPage(perms: AdminPermissions): boolean {
   return perms.accounts.page !== "none";
 }
 
+/** 본인 비밀번호 화면을 열 수 있는지 */
 export function canOpenPasswordSelf(perms: AdminPermissions): boolean {
   return perms.passwordSelf !== "none";
 }
 
+/** 해당 섹션 수집 화면을 열 수 있는지 */
 export function canOpenSyncPage(perms: AdminPermissions, section: AdminSyncSection): boolean {
   return perms.sync[section].page !== "none";
 }
 
+/** 해당 섹션 수집을 실행할 수 있는지. 화면이 edit 이고 triggerSync 가 켜져 있어야 한다. */
 export function canTriggerSync(perms: AdminPermissions, section: AdminSyncSection): boolean {
   const s = perms.sync[section];
   return s.page === "edit" && s.triggerSync;
@@ -262,6 +268,7 @@ export function canOpenFeatureFlags(actor: { isRoot: boolean; role: AdminRole })
   return canOpenManualCollect(actor);
 }
 
+/** 두 접근 등급 중 더 넓은 쪽 */
 export function maxAccess(a: AccessLevel, b: AccessLevel): AccessLevel {
   return ACCESS_RANK[a] >= ACCESS_RANK[b] ? a : b;
 }

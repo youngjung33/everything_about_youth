@@ -5,33 +5,34 @@ import { PRODUCT_TYPE_RULES, YOUTH_MAX_AGE, YOUTH_MIN_AGE } from "./rules";
 import { STANDARDS_YEAR, formatWon, incomeLimitWon } from "./standards";
 import type { ProductTypeId } from "../enums";
 
-/** 도메인 type: EligibilityVerdict. */
+/** 자격 판정 결과 코드. */
 export type EligibilityVerdict = "eligible" | "check" | "ineligible";
 
+/** 자격 판정 한글 라벨. */
 export const VERDICT_LABELS: Record<EligibilityVerdict, string> = {
   eligible: "신청 가능",
   check: "조건 확인 필요",
   ineligible: "신청 불가",
 };
 
-/** 도메인 interface: EligibilityResult. */
+/** 자격 판정 결과와 사유. */
 export interface EligibilityResult {
-  verdict: EligibilityVerdict; // verdict
-  reasons: string[]; // reasons
-  notes: string[]; // notes
+  verdict: EligibilityVerdict; // 판정 코드
+  reasons: string[]; // 판정 사유
+  notes: string[]; // 추가 안내
 }
 
 /** 일반 자격 판정이 다루지 않는 기준. 법적 단정이 아니라 안내 문장이다. */
 export const FINANCE_UNJUDGED_NOTE =
   "이번 판정에 넣지 않은 기준: LTV·DSR, 신용·기존 대출, 청약 가입기간·납입횟수. 기관 안내가 우선합니다.";
 
-/** 도메인 interface: Outcome. */
+/** 판정 중간 결과. */
 interface Outcome {
-  fails: string[]; // fails
-  unknowns: string[]; // unknowns
+  fails: string[]; // 탈락 사유
+  unknowns: string[]; // 확인이 필요한 항목
 }
 
-/** 도메인 function: checkIncome. */
+/** 소득 기준을 판정한다. */
 function checkIncome(percent: number, profile: ApplicantProfile): Outcome {
   const out: Outcome = { fails: [], unknowns: [] };
   const { householdSize: size, monthlyIncomeWon: income } = profile;
@@ -128,7 +129,7 @@ export function evaluateEligibility(
   return { verdict: "eligible", reasons: ["입력하신 조건이 일반 청년 정책 기준을 충족합니다."], notes };
 }
 
-/** 도메인 function: ruleForCategory. */
+/** 분류에 해당하는 자격 규칙을 고른다. */
 export function ruleForCategory(productTypeId: ProductTypeId) {
   return PRODUCT_TYPE_RULES[productTypeId];
 }

@@ -12,9 +12,12 @@ import { ApiError } from "@/common/presentation/api/errors";
 import { adminPermissionsOverrideSchema } from "@/features/admin/presentation/admin-permissions-override-zod";
 import type { AdminPermissionsOverride } from "@/features/admin/domain/permissions";
 
+/** 요청마다 최신 관리자 데이터를 반영한다(정적 캐시 없음). */
 export const dynamic = "force-dynamic";
+/** SQLite 등 네이티브 모듈을 쓰므로 Node.js 런타임. */
 export const runtime = "nodejs";
 
+/** GET — 관리자 계정 목록. */
 export const GET = apiHandler(async (request) => {
   const session = await requireAdminApi(request, "account_list");
   const url = new URL(request.url);
@@ -42,6 +45,7 @@ const createSchema = z.object({
   permissionsOverride: adminPermissionsOverrideSchema,
 });
 
+/** POST — 관리자 계정 생성. */
 export const POST = apiHandler(async (request) => {
   const session = await requireAdminApi(request, "account_create");
   const body = await parseJsonBody(request, createSchema);

@@ -95,7 +95,7 @@ export interface GuestSessionMaintenance {
   maxRows: number; // 비회원 행 상한(초과 시 LRU 삭제)
 }
 
-/** AuthService */
+/** 앱 세션 인증 서비스. */
 export class AuthService {
   constructor(
     private readonly tokens: TokenService,

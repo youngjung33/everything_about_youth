@@ -1,4 +1,4 @@
-import type { AdminSessionRepository } from "../../infrastructure/persistence/sqlite/admin-repositories";
+import type { AdminSessionRepository } from "../ports/admin-session-repository";
 
 /** 관리자 세션을 폐기한다. */
 export class LogoutAdmin {

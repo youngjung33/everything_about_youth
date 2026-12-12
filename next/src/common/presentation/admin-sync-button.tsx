@@ -2,15 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { JOBS_SYNC_API_PATH } from "../routes";
 
+/** 동기화 API 응답 형태 */
 interface SyncResponse {
-  results?: Array<{ source: string; status: string; fetched: number; inserted: number; updated: number; error?: string }>;
-  error?: { code?: string; message?: string };
+  results?: Array<{ source: string; status: string; fetched: number; inserted: number; updated: number; error?: string }>; // 소스별 결과
+  /** 통합 오류: { error: { code, message } } */
+  error?: { code?: string; message?: string }; // 실패 코드·문구
 }
 
-/** 관리 화면에서 수동 수집 API 를 호출하는 버튼 */
-export function JobsSyncButton(props: { source?: string; label?: string }) {
+/** 관리 화면에서 수동 수집 API 를 호출하는 버튼. 다섯 섹션이 같이 쓴다. */
+export function AdminSyncButton(props: { apiPath: string; source?: string; label?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -19,7 +20,7 @@ export function JobsSyncButton(props: { source?: string; label?: string }) {
     setBusy(true);
     setMessage(null);
     try {
-      const res = await fetch(`${JOBS_SYNC_API_PATH}${props.source ? `?source=${props.source}` : ""}`, {
+      const res = await fetch(`${props.apiPath}${props.source ? `?source=${props.source}` : ""}`, {
         method: "POST",
         credentials: "include",
       });

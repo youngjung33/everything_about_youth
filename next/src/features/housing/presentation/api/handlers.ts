@@ -21,14 +21,14 @@ import {
 
 /** HTTP 와 무관한 API 처리 로직. 라우트 파일은 이 결과를 Response 로 감싸기만 한다. */
 export interface HousingApiDeps {
-  searchNotices: SearchNotices; // searchNotices
-  getNoticeDetail: GetNoticeDetail; // getNoticeDetail
-  manageSavedNotices: ManageSavedNotices; // manageSavedNotices
-  syncRuns: Pick<SyncRunRepository, "lastSuccessAt">; // syncRuns
+  searchNotices: SearchNotices; // 공고 검색 유스케이스
+  getNoticeDetail: GetNoticeDetail; // 공고 상세 유스케이스
+  manageSavedNotices: ManageSavedNotices; // 관심 공고 유스케이스
+  syncRuns: Pick<SyncRunRepository, "lastSuccessAt">; // 수집 실행 저장소
   clock: Clock; // 시계
 }
 
-/** MAX_API_PAGE_SIZE */
+/** 목록 API pageSize 상한 */
 export const MAX_API_PAGE_SIZE = 50;
 
 /** `?sido=서울&sido=경기` 처럼 반복된 키를 배열로 유지해 웹 페이지와 같은 파서를 재사용한다. */
@@ -84,12 +84,12 @@ export async function handleGetMeta(deps: Pick<HousingApiDeps, "syncRuns">): Pro
   return { status: 200, body: buildMeta(await deps.syncRuns.lastSuccessAt()) };
 }
 
-/** SavedIdsDto */
+/** 저장한 항목 id 목록 JSON. */
 export interface SavedIdsDto {
-  ids: string[]; // ids
+  ids: string[]; // 식별자 목록
 }
 
-/** SavedListDto */
+/** 저장한 항목 목록 JSON. */
 export interface SavedListDto {
   items: NoticeSummaryDto[]; // 결과 목록
   total: number; // 전체 건수

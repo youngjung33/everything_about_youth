@@ -24,7 +24,7 @@ export const RATE_LIMITS = {
 
 /** rate-limit 윈도를 적용할 HTTP 메서드·경로 패턴. */
 export interface RateLimitTarget {
-  policy: RateLimitPolicy; // policy
+  policy: RateLimitPolicy; // 앱 정책
   /** 정책 안에서 구분하는 키 (`device:…` 또는 `ip:…`) */
   key: string; // 정책 안에서 구분하는 키 (`device:…` 또는 `ip:…`)
 }

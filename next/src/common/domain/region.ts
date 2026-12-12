@@ -23,7 +23,7 @@ export type Sido = (typeof SIDO_LIST)[number];
 
 /** 시·도·시·군·구 한 쌍. */
 export interface Region {
-  sido: Sido; // sido
+  sido: Sido; // 시·도
   /** 시군구 (예: "강남구", "수원시") */
   sigungu: string | null; // 시군구 (예: "강남구", "수원시")
 }

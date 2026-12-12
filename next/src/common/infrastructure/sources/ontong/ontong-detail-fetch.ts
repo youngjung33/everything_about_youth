@@ -14,11 +14,11 @@ const DETAIL_PATH = "/opi/youthPlcyDetail.do";
 
 /** 온통 상세 HTML 수집 옵션. */
 export interface OntongDetailFetchOptions {
-  apiKey: string; // apiKey
-  baseUrl?: string; // baseUrl
-  getText: (url: string) => Promise<string>; // getText
-  signal?: AbortSignal; // signal
-  delayMs?: number; // delayMs
+  apiKey: string; // API 키
+  baseUrl?: string; // 기본 URL
+  getText: (url: string) => Promise<string>; // 텍스트 조회
+  signal?: AbortSignal; // 중단 신호
+  delayMs?: number; // 대기(ms)
   logger?: Logger; // 로거
 }
 

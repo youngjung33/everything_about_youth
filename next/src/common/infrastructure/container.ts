@@ -10,19 +10,19 @@ import type { SqliteConnection } from "./persistence/sqlite/client";
  * 2차: `persistence.driver === "supabase"` 일 때 Postgres 는 각 섹션 `infrastructure/create-repositories.ts` 등에서 선택한다.
  */
 export interface CommonContainer {
-  config: AppConfig; // config
+  config: AppConfig; // 설정
   clock: Clock; // 시계
   logger: Logger; // 로거
-  persistence: AppPersistence; // persistence
-  close(): void; // close
+  persistence: AppPersistence; // 저장소 묶음
+  close(): void; // DB 연결을 닫는다
 }
 
 /** DI 컨테이너 테스트용 override. */
 export interface CommonOverrides {
-  config?: Partial<AppConfig>; // config
+  config?: Partial<AppConfig>; // 설정
   logger?: Logger; // 로거
   clock?: Clock; // 시계
-  persistence?: AppPersistence; // persistence
+  persistence?: AppPersistence; // 저장소 묶음
 }
 
 /** 공통 인프라(root) 컨테이너 조립. */

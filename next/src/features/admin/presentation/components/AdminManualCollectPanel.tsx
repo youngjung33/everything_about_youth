@@ -9,7 +9,7 @@ import {
 } from "../admin-manual-collect";
 
 interface SyncBody {
-  results?: Array<{ source: string; status: string; inserted: number; updated: number; error?: string }>;
+  results?: Array<{ source: string; status: string; inserted: number; updated: number; error?: string }>; // 결과 목록
   error?: { message?: string }; // 통합 오류
 }
 

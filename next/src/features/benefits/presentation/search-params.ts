@@ -7,11 +7,11 @@ import { SIDO_LIST, type Sido } from "@/common/domain/region";
 import type { ProgramSort } from "@/features/benefits/application/ports/program-repository";
 import type { ProgramFilters } from "@/features/benefits/application/use-cases/search-programs";
 
-/** RawSearchParams */
+/** URL 검색 파라미터 원본. */
 export type RawSearchParams = Record<string, string | string[] | undefined>;
 
 /**
- * URL '내 조건' 파라미터 키 (localStorage 저장 대상)
+ * API·앱이 보내는 '내 조건' 파라미터 키
  * residence: 거주 시도 (benefits 지역 한정 정책용)
  */
 export const PROFILE_KEYS = [
@@ -32,6 +32,7 @@ export const PROFILE_KEYS = [
 /** 금액 입력 상한(만원) */
 const MAX_MONTHLY_INCOME_MAN = 100_000;
 const MAX_ASSET_MAN = 10_000_000;
+/** 자격 판정 필터 값. */
 export const VERDICTS: EligibilityVerdict[] = ["eligible", "check", "ineligible"];
 
 /** 파싱된 목록 쿼리 */
@@ -40,16 +41,16 @@ export interface ParsedSearch {
   sort: ProgramSort; // 정렬 기준
   page: number; // 현재 페이지
   profile: ApplicantProfile; // 신청자 프로필
-  hasProfile: boolean; // hasProfile
+  hasProfile: boolean; // 내 조건 입력 여부
   verdicts: EligibilityVerdict[]; // 자격 판정 필터
   /** 폼에 다시 채울 값 */
-  form: {
+  form: { // 폼 값
     sidos: Sido[]; // 시·도 필터
     sigungu: string; // 시·군·구 필터
     categoryIds: CategoryId[]; // 카테고리 필터
     tags: string[]; // 태그 필터
     statuses: ProgramStatus[]; // 상태 필터
-    q: string; // q
+    q: string; // 검색어
   };
 }
 

@@ -15,10 +15,10 @@ const MAX_PAGES = 30; // 안전 상한
 
 /** 온통청년 소스 옵션 */
 export interface OntongSourceOptions {
-  apiKey?: string; // apiKey
+  apiKey?: string; // API 키
   logger?: Logger; // 로거
-  getText?: (url: string) => Promise<string>; // getText
-  delayMs?: number; // delayMs
+  getText?: (url: string) => Promise<string>; // 텍스트 조회
+  delayMs?: number; // 대기(ms)
 }
 
 function parseBody(text: string): Json {

@@ -11,7 +11,7 @@ const schema = z.object({
 
 /** 최초 관리자(bootstrap) 계정 env */
 export interface AdminBootstrapConfig {
-  loginId: string; // loginId
+  loginId: string; // 로그인 id
   password: string; // 평문(부트스트랩 insert 직전만 사용)
 }
 

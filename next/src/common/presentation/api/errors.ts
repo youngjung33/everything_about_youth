@@ -62,11 +62,11 @@ export type ErrorCode = keyof typeof ERROR_CODES;
 
 /** 클라이언트에 내려주는 통합 오류 JSON. */
 export interface ApiErrorBody {
-  error: {
+  error: { // 클라이언트에 내려주는 오류 본문
     code: ErrorCode; // 오류 코드
     message: string; // 안내 문구
-    requestId?: string; // requestId
-    details?: Record<string, unknown>; // details
+    requestId?: string; // 요청 id
+    details?: Record<string, unknown>; // 상세 목록
   };
 }
 
@@ -109,9 +109,9 @@ export function errorResponse(
   code: ErrorCode,
   options: {
     message?: string; // 안내 문구
-    requestId?: string | null; // requestId
-    details?: Record<string, unknown>; // details
-    headers?: Record<string, string>; // headers
+    requestId?: string | null; // 응답에 넣을 요청 id
+    details?: Record<string, unknown>; // 클라이언트에 내려줄 추가 정보
+    headers?: Record<string, string>; // 오류 응답에 덧붙일 헤더
   } = {},
 ): Response {
   return Response.json(buildErrorBody(code, options), {

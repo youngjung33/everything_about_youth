@@ -9,7 +9,9 @@ import { z } from "zod";
 import { ApiError } from "@/common/presentation/api/errors";
 import { adminPermissionsOverrideSchema } from "@/features/admin/presentation/admin-permissions-override-zod";
 
+/** 요청마다 최신 관리자 데이터를 반영한다(정적 캐시 없음). */
 export const dynamic = "force-dynamic";
+/** SQLite 등 네이티브 모듈을 쓰므로 Node.js 런타임. */
 export const runtime = "nodejs";
 
 const patchSchema = z.object({
@@ -20,6 +22,7 @@ const patchSchema = z.object({
   clearPermissionsOverride: z.boolean().optional(),
 });
 
+/** PATCH — 관리자 계정 수정. */
 export const PATCH = apiHandler(async (request, ctx: { params: Promise<{ loginId: string }> }) => {
   const session = await requireAdminApi(request, "account_update");
   const { loginId } = await ctx.params;

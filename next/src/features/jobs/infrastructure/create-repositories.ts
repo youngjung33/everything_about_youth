@@ -8,9 +8,9 @@ import { SqliteSyncRunRepository } from "./persistence/sqlite/sqlite-sync-run-re
 
 /** 일자리 SQLite 리포지토리. 2차 Postgres 는 이 함수만 jobs 쪽에서 분기한다. */
 export function createJobsRepositories(persistence: AppPersistence): {
-  postings: JobPostingRepository; // postings
-  savedPostings: SavedJobPostingRepository; // savedPostings
-  syncRuns: SyncRunRepository; // syncRuns
+  postings: JobPostingRepository; // 채용 공고 저장소
+  savedPostings: SavedJobPostingRepository; // 관심 공고 저장소
+  syncRuns: SyncRunRepository; // 수집 실행 이력 저장소
 } {
   const db = requireSqlite(persistence).db;
   return {

@@ -104,6 +104,7 @@ function toOverride(role: AdminRole, effective: AdminPermissions): AdminPermissi
   return Object.keys(o).length ? o : null;
 }
 
+/** 계정 권한 덮어쓰기 편집기. */
 export function AdminPermissionsEditor(props: {
   role: AdminRole;
   actorPermissions: AdminPermissions;

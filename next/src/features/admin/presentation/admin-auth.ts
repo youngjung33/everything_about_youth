@@ -56,6 +56,7 @@ export function mapAdminLoginError(e: unknown): never {
   throw e;
 }
 
+/** 계정 관리 오류를 API 오류로 바꾼다. */
 export function mapAdminAccountError(e: unknown): never {
   if (e instanceof AdminAccountError) {
     switch (e.reason) {

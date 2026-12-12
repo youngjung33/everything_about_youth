@@ -56,6 +56,7 @@ export const OPERATOR_API_PATHS: readonly string[] = [
 /** 브라우저 관리자 패널 전용 API (앱 JWT 대신 쿠키 세션). */
 export const ADMIN_API_PREFIX = `${apiPath("/admin")}/`;
 
+/** 관리자 쿠키 세션을 쓰는 API 인지. 앱 JWT 검사에서 제외한다. */
 export function isAdminApiPath(pathname: string): boolean {
   return pathname === apiPath("/admin/login") || pathname.startsWith(ADMIN_API_PREFIX);
 }

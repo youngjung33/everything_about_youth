@@ -29,6 +29,7 @@ import { regionLabel } from "../region-label";
  * 금액은 원, 면적은 ㎡, 날짜는 YYYY-MM-DD(KST 기준) 이다.
  */
 
+/** 내 조건 판정 JSON. */
 export interface EligibilityDto {
   verdict: string; // 판정 코드
   verdictLabel: string; // 판정 한글 라벨
@@ -36,61 +37,61 @@ export interface EligibilityDto {
   notes: string[]; // 추가 안내
 }
 
-/** API JSON: RegionDto. */
+/** 지역 JSON. */
 export interface RegionDto {
   sido: string; // 시·도
   sigungu: string | null; // 시·군·구
 }
 
-/** API JSON: NoticeSummaryDto. */
+/** 임대주택 목록 한 건 JSON. */
 export interface NoticeSummaryDto {
-  id: string; // id
-  title: string; // 제목
-  organization: string; // 기관
-  supplyType: string; // supplyType
-  supplyTypeLabel: string; // supplyTypeLabel
-  housingTypes: string[]; // housingTypes
-  housingTypeLabels: string[]; // housingTypeLabels
+  id: string; // 내부 id
+  title: string; // 공고 제목
+  organization: string; // 운영·주관 기관
+  supplyType: string; // 공급 유형
+  supplyTypeLabel: string; // 공급 유형 라벨
+  housingTypes: string[]; // 주택 유형 목록
+  housingTypeLabels: string[]; // 주택 유형 라벨 표
   status: string; // 상태 코드
   statusLabel: string; // 상태 한글
   /** "D-3", "오늘 마감", "D-5 시작", "마감" 등. 없으면 null */
-  dday: string | null; // D-day
-  regions: RegionDto[]; // regions
+  dday: string | null; // 마감·시작까지 남은 날 표시
+  regions: RegionDto[]; // 지역 목록
   regionLabel: string; // 지역 요약
   applicationStart: string | null; // 접수 시작
   applicationEnd: string | null; // 접수 종료
   announcementDate: string | null; // 공고일
-  totalHouseholds: number | null; // totalHouseholds
-  minDeposit: number | null; // minDeposit
-  minMonthlyRent: number | null; // minMonthlyRent
-  minAreaM2: number | null; // minAreaM2
-  maxAreaM2: number | null; // maxAreaM2
-  url: string | null; // URL
+  totalHouseholds: number | null; // 전체 공급 세대
+  minDeposit: number | null; // 최소 보증금(원)
+  minMonthlyRent: number | null; // 최소 월세(원)
+  minAreaM2: number | null; // 최소 면적(㎡)
+  maxAreaM2: number | null; // 최대 면적(㎡)
+  url: string | null; // 기관 안내 주소. 없으면 null
   sourceLabels: string[]; // 출처 라벨
   /** 수집 발췌 본문. 목록·상세 공통 (benefits `summary` 와 동형) */
-  eligibilityText: string | null; // eligibilityText
+  eligibilityText: string | null; // 자격·신청 안내 발췌
   /** '내 조건'을 보냈을 때만 값이 있다 */
   eligibility: EligibilityDto | null; // 참고 판정
 }
 
-/** API JSON: UnitTypeDto. */
+/** 세대유형 JSON. */
 export interface UnitTypeDto {
-  name: string | null; // name
-  exclusiveAreaM2: number | null; // exclusiveAreaM2
-  households: number | null; // households
-  deposit: number | null; // deposit
-  monthlyRent: number | null; // monthlyRent
+  name: string | null; // 세대 유형 이름
+  exclusiveAreaM2: number | null; // 전용면적(㎡)
+  households: number | null; // 세대 수
+  deposit: number | null; // 보증금 또는 분양가(원)
+  monthlyRent: number | null; // 월 임대료(원)
 }
 
 /** 단지·주택형 묶음 */
 export interface ComplexDto {
-  name: string | null; // name
-  address: string | null; // address
-  region: RegionDto | null; // region
-  housingType: string; // housingType
-  housingTypeLabel: string; // housingTypeLabel
-  households: number | null; // households
-  units: UnitTypeDto[]; // units
+  name: string | null; // 단지 이름
+  address: string | null; // 단지 주소
+  region: RegionDto | null; // 단지 지역
+  housingType: string; // 주택 유형
+  housingTypeLabel: string; // 주택 유형 라벨
+  households: number | null; // 세대 수
+  units: UnitTypeDto[]; // 세대 유형 목록
 }
 
 /** 수집 출처 한 건 */
@@ -98,33 +99,34 @@ export interface NoticeSourceDto {
   source: string; // 소스 id
   sourceLabel: string; // 소스 한글
   externalId: string; // 외부 id
-  url: string | null; // URL
+  url: string | null; // 원본 안내 주소. 없으면 null
   fetchedAt: string; // 수집 시각
 }
 
+/** 임대주택 공고 상세 JSON. */
 export interface NoticeDetailDto extends NoticeSummaryDto {
-  winnerAnnouncementDate: string | null; // winnerAnnouncementDate
-  complexes: ComplexDto[]; // complexes
-  sources: NoticeSourceDto[]; // 출처
+  winnerAnnouncementDate: string | null; // 당첨자 발표일
+  complexes: ComplexDto[]; // 단지 목록
+  sources: NoticeSourceDto[]; // 수집 출처 목록
   /** 접수 마감일을 Google 캘린더에 넣는 주소. 마감일이 없으면 null */
   googleCalendarUrl: string | null; // 캘린더 URL
 }
 
-/** API JSON: NoticeListDto. */
+/** 임대주택 목록 JSON. */
 export interface NoticeListDto {
-  items: NoticeSummaryDto[]; // 항목
-  total: number; // 총 건수
-  page: number; // 페이지
-  pageSize: number; // pageSize
-  totalPages: number; // 총 페이지
+  items: NoticeSummaryDto[]; // 현재 페이지 항목
+  total: number; // 필터 적용 후 전체 건수
+  page: number; // 현재 페이지(1부터)
+  pageSize: number; // 페이지 크기
+  totalPages: number; // 전체 페이지 수
   /** 서버(KST) 기준 오늘 */
-  today: string; // 기준일
+  today: string; // 상태 계산 기준일(KST)
 }
 
-/** API JSON: OptionDto. */
+/** 필터 선택지 JSON. */
 export interface OptionDto {
-  value: string; // 코드
-  label: string; // 한글
+  value: string; // 선택지 코드
+  label: string; // 선택지 한글
 }
 
 /** 자격 판정에 쓰는 기준표(참고용). 앱이 입력 화면에서 소득 수준을 안내할 때 쓴다. */
@@ -135,20 +137,20 @@ export interface EligibilityStandardsDto {
   /** 전년도 도시근로자 가구원수별 월평균소득 100% (원). 인덱스 0 = 1인 가구 */
   urbanWorkerIncome: number[]; // 월소득 표
   /** 기준 중위소득 100% (원). 인덱스 0 = 1인 가구 */
-  medianIncome: number[]; // medianIncome
+  medianIncome: number[]; // 기준 중위소득
 }
 
-/** API JSON: HousingMetaDto. */
+/** 임대주택 메타 JSON. */
 export interface HousingMetaDto {
   /** 공고 데이터가 마지막으로 갱신된(수집에 성공한) 시각. ISO 8601 UTC. 한 번도 수집하지 않았으면 null */
   dataUpdatedAt: string | null; // 수집 시각
-  supplyTypes: OptionDto[]; // supplyTypes
-  housingTypes: OptionDto[]; // housingTypes
-  statuses: OptionDto[]; // 상태 목록
-  verdicts: OptionDto[]; // 판정 목록
-  sorts: OptionDto[]; // 정렬 목록
-  sidos: string[]; // 시도 목록
-  standards: EligibilityStandardsDto; // 기준표
+  supplyTypes: OptionDto[]; // 공급 유형 목록
+  housingTypes: OptionDto[]; // 주택 유형 목록
+  statuses: OptionDto[]; // 상태 필터 선택지
+  verdicts: OptionDto[]; // 판정 필터 선택지
+  sorts: OptionDto[]; // 정렬 선택지
+  sidos: string[]; // 시·도 필터 목록
+  standards: EligibilityStandardsDto; // 자격 판정 기준표
 }
 
 /** 판정 DTO 변환. */
@@ -267,3 +269,4 @@ export function buildMeta(dataUpdatedAt: string | null = null): HousingMetaDto {
     },
   };
 }
+

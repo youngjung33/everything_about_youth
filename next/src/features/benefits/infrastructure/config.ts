@@ -19,7 +19,7 @@ export interface BenefitsConfig {
   enabledSources: SourceId[]; // 비어 있으면 등록된 모든 소스
   /** 자동 수집 간격(분). 0 이면 끔 */
   syncIntervalMinutes: number; // 자동 수집 간격(분). 0 이면 끔
-  ontongApiKey?: string; // ontongApiKey
+  ontongApiKey?: string; // 온통청년 API 키
 }
 
 /** 환경 변수에서 설정 로드 */

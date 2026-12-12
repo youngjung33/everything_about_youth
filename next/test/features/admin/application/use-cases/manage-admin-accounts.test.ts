@@ -146,7 +146,7 @@ describe("UpdateAdminAccount", () => {
     const conn = openSqlite(":memory:");
     runMigrations(conn.db);
     const { accounts } = createAdminRepositories(conn.db, systemClock);
-    await ensureBootstrapAdmin(accounts, "t");
+    await ensureBootstrapAdmin(accounts, "t", { loginId: "ADMIN", password: "123456" });
     const root = (await accounts.list())[0]!;
     await insertTestAdmin(accounts, "sup2", "super");
     const update = new UpdateAdminAccount(accounts);

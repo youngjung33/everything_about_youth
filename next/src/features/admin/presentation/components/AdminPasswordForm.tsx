@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ADMIN_API_PASSWORD } from "../routes";
 
+/** 본인 비밀번호 변경 폼. */
 export function AdminPasswordForm() {
   const [currentPassword, setCurrent] = useState("");
   const [newPassword, setNew] = useState("");

@@ -1,13 +1,15 @@
 import { verifyAdminPassword } from "../../domain/password";
 import type { AdminRole } from "../../domain/role";
 import { AdminAuthError } from "../admin-errors";
-import type { AdminAccountRepository, AdminSessionRepository } from "../../infrastructure/persistence/sqlite/admin-repositories";
+import type { AdminAccountRepository } from "../ports/admin-account-repository";
+import type { AdminSessionRepository } from "../ports/admin-session-repository";
 
+/** 관리자 로그인 성공 결과. 쿠키에 심을 세션 정보다. */
 export interface AdminLoginResult {
-  sessionId: string; // sid
-  loginId: string; // loginId
-  role: AdminRole; // role
-  expiresAt: string; // ISO
+  sessionId: string; // 세션 id
+  loginId: string; // 로그인한 계정 id
+  role: AdminRole; // 등급
+  expiresAt: string; // 만료 시각(ISO)
 }
 
 /** ID·비밀번호로 관리자 세션을 연다. */

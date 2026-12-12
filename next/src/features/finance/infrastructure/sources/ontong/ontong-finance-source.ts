@@ -12,12 +12,12 @@ const LIST_PATH = "/opi/youthPlcyList.do";
 const PAGE_SIZE = 100;
 const MAX_PAGES = 30; // 상한 페이지(과도한 호출 방지)
 
-/** OntongFinanceSourceOptions */
+/** 온통청년 주거·자금 수집 옵션. */
 export interface OntongFinanceSourceOptions {
-  apiKey?: string; // apiKey
+  apiKey?: string; // API 키
   logger?: Logger; // 로거
-  getText?: (url: string) => Promise<string>; // getText
-  delayMs?: number; // delayMs
+  getText?: (url: string) => Promise<string>; // 텍스트 조회
+  delayMs?: number; // 대기(ms)
 }
 
 /** 온통청년 응답 본문을 JSON 으로 파싱 */

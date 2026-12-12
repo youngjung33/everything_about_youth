@@ -1,13 +1,13 @@
 import type { HireTypeId } from "../enums";
 import { YOUTH_MAX_AGE, YOUTH_MIN_AGE } from "./standards";
 
-/** 도메인 interface: HireTypeRule. */
+/** 채용 유형별 자격 규칙. */
 export interface HireTypeRule {
-  minAge?: number; // minAge
-  maxAge?: number; // maxAge
-  requiresYouth?: boolean; // requiresYouth
-  requiresResidenceMatch?: boolean; // requiresResidenceMatch
-  alwaysCheck?: string; // alwaysCheck
+  minAge?: number; // 최소 나이
+  maxAge?: number; // 최대 나이
+  requiresYouth?: boolean; // 청년 필수 여부
+  requiresResidenceMatch?: boolean; // 거주 지역 일치 필요 여부
+  alwaysCheck?: string; // 항상 확인할 안내
 }
 
 /** 공고 유형별 참고용 자격 기준 */

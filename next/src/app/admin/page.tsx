@@ -6,6 +6,7 @@ import { ADMIN_ROLE_LABELS } from "@/features/admin/domain/role";
 import { buildAdminSidebarSections } from "@/features/admin/presentation/admin-sidebar-nav";
 import { ADMIN_COLLECT_PATH, ADMIN_FEATURES_PATH } from "@/features/admin/presentation/routes";
 
+/** 요청마다 최신 관리자 화면을 연다(정적 캐시 없음). */
 export const dynamic = "force-dynamic";
 
 /** 관리자 홈(대시보드) */

@@ -1,6 +1,6 @@
 import { hashAdminPassword, verifyAdminPassword, WeakPasswordError } from "../../domain/password";
 import { AdminAccountError, AdminAuthError } from "../admin-errors";
-import type { AdminAccountRepository } from "../../infrastructure/persistence/sqlite/admin-repositories";
+import type { AdminAccountRepository } from "../ports/admin-account-repository";
 
 /** 본인 비밀번호 변경. */
 export class ChangeAdminPassword {

@@ -27,11 +27,11 @@ export interface SsoConfig {
   /** 로그인 업체가 돌아올 서버의 바깥 주소. 없으면 요청의 origin 을 쓴다. */
   publicBaseUrl: string | null; // 로그인 업체가 돌아올 서버의 바깥 주소. 없으면 요청의 origin 을 쓴다
   redirects: RedirectRules; // redirect 허용 규칙
-  providers: {
-    google?: { clientId: string; clientSecret: string }; // google
-    apple?: { clientId: string; teamId: string; keyId: string; privateKey: string }; // apple
-    naver?: { clientId: string; clientSecret: string }; // naver
-    kakao?: { clientId: string; clientSecret: string | null }; // kakao
+  providers: { // 로그인 업체
+    google?: { clientId: string; clientSecret: string }; // Google 로그인 설정
+    apple?: { clientId: string; teamId: string; keyId: string; privateKey: string }; // Apple 로그인 설정
+    naver?: { clientId: string; clientSecret: string }; // 네이버 로그인 설정
+    kakao?: { clientId: string; clientSecret: string | null }; // 카카오 로그인 설정
   };
   /** 일부만 적힌 설정처럼, 조용히 넘기면 안 되는 문제. 해당 업체는 꺼진다. */
   problems: string[]; // 일부만 적힌 설정처럼, 조용히 넘기면 안 되는 문제. 해당 업체는 꺼진다

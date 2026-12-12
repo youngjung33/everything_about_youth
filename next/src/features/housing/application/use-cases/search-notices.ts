@@ -23,7 +23,7 @@ export interface SearchNoticesInput {
 /** 목록·상세 한 행 */
 export interface NoticeListItem {
   notice: Notice; // 공고
-  status: NoticeStatus; // 상태
+  status: NoticeStatus; // 접수 상태
   eligibility: EligibilityResult | null; // 자격 판정 결과
 }
 
@@ -86,3 +86,4 @@ export class SearchNotices {
     };
   }
 }
+

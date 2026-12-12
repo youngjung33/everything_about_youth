@@ -16,24 +16,24 @@ import { Work24Source } from "./sources/work24/work24-source";
 
 /** 일자리 섹션에 주입되는 유스케이스·저장소 묶음 */
 export interface JobsContainer {
-  config: JobsConfig; // config
+  config: JobsConfig; // 설정
   clock: Clock; // 시계
   logger: Logger; // 로거
-  postings: JobPostingRepository; // postings
-  savedPostings: SavedJobPostingRepository; // savedPostings
-  syncRuns: SyncRunRepository; // syncRuns
+  postings: JobPostingRepository; // 채용 저장소
+  savedPostings: SavedJobPostingRepository; // 관심 채용 저장소
+  syncRuns: SyncRunRepository; // 수집 실행 저장소
   /** 등록된 모든 소스 (활성 여부와 무관) */
   allSources: JobPostingSourcePort[]; // 등록된 모든 소스 (활성 여부와 무관)
-  searchPostings: SearchJobPostings; // searchPostings
-  getJobPostingDetail: GetJobPostingDetail; // getJobPostingDetail
-  evaluateEligibility: EvaluateEligibility; // evaluateEligibility
-  manageSavedPostings: ManageSavedJobPostings; // manageSavedPostings
-  syncPostings: SyncJobPostingsFromSource; // syncPostings
+  searchPostings: SearchJobPostings; // 채용 검색 유스케이스
+  getJobPostingDetail: GetJobPostingDetail; // 채용 상세 유스케이스
+  evaluateEligibility: EvaluateEligibility; // 자격 판정 유스케이스
+  manageSavedPostings: ManageSavedJobPostings; // 관심 채용 유스케이스
+  syncPostings: SyncJobPostingsFromSource; // 채용 수집 유스케이스
 }
 
-/** JobsOverrides */
+/** 일자리 테스트·로컬 설정 덮어쓰기. */
 export interface JobsOverrides {
-  config?: Partial<JobsConfig>; // config
+  config?: Partial<JobsConfig>; // 설정
 }
 
 /** 일자리 섹션의 의존성 조립 지점. 공통 의존성은 CommonContainer 에서 받는다. */

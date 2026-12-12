@@ -12,7 +12,7 @@ export interface SchemeSearchQuery {
   today: IsoDate; // 상태 계산 기준일
   sidos?: Sido[]; // 시·도 필터
   sigungu?: string; // 시·군·구 필터
-  productTypeIds?: ProductTypeId[]; // productTypeIds
+  productTypeIds?: ProductTypeId[]; // 제도 유형 목록
   tags?: string[]; // 태그 필터
   /** 비어 있으면 신청중+신청예정 */
   statuses?: SchemeStatus[]; // 비어 있으면 신청중+신청예정

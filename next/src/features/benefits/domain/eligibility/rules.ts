@@ -1,17 +1,17 @@
 import type { CategoryId } from "../enums";
 import { YOUTH_MAX_AGE, YOUTH_MIN_AGE } from "./standards";
 
-/** 도메인 interface: CategoryRule. */
+/** 혜택 분류별 자격 규칙. */
 export interface CategoryRule {
-  minAge?: number; // minAge
-  maxAge?: number; // maxAge
+  minAge?: number; // 최소 나이
+  maxAge?: number; // 최대 나이
   /** 청년(19~39) 대상 여부 */
-  requiresYouth?: boolean; // requiresYouth
+  requiresYouth?: boolean; // 청년 필수 여부
   /** 거주 지역이 정책 지역과 같아야 하는지(미입력 시 확인 필요) */
-  requiresResidenceMatch?: boolean; // requiresResidenceMatch
+  requiresResidenceMatch?: boolean; // 거주 지역 일치 필요 여부
   /** 도시근로자 월평균소득 대비 상한(%). 없으면 소득 검증 안 함 */
-  incomePercent?: number; // incomePercent
-  alwaysCheck?: string; // alwaysCheck
+  incomePercent?: number; // 소득 비율(%)
+  alwaysCheck?: string; // 항상 확인할 안내
 }
 
 /** 분야별 일반적인 청년 정책 기준(참고용). */

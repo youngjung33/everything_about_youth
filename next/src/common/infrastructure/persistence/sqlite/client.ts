@@ -9,9 +9,9 @@ export type SqliteDb = BetterSQLite3Database;
 
 /** better-sqlite3 연결·마이그레이션. */
 export interface SqliteConnection {
-  db: SqliteDb; // db
-  raw: Database.Database; // raw
-  close(): void; // close
+  db: SqliteDb; // DB 연결
+  raw: Database.Database; // better-sqlite3 원본 핸들
+  close(): void; // DB 연결을 닫는다
 }
 
 /** 모든 섹션의 마이그레이션이 하나의 폴더(drizzle/)에 순서대로 쌓인다. */
@@ -33,4 +33,5 @@ export function openSqlite(filePath: string): SqliteConnection {
 export function runMigrations(db: SqliteDb, folder: string = MIGRATIONS_FOLDER): void {
   migrate(db, { migrationsFolder: folder }); // migrate
 }
+
 

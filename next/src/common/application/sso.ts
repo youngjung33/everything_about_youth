@@ -13,6 +13,7 @@
  * 다른 앱이 티켓을 가로채도 verifier 가 없어서 쓸 수 없다.
  */
 
+/** 허용 SSO 제공자 id 목록. */
 export const SSO_PROVIDER_IDS = ["google", "apple", "naver", "kakao"] as const;
 /** 허용 SSO 제공자 id. */
 export type SsoProviderId = (typeof SSO_PROVIDER_IDS)[number];
@@ -37,7 +38,7 @@ export interface SsoProfile {
 
 /** 로그인 업체 하나. 설정(키)이 있는 업체만 만들어져서 [SsoProviders] 에 들어간다. */
 export interface SsoProvider {
-  readonly id: SsoProviderId;
+  readonly id: SsoProviderId; // SSO 업체 id
   /** 사용자가 로그인할 주소. `redirectUri` 는 업체가 로그인 뒤에 돌아올 서버 주소다. */
   authorizationUrl(input: { state: string; nonce: string; redirectUri: string }): string; // 사용자가 로그인할 주소. `redirectUri` 는 업체가 로그인 뒤에 돌아올 서버 주소다
   /** 인가 코드를 업체와 교환해 사용자를 확인한다. 실패하면 던진다. */
@@ -158,4 +159,5 @@ export async function sha256Base64Url(text: string): Promise<string> {
 export function randomToken(): string {
   return base64Url(crypto.getRandomValues(new Uint8Array(32)));
 }
+
 

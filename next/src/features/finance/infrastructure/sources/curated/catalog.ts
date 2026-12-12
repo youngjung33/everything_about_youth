@@ -2,15 +2,15 @@ import type { IsoDate } from "@/common/domain/date";
 import type { ProductTypeId } from "@/features/finance/domain/enums";
 import type { FinanceSchemeDraft } from "@/features/finance/domain/scheme";
 
-/** CuratedCatalogEntry */
+/** 큐레이션 목록 한 줄. */
 export interface CuratedCatalogEntry {
-  slug: string; // slug
-  title: string; // title
-  organization: string; // organization
-  productTypeId: ProductTypeId; // productTypeId
+  slug: string; // 경로용 이름
+  title: string; // 대표 항목 제목
+  organization: string; // 운영·주관 기관
+  productTypeId: ProductTypeId; // 제도 유형 id
   tags: string[]; // 태그 필터
-  summary: string; // summary
-  url: string; // url
+  summary: string; // 요약
+  url: string; // 기관 안내 주소. 없으면 null
   applicationStart?: IsoDate | null; // 알려진 접수 시작. 없으면 상시
   applicationEnd?: IsoDate | null; // 알려진 접수 마감. 없으면 상시
 }
@@ -116,7 +116,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
   },
 ];
 
-/** curatedDrafts 함수 */
+/** 큐레이션 표를 수집 초안으로 바꾼다. */
 export function curatedDrafts(fetchedAt: string): FinanceSchemeDraft[] {
   return CURATED_CATALOG.map((e) => {
     const window = curatedApplicationWindow(e);
@@ -139,3 +139,4 @@ export function curatedDrafts(fetchedAt: string): FinanceSchemeDraft[] {
     };
   });
 }
+

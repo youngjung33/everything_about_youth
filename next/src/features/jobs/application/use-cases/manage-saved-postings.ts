@@ -7,7 +7,7 @@ import type { JobPostingRepository } from "../ports/posting-repository";
 import type { SavedJobPostingRepository } from "../ports/saved-posting-repository";
 import type { PostingListItem } from "./search-job-postings";
 
-/** MAX_SAVED_POSTINGS */
+/** 회원 한 명이 저장할 수 있는 관심 채용 수. 남용과 목록 조회 부담을 막는다. */
 export const MAX_SAVED_POSTINGS = 100;
 
 /** 저장 시도 결과 */

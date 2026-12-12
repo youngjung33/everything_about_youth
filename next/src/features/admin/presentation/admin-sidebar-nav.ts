@@ -1,9 +1,11 @@
-import { ADMIN_ACCOUNTS_PATH, ADMIN_BASE, ADMIN_COLLECT_PATH, ADMIN_FEATURES_PATH, ADMIN_PASSWORD_PATH } from "./routes";
-import { HOUSING_SYNC_ADMIN_PATH } from "@/features/housing/presentation/routes";
-import { BENEFITS_SYNC_ADMIN_PATH } from "@/features/benefits/presentation/routes";
-import { FINANCE_SYNC_ADMIN_PATH } from "@/features/finance/presentation/routes";
-import { JOBS_SYNC_ADMIN_PATH } from "@/features/jobs/presentation/routes";
-import { LIVING_SYNC_ADMIN_PATH } from "@/features/living/presentation/routes";
+import {
+  ADMIN_ACCOUNTS_PATH,
+  ADMIN_BASE,
+  ADMIN_COLLECT_PATH,
+  ADMIN_FEATURES_PATH,
+  ADMIN_PASSWORD_PATH,
+  ADMIN_SECTION_SYNC_ADMIN_PATHS,
+} from "./routes";
 import type { AdminPermissions } from "../domain/permissions";
 import {
   canOpenAccountsPage,
@@ -27,11 +29,11 @@ export interface AdminSidebarSection {
 }
 
 const SYNC_NAV: { section: AdminSyncSection; href: string; label: string }[] = [
-  { section: "housing", href: HOUSING_SYNC_ADMIN_PATH, label: "임대주택" },
-  { section: "benefits", href: BENEFITS_SYNC_ADMIN_PATH, label: "청년 혜택" },
-  { section: "finance", href: FINANCE_SYNC_ADMIN_PATH, label: "주거·자금" },
-  { section: "jobs", href: JOBS_SYNC_ADMIN_PATH, label: "일자리" },
-  { section: "living", href: LIVING_SYNC_ADMIN_PATH, label: "이사·생활" },
+  { section: "housing", href: ADMIN_SECTION_SYNC_ADMIN_PATHS.housing, label: "임대주택" },
+  { section: "benefits", href: ADMIN_SECTION_SYNC_ADMIN_PATHS.benefits, label: "청년 혜택" },
+  { section: "finance", href: ADMIN_SECTION_SYNC_ADMIN_PATHS.finance, label: "주거·자금" },
+  { section: "jobs", href: ADMIN_SECTION_SYNC_ADMIN_PATHS.jobs, label: "일자리" },
+  { section: "living", href: ADMIN_SECTION_SYNC_ADMIN_PATHS.living, label: "이사·생활" },
 ];
 
 /** 사이드바에 최고 관리자 수동 수집·서비스 켜기 링크를 넣을지 */
@@ -42,7 +44,7 @@ export interface AdminSidebarOptions {
 
 /**
  * 권한에 따라 사이드바에 보일 섹션·링크를 만든다.
- * (일반 SaaS 어드민처럼 왼쪽 고정 네비, 워크플로 단위 그룹)
+ * 왼쪽 고정 네비, 워크플로 단위 그룹.
  */
 export function buildAdminSidebarSections(
   permissions: AdminPermissions,

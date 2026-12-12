@@ -4,12 +4,12 @@
  */
 import { buildCalendarEventDetails } from "@/common/domain/calendar-event-details";
 
-/** Google 캘린더 마감 일정 추가 URL */
+/** 마감일을 Google 캘린더에 넣는 주소. */
 export function googleCalendarDeadlineUrl(input: {
-  title: string; // title
-  applicationEnd: string | null; // applicationEnd
-  summary?: string | null; // summary
-  url: string | null; // url
+  title: string; // 일정 제목에 넣을 정책명
+  applicationEnd: string | null; // 신청 마감일 YYYY-MM-DD. 없으면 링크를 만들지 않는다
+  summary?: string | null; // 캘린더 본문에 넣을 정책 요약
+  url: string | null; // 기관 안내 주소
 }): string | null {
   const ymd = compactYmd(input.applicationEnd);
   if (!ymd) return null;
@@ -24,14 +24,14 @@ export function googleCalendarDeadlineUrl(input: {
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
-/** 신청 마감 ICS 파일 본문 */
+/** 캘린더 앱이 여는 ICS (하루 종일, 아시아/서울). 신청 마감일이 없으면 null */
 export function deadlineIcs(input: {
-  programId: string; // programId
-  title: string; // title
-  applicationEnd: string | null; // applicationEnd
-  summary?: string | null; // summary
-  url: string | null; // url
-  now: Date; // now
+  programId: string; // ICS UID 에 넣을 정책 id
+  title: string; // 일정 제목에 넣을 정책명
+  applicationEnd: string | null; // 신청 마감일 YYYY-MM-DD. 없으면 ICS 를 만들지 않는다
+  summary?: string | null; // 캘린더 본문에 넣을 정책 요약
+  url: string | null; // 기관 안내 주소
+  now: Date; // ICS DTSTAMP 시각
 }): string | null {
   const ymd = compactYmd(input.applicationEnd);
   if (!ymd) return null;
@@ -61,13 +61,13 @@ export function deadlineIcs(input: {
   return `${lines.join("\r\n")}\r\n`;
 }
 
-/** 도메인 function: compactYmd. */
+/** YYYY-MM-DD 를 ICS 날짜 YYYYMMDD 로 바꾼다. */
 function compactYmd(isoDate: string | null): string | null {
   if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
   return isoDate.replaceAll("-", "");
 }
 
-/** 도메인 function: nextYmd. */
+/** 다음 날 YYYY-MM-DD. */
 function nextYmd(isoDate: string): string | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
   if (!match) return null;
@@ -78,13 +78,13 @@ function nextYmd(isoDate: string): string | null {
   return `${y}${m}${d}`;
 }
 
-/** 도메인 function: compactStamp. */
+/** 시각을 ICS 타임스탬프로 바꾼다. */
 function compactStamp(now: Date): string {
   const iso = now.toISOString().replace(/[-:]/g, "");
   return `${iso.slice(0, 8)}T${iso.slice(9, 15)}Z`;
 }
 
-/** 도메인 function: icsEscape. */
+/** ICS 본문 특수문자를 이스케이프한다. */
 function icsEscape(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
 }

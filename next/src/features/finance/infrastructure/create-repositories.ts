@@ -8,9 +8,9 @@ import { SqliteSyncRunRepository } from "./persistence/sqlite/sqlite-sync-run-re
 
 /** 금융·자금 SQLite 리포지토리. 2차 Postgres 는 이 함수만 finance 쪽에서 분기한다. */
 export function createFinanceRepositories(persistence: AppPersistence): {
-  schemes: SchemeRepository; // schemes
-  savedSchemes: SavedSchemeRepository; // savedSchemes
-  syncRuns: SyncRunRepository; // syncRuns
+  schemes: SchemeRepository; // 제도 저장소
+  savedSchemes: SavedSchemeRepository; // 관심 제도 저장소
+  syncRuns: SyncRunRepository; // 수집 실행 이력 저장소
 } {
   const db = requireSqlite(persistence).db;
   return {

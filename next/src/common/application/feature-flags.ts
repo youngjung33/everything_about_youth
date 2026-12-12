@@ -2,7 +2,7 @@ import type { Clock, Logger } from "./system";
 
 /** 서비스(섹션) 하나의 정의. 기본값은 코드에 두고, 운영 중 바꾼 값(override)만 저장소에 둔다. */
 export interface FeatureDefinition {
-  id: string; // 식별자
+  id: string; // 기능 플래그 id
   defaultEnabled: boolean; // 기본 켜짐 여부
 }
 
@@ -15,7 +15,7 @@ export interface FeatureFlagStore {
 
 /** 기능 on/off·사용자 메시지. */
 export interface FeatureState {
-  id: string; // 식별자
+  id: string; // 기능 플래그 id
   enabled: boolean; // 켜짐 여부
   defaultEnabled: boolean; // 기본 켜짐 여부
   /** 기본값이 아니라 운영자가 바꾼 값이면 true */
@@ -86,4 +86,5 @@ export class FeatureFlags {
     }
   }
 }
+
 

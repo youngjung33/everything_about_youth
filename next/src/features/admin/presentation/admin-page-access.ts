@@ -23,18 +23,22 @@ export async function requireAdminSession(): Promise<AdminSessionView> {
   return session;
 }
 
+/** 대시보드 권한이 없으면 관리자 홈으로 보낸다. */
 export function guardDashboard(session: AdminSessionView): void {
   if (!canOpenDashboard(session.permissions)) redirect(ADMIN_BASE);
 }
 
+/** 계정 관리 권한이 없으면 관리자 홈으로 보낸다. */
 export function guardAccountsPage(session: AdminSessionView): void {
   if (!canOpenAccountsPage(session.permissions)) redirect(ADMIN_BASE);
 }
 
+/** 본인 비밀번호 화면 권한이 없으면 관리자 홈으로 보낸다. */
 export function guardPasswordSelf(session: AdminSessionView): void {
   if (!canOpenPasswordSelf(session.permissions)) redirect(ADMIN_BASE);
 }
 
+/** 해당 섹션 수집 화면 권한이 없으면 관리자 홈으로 보낸다. */
 export function guardSyncPage(session: AdminSessionView, section: AdminSyncSection): void {
   if (!canOpenSyncPage(session.permissions, section)) redirect(ADMIN_BASE);
 }

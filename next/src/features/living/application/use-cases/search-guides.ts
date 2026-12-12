@@ -22,7 +22,7 @@ export interface SearchGuidesInput {
 /** 목록·상세 한 행 */
 export interface GuideListItem {
   program: LivingGuide; // 정책
-  status: GuideStatus; // 상태
+  status: GuideStatus; // 안내 상태
   eligibility: EligibilityResult | null; // 자격 판정 결과
 }
 
@@ -83,3 +83,4 @@ export class SearchGuides {
     };
   }
 }
+

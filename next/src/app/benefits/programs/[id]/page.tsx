@@ -8,6 +8,7 @@ import { regionLabel } from "@/features/benefits/presentation/region-label";
 import { BENEFITS_BASE } from "@/features/benefits/presentation/routes";
 import { getFeatureFlags } from "@/features/registry";
 
+/** 요청마다 최신 데이터·기능 플래그를 반영한다(정적 캐시 없음). */
 export const dynamic = "force-dynamic";
 
 /** 청년 혜택 공개 상세. */

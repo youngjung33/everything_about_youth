@@ -21,6 +21,7 @@ import { regionLabel } from "../region-label";
  * 값(코드)과 한글 라벨을 함께 내려 클라이언트가 라벨 표를 복제하지 않아도 되게 한다.
  * 금액은 원, 면적은 ㎡, 날짜는 YYYY-MM-DD(KST 기준) 이다.
  */
+/** 내 조건 판정 JSON. */
 export interface EligibilityDto {
   verdict: string; // 판정 코드
   verdictLabel: string; // 판정 한글 라벨
@@ -28,30 +29,30 @@ export interface EligibilityDto {
   notes: string[]; // 추가 안내
 }
 
-/** API JSON: RegionDto. */
+/** 지역 JSON. */
 export interface RegionDto {
   sido: string; // 시·도
   sigungu: string | null; // 시·군·구
 }
 
-/** API JSON: PostingSummaryDto. */
+/** 일자리 목록 한 건 JSON. */
 export interface PostingSummaryDto {
-  id: string; // id
-  title: string; // 제목
-  organization: string; // 기관
+  id: string; // 내부 id
+  title: string; // 채용 제목
+  organization: string; // 채용 기관
   hireTypeId: string; // 채용 유형
   categoryLabel: string; // 유형 한글
   tags: string[]; // 태그
   status: string; // 상태 코드
   statusLabel: string; // 상태 한글
-  dday: string | null; // D-day
-  regions: RegionDto[]; // regions
+  dday: string | null; // 마감·시작까지 남은 날 표시
+  regions: RegionDto[]; // 지역 목록
   regionLabel: string; // 지역 요약
   applicationStart: string | null; // 접수 시작
   applicationEnd: string | null; // 접수 종료
   announcementDate: string | null; // 공고일
   summary: string | null; // 요약
-  url: string | null; // URL
+  url: string | null; // 기관 안내 주소. 없으면 null
   careerLevel: string | null; // 경력 조건 코드
   careerLabel: string | null; // 경력 조건 한글
   educationLevel: string | null; // 최소 학력 코드
@@ -61,34 +62,35 @@ export interface PostingSummaryDto {
   eligibility: EligibilityDto | null; // 참고 판정
 }
 
-/** API JSON: PostingSourceDto. */
+/** 채용 출처 JSON. */
 export interface PostingSourceDto {
   source: string; // 소스 id
   sourceLabel: string; // 소스 한글
   externalId: string; // 외부 id
-  url: string | null; // URL
+  url: string | null; // 원본 안내 주소. 없으면 null
   fetchedAt: string; // 수집 시각
 }
 
+/** 일자리 공고 상세 JSON. */
 export interface PostingDetailDto extends PostingSummaryDto {
   googleCalendarUrl: string | null; // 캘린더 URL
-  sources: PostingSourceDto[]; // 출처
+  sources: PostingSourceDto[]; // 수집 출처 목록
 }
 
-/** API JSON: PostingListDto. */
+/** 일자리 목록 JSON. */
 export interface PostingListDto {
-  items: PostingSummaryDto[]; // 항목
-  total: number; // 총 건수
-  page: number; // 페이지
-  pageSize: number; // pageSize
-  totalPages: number; // 총 페이지
-  today: string; // 기준일
+  items: PostingSummaryDto[]; // 현재 페이지 항목
+  total: number; // 필터 적용 후 전체 건수
+  page: number; // 현재 페이지(1부터)
+  pageSize: number; // 페이지 크기
+  totalPages: number; // 전체 페이지 수
+  today: string; // 상태 계산 기준일(KST)
 }
 
-/** API JSON: OptionDto. */
+/** 필터 선택지 JSON. */
 export interface OptionDto {
-  value: string; // 코드
-  label: string; // 한글
+  value: string; // 선택지 코드
+  label: string; // 선택지 한글
 }
 
 /** 자격 판정에 쓰는 기준표(참고용). 앱이 입력 화면에서 소득 수준을 안내할 때 쓴다. */
@@ -98,17 +100,17 @@ export interface EligibilityStandardsDto {
   urbanWorkerIncome: number[]; // 월소득 표
 }
 
-/** API JSON: JobsMetaDto. */
+/** 일자리 메타 JSON. */
 export interface JobsMetaDto {
   dataUpdatedAt: string | null; // 수집 시각
   categories: OptionDto[]; // 채용 유형 목록
   careers: OptionDto[]; // 경력 조건 목록
   educations: OptionDto[]; // 최소 학력 목록
-  statuses: OptionDto[]; // 상태 목록
-  verdicts: OptionDto[]; // 판정 목록
-  sorts: OptionDto[]; // 정렬 목록
-  sidos: string[]; // 시도 목록
-  standards: EligibilityStandardsDto; // 기준표
+  statuses: OptionDto[]; // 상태 필터 선택지
+  verdicts: OptionDto[]; // 판정 필터 선택지
+  sorts: OptionDto[]; // 정렬 선택지
+  sidos: string[]; // 시·도 필터 목록
+  standards: EligibilityStandardsDto; // 자격 판정 기준표
 }
 
 /** 판정 DTO 변환. */
@@ -209,3 +211,4 @@ export function buildJobsMeta(dataUpdatedAt: string | null = null): JobsMetaDto 
     },
   };
 }
+

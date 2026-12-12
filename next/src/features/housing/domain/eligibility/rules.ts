@@ -6,26 +6,26 @@ export type ApplicantGroup = "youth" | "newlywed" | "student";
 
 /** 소득 상한. 금액은 기준표(standards.ts)에서 가구원수별로 계산한다. */
 export interface IncomeRule {
-  base: IncomeBase; // base
+  base: IncomeBase; // 기준 값
   /** 기준 소득 대비 상한(%) */
-  percent: number; // percent
+  percent: number; // 비율(%)
   /** 맞벌이 신혼부부의 상한(%). 없으면 맞벌이 구분이 없다. */
-  dualIncomePercent?: number; // dualIncomePercent
+  dualIncomePercent?: number; // 맞벌이 소득 비율(%)
   /** 1인 가구 +20%p, 2인 가구 +10%p 가산 여부 */
-  smallHouseholdBonus: boolean; // smallHouseholdBonus
+  smallHouseholdBonus: boolean; // 소가구 가산
 }
 
 /** 자산 상한(원). 없으면 판정하지 않는다. */
 export interface AssetRule {
-  totalWon?: number; // totalWon
+  totalWon?: number; // 총액(원)
   /** 0 이면 자동차를 보유하지 않아야 한다. */
-  carWon?: number; // carWon
+  carWon?: number; // 자동차 가액(원)
 }
 
-/** 도메인 interface: MoneyRule. */
+/** 소득·자산 비율 규칙. */
 export interface MoneyRule {
-  income?: IncomeRule; // income
-  assets?: AssetRule; // assets
+  income?: IncomeRule; // 소득 기준
+  assets?: AssetRule; // 자산 기준
 }
 
 /**
@@ -34,22 +34,22 @@ export interface MoneyRule {
  */
 export interface SupplyRule {
   /** 연령 하한/상한(만 나이). 없으면 제한 없음 */
-  minAge?: number; // minAge
-  maxAge?: number; // maxAge
+  minAge?: number; // 최소 나이
+  maxAge?: number; // 최대 나이
   /** 무주택 요건 */
-  requiresHomeless: boolean; // requiresHomeless
+  requiresHomeless: boolean; // 무주택 필수 여부
   /** 미혼 요건 */
-  requiresUnmarried?: boolean; // requiresUnmarried
+  requiresUnmarried?: boolean; // 미혼 필수 여부
   /** 계층 중 하나 이상 충족해야 하는 유형 */
-  anyOfGroups?: ApplicantGroup[]; // anyOfGroups
+  anyOfGroups?: ApplicantGroup[]; // 해당하면 되는 대상 그룹
   /** 소득·자산 기준 (계층 구분이 없는 유형) */
-  money?: MoneyRule; // money
+  money?: MoneyRule; // 소득·자산 규칙
   /** 계층별 소득·자산 기준. 해당 계층이 여럿이면 가장 유리한 쪽으로 판정한다. */
-  groupMoney?: Partial<Record<ApplicantGroup, MoneyRule>>; // groupMoney
+  groupMoney?: Partial<Record<ApplicantGroup, MoneyRule>>; // 그룹별 소득·자산 규칙
   /** 청약통장(입주자저축) 가입이 필요한 유형 */
-  requiresSubscriptionAccount?: boolean; // requiresSubscriptionAccount
+  requiresSubscriptionAccount?: boolean; // 청약통장 필수 여부
   /** 판정만으로 부족할 때 안내하는 검증 문구 */
-  alwaysCheck?: string; // alwaysCheck
+  alwaysCheck?: string; // 항상 확인할 안내
 }
 
 const YOUTH_MIN = 19;
@@ -74,6 +74,7 @@ const YOUTH_SUPPORT_RULE: SupplyRule = {
   money: { income: urban(100), assets: STANDARD_ASSETS },
 };
 
+/** 공급유형별 자격 규칙. */
 export const SUPPLY_RULES: Record<SupplyType, SupplyRule> = {
   happy_housing: {
     requiresHomeless: true,

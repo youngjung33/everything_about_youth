@@ -10,6 +10,6 @@ export const BENEFITS_SYNC_API_PATH = apiPath("/benefits/sync");
 /** 정책 상세 경로 */
 export const programPath = (id: string) => `${BENEFITS_BASE}/programs/${id}`;
 
-/** 청년 혜택 화면인지 — 내 조건 복원 대상 */
+/** 청년 혜택 공개 화면(목록·상세)인지 */
 export const isBenefitsPath = (pathname: string) =>
   pathname === BENEFITS_BASE || pathname.startsWith(`${BENEFITS_BASE}/programs/`);

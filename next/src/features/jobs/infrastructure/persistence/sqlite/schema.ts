@@ -34,7 +34,7 @@ export const jobPostings = sqliteTable(
   ],
 );
 
-/** jobPostingRegions */
+/** 채용 공고 지역 테이블. */
 export const jobPostingRegions = sqliteTable(
   "job_posting_regions",
   {
@@ -47,7 +47,7 @@ export const jobPostingRegions = sqliteTable(
   (t) => [primaryKey({ columns: [t.postingId, t.sido, t.sigungu] }), index("job_posting_regions_sido_idx").on(t.sido, t.sigungu)],
 );
 
-/** jobPostingTags */
+/** 채용 공고 태그 테이블. */
 export const jobPostingTags = sqliteTable(
   "job_posting_tags",
   {
@@ -59,7 +59,7 @@ export const jobPostingTags = sqliteTable(
   (t) => [primaryKey({ columns: [t.postingId, t.tag] }), index("job_posting_tags_tag_idx").on(t.tag)],
 );
 
-/** jobPostingSources */
+/** 채용 공고 출처 테이블. */
 export const jobPostingSources = sqliteTable(
   "job_posting_sources",
   {
@@ -75,7 +75,7 @@ export const jobPostingSources = sqliteTable(
   (t) => [primaryKey({ columns: [t.source, t.externalId] }), index("job_posting_sources_posting_idx").on(t.postingId)],
 );
 
-/** savedJobPostings */
+/** 관심 채용 공고 테이블. */
 export const savedJobPostings = sqliteTable(
   "saved_job_postings",
   {
@@ -90,7 +90,7 @@ export const savedJobPostings = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.postingId] }), index("saved_job_postings_user_idx").on(t.userId, t.createdAt)],
 );
 
-/** jobsSyncRuns */
+/** 일자리 수집 실행 테이블. */
 export const jobsSyncRuns = sqliteTable("jobs_sync_runs", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   source: text("source").notNull(),

@@ -20,16 +20,16 @@ import {
   type PostingSummaryDto,
 } from "./dto";
 
-/** JobsApiDeps */
+/** 일자리 API 핸들러가 쓰는 의존성. */
 export interface JobsApiDeps {
-  searchPostings: SearchJobPostings; // searchPostings
-  getJobPostingDetail: GetJobPostingDetail; // getJobPostingDetail
-  manageSavedPostings: ManageSavedPostings; // manageSavedPostings
-  syncRuns: Pick<SyncRunRepository, "lastSuccessAt">; // syncRuns
+  searchPostings: SearchJobPostings; // 채용 검색 유스케이스
+  getJobPostingDetail: GetJobPostingDetail; // 채용 상세 유스케이스
+  manageSavedPostings: ManageSavedPostings; // 관심 채용 유스케이스
+  syncRuns: Pick<SyncRunRepository, "lastSuccessAt">; // 수집 실행 저장소
   clock: Clock; // 시계
 }
 
-/** MAX_API_PAGE_SIZE */
+/** 목록 API pageSize 상한 */
 export const MAX_API_PAGE_SIZE = 50;
 
 /** `?sido=서울&sido=경기` 처럼 반복된 키를 배열로 유지해 웹 페이지와 같은 파서를 재사용한다. */
@@ -48,7 +48,7 @@ function parsePageSize(searchParams: URLSearchParams): number {
   return Math.min(MAX_API_PAGE_SIZE, Math.floor(n));
 }
 
-/** handleListPostings 함수 */
+/** GET /api/v1/jobs/postings — 채용 목록. '내 조건' 쿼리가 있으면 자격 판정 포함 */
 export async function handleListPostings(
   searchParams: URLSearchParams,
   deps: JobsApiDeps,
@@ -65,7 +65,7 @@ export async function handleListPostings(
   return { status: 200, body: toPostingListDto(result, todayInKst(deps.clock.now())) };
 }
 
-/** handleGetPosting 함수 */
+/** GET /api/v1/jobs/postings/:id — 채용 상세. '내 조건' 쿼리가 있으면 자격 판정 포함 */
 export async function handleGetPosting(
   id: string,
   searchParams: URLSearchParams,
@@ -82,12 +82,12 @@ export async function handleGetMeta(deps: Pick<JobsApiDeps, "syncRuns">): Promis
   return { status: 200, body: buildJobsMeta(await deps.syncRuns.lastSuccessAt()) };
 }
 
-/** SavedIdsDto */
+/** 저장한 항목 id 목록 JSON. */
 export interface SavedIdsDto {
-  ids: string[]; // ids
+  ids: string[]; // 식별자 목록
 }
 
-/** SavedListDto */
+/** 저장한 항목 목록 JSON. */
 export interface SavedListDto {
   items: PostingSummaryDto[]; // 결과 목록
   total: number; // 전체 건수
@@ -114,7 +114,7 @@ export async function handleListSaved(
   };
 }
 
-/** handleSavePosting 함수 */
+/** PUT /api/v1/jobs/saved/:id — 관심 채용 저장 */
 export async function handleSavePosting(
   userId: string,
   postingId: string,
@@ -128,7 +128,7 @@ export async function handleSavePosting(
   return { status: 200, body: { saved: true } };
 }
 
-/** handleUnsavePosting 함수 */
+/** DELETE /api/v1/jobs/saved/:id — 관심 채용 해제 */
 export async function handleUnsavePosting(
   userId: string,
   postingId: string,
@@ -147,7 +147,7 @@ export async function handleMergeSaved(
   return { status: 200, body: { ids: await deps.manageSavedPostings.merge(userId, body.ids) } };
 }
 
-/** handlePostingCalendar 함수 */
+/** GET /api/v1/jobs/postings/:id/calendar — 마감 ICS */
 export async function handlePostingCalendar(
   id: string,
   deps: Pick<JobsApiDeps, "getJobPostingDetail" | "clock">,

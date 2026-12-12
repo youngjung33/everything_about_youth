@@ -9,9 +9,9 @@ export type ApplyhomeKind = "apt" | "urbty" | "remndr" | "pblPvtRent";
 
 /** 상세·모델 API 경로 쌍 */
 export interface ApplyhomeEndpoint {
-  kind: ApplyhomeKind; // kind
-  detail: string; // detail
-  model: string; // model
+  kind: ApplyhomeKind; // 청약홈 주택군
+  detail: string; // 분양 상세 조회 오퍼레이션
+  model: string; // 주택형 조회 오퍼레이션
 }
 
 /** 청약홈 분양정보 조회 서비스(ApplyhomeInfoDetailSvc) 의 상세/주택형 오퍼레이션 쌍 */
@@ -64,13 +64,13 @@ function resolveSupplyType(kind: ApplyhomeKind, item: Json, title: string): Supp
 }
 
 function buildApplyhomeEligibilityExcerpt(input: {
-  item: Json; // item
-  kind: ApplyhomeKind; // kind
-  title: string; // title
-  supplyLabel: string; // supplyLabel
-  regionLabel: string | null; // regionLabel
-  start: IsoDate | null; // 수집 실행 시작
-  end: IsoDate | null; // end
+  item: Json; // 청약홈 상세 응답 한 건
+  kind: ApplyhomeKind; // 청약홈 주택군
+  title: string; // 공고 제목
+  supplyLabel: string; // 공급유형 한글 라벨
+  regionLabel: string | null; // 청약 지역 표시명
+  start: IsoDate | null; // 접수 시작일
+  end: IsoDate | null; // 접수 마감일
 }): string | null {
   const parts: string[] = [];
   const house = [str(input.item, "HOUSE_SECD_NM"), str(input.item, "HOUSE_DTL_SECD_NM"), str(input.item, "RENT_SECD_NM")]

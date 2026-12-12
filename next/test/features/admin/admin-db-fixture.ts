@@ -1,7 +1,7 @@
 import type { AdminAccount } from "@/features/admin/domain/admin-account";
 import type { AdminRole } from "@/features/admin/domain/role";
 import { hashAdminPassword } from "@/features/admin/domain/password";
-import type { AdminAccountRepository } from "@/features/admin/infrastructure/persistence/sqlite/admin-repositories";
+import type { AdminAccountRepository } from "@/features/admin/application/ports/admin-account-repository";
 
 /** 테스트용 관리자 계정 한 줄 insert */
 export async function insertTestAdmin(

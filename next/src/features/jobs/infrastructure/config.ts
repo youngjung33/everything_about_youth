@@ -12,14 +12,14 @@ const schema = z.object({
   JOBS_WORK24_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
 });
 
-/** JobsConfig */
+/** 일자리 수집·실행 설정. */
 export interface JobsConfig {
-  enabledSources: SourceId[]; // enabledSources
-  syncIntervalMinutes: number; // syncIntervalMinutes
+  enabledSources: SourceId[]; // 켜진 수집 소스
+  syncIntervalMinutes: number; // 자동 수집 주기(분)
   work24ApiKey?: string; // 고용24 채용 API 키. 없으면 work24 소스는 건너뜀
 }
 
-/** loadJobsConfig 함수 */
+/** 환경 변수에서 일자리 설정을 읽는다. */
 export function loadJobsConfig(env: Record<string, string | undefined> = process.env): JobsConfig {
   const parsed = schema.parse(env);
   const interval = parsed.JOBS_SYNC_INTERVAL_MINUTES;

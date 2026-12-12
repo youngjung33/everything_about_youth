@@ -18,11 +18,11 @@ const schema = z.object({
 
 /** 모든 섹션이 공유하는 설정. 섹션 전용 설정은 각 feature 의 config 에 둔다. */
 export interface AppConfig {
-  dataGoKrServiceKey: string | undefined; // dataGoKrServiceKey
-  dbDriver: "sqlite" | "supabase"; // dbDriver
-  sqlitePath: string; // sqlitePath
-  crawlDelayMs: number; // crawlDelayMs
-  crawlUserAgent: string; // crawlUserAgent
+  dataGoKrServiceKey: string | undefined; // 공공데이터포털 서비스 키
+  dbDriver: "sqlite" | "supabase"; // DB 드라이버
+  sqlitePath: string; // SQLite 파일 경로
+  crawlDelayMs: number; // 크롤 대기(ms)
+  crawlUserAgent: string; // 크롤 User-Agent
   /** robots.txt 확인을 건너뛸 호스트 (명시적 opt-in) */
   crawlIgnoreRobotsHosts: string[]; // robots.txt 확인을 건너뛸 호스트 (명시적 opt-in)
 }

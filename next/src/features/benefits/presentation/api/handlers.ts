@@ -21,10 +21,10 @@ import {
 
 /** HTTP 와 무관한 API 처리. 라우트는 Response 로 감싸기만 */
 export interface BenefitsApiDeps {
-  searchPrograms: SearchPrograms; // searchPrograms
-  getProgramDetail: GetProgramDetail; // getProgramDetail
-  manageSavedPrograms: ManageSavedPrograms; // manageSavedPrograms
-  syncRuns: Pick<SyncRunRepository, "lastSuccessAt">; // syncRuns
+  searchPrograms: SearchPrograms; // 정책 검색 유스케이스
+  getProgramDetail: GetProgramDetail; // 정책 상세 유스케이스
+  manageSavedPrograms: ManageSavedPrograms; // 관심 정책 유스케이스
+  syncRuns: Pick<SyncRunRepository, "lastSuccessAt">; // 수집 실행 저장소
   clock: Clock; // 시계
 }
 
@@ -86,7 +86,7 @@ export async function handleGetMeta(deps: Pick<BenefitsApiDeps, "syncRuns">): Pr
 
 /** 관심 ID 목록 */
 export interface SavedIdsDto {
-  ids: string[]; // ids
+  ids: string[]; // 식별자 목록
 }
 
 /** 관심 정책 목록 응답 */

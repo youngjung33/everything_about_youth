@@ -19,10 +19,10 @@ export interface SearchJobPostingsInput {
   pageSize?: number; // 페이지 크기
 }
 
-/** PostingListItem */
+/** 채용 목록 한 행. */
 export interface PostingListItem {
   program: JobPosting; // 정책
-  status: PostingStatus; // 상태
+  status: PostingStatus; // 모집 상태
   eligibility: EligibilityResult | null; // 자격 판정 결과
 }
 
@@ -83,3 +83,4 @@ export class SearchJobPostings {
     };
   }
 }
+

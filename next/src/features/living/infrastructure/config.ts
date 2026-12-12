@@ -11,13 +11,13 @@ const schema = z.object({
   LIVING_SYNC_INTERVAL_MINUTES: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).default(0)),
 });
 
-/** LivingConfig */
+/** 이사·생활 수집·실행 설정. */
 export interface LivingConfig {
-  enabledSources: SourceId[]; // enabledSources
-  syncIntervalMinutes: number; // syncIntervalMinutes
+  enabledSources: SourceId[]; // 켜진 수집 소스
+  syncIntervalMinutes: number; // 자동 수집 주기(분)
 }
 
-/** loadLivingConfig 함수 */
+/** 환경 변수에서 이사·생활 설정을 읽는다. */
 export function loadLivingConfig(env: Record<string, string | undefined> = process.env): LivingConfig {
   const parsed = schema.parse(env);
   const interval = parsed.LIVING_SYNC_INTERVAL_MINUTES;

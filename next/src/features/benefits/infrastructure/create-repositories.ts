@@ -8,9 +8,9 @@ import { SqliteSyncRunRepository } from "./persistence/sqlite/sqlite-sync-run-re
 
 /** 청년 혜택 SQLite 리포지토리. 2차 Postgres 는 이 함수만 분기 */
 export function createBenefitsRepositories(persistence: AppPersistence): {
-  programs: ProgramRepository; // programs
-  savedPrograms: SavedProgramRepository; // savedPrograms
-  syncRuns: SyncRunRepository; // syncRuns
+  programs: ProgramRepository; // 정책 저장소
+  savedPrograms: SavedProgramRepository; // 관심 정책 저장소
+  syncRuns: SyncRunRepository; // 수집 실행 이력 저장소
 } {
   const db = requireSqlite(persistence).db;
   return {
