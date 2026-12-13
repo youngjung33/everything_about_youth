@@ -1,4 +1,4 @@
-import { getAuthService } from "@/common/infrastructure/auth/auth-container";
+import { getAuthService } from "@/common/common-container";
 import { handleRefresh } from "@/common/presentation/api/auth";
 import { refreshBodySchema } from "@/common/presentation/api/schemas/auth-schemas";
 import { apiHandler, respond } from "@/common/presentation/api/respond";

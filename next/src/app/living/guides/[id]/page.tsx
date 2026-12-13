@@ -44,6 +44,13 @@ export default async function LivingDetailPage(props: { params: Promise<{ id: st
               <li key={step.order}>
                 <strong>{step.title}</strong>
                 <p>{step.summary}</p>
+                {step.url && (
+                  <p>
+                    <a href={step.url} target="_blank" rel="noreferrer">
+                      관련 안내
+                    </a>
+                  </p>
+                )}
               </li>
             ))}
           </ol>

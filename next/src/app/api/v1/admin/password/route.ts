@@ -1,7 +1,8 @@
 import { getAdminContainer } from "@/features/admin/admin-container";
-import { getCommonContainer } from "@/common/infrastructure/container";
+import { getCommonContainer } from "@/common/common-container";
 import { mapAdminAccountError, mapAdminLoginError, requireAdminApi } from "@/features/admin/presentation/admin-auth";
 import { apiHandler, respond } from "@/common/presentation/api/respond";
+import { parseJsonBody } from "@/common/presentation/api/validate";
 import { z } from "zod";
 
 /** 요청마다 최신 관리자 데이터를 반영한다(정적 캐시 없음). */
@@ -17,7 +18,7 @@ const schema = z.object({
 /** POST — 본인 비밀번호 변경. */
 export const POST = apiHandler(async (request) => {
   const session = await requireAdminApi(request, "password_change_self");
-  const body = schema.parse(await request.json());
+  const body = await parseJsonBody(request, schema);
   try {
     await getAdminContainer().changePassword.execute(
       session.loginId,

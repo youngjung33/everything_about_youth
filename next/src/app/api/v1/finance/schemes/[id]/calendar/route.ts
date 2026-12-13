@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 /** SQLite 등 네이티브 모듈을 쓰므로 Node.js 런타임. */
 export const runtime = "nodejs";
 
-/** GET — 마감일 ICS. 캘린더 앱이 연다. */
+/** GET — 마감일 ICS. 앱 JWT(Bearer)가 필요하다. */
 export const GET = apiHandler(async (_request, ctx: { params: Promise<{ id: string }> }) => {
   await assertFinanceEnabled();
   const { id } = await ctx.params;

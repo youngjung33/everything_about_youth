@@ -31,7 +31,7 @@ export interface FinanceApiDeps {
 /** API 목록 한 페이지 최대 건수 */
 export const MAX_API_PAGE_SIZE = 50;
 
-/** `?sido=서울&sido=경기` 처럼 반복된 키를 배열로 유지해 웹 페이지와 같은 파서를 재사용한다. */
+/** 반복 쿼리 키를 배열로 유지해 API 검색 파서에 넘긴다. 웹 공개 목록은 `page` 만 쓴다. */
 export function toRawSearchParams(searchParams: URLSearchParams): RawSearchParams {
   const raw: Record<string, string | string[]> = {};
   for (const key of new Set(searchParams.keys())) {
@@ -47,7 +47,7 @@ function parsePageSize(searchParams: URLSearchParams): number {
   return Math.min(MAX_API_PAGE_SIZE, Math.floor(n));
 }
 
-/** GET /api/v1/finance/schemes — 주거·자금 목록. '내 조건' 쿼리가 있으면 자격 판정 포함 */
+/** GET /api/v1/finance/schemes — 앱·API 목록. 웹 공개 목록은 `page` 만 쓴다. '내 조건' 쿼리가 있으면 자격 판정 포함 */
 export async function handleListSchemes(
   searchParams: URLSearchParams,
   deps: FinanceApiDeps,
@@ -143,7 +143,7 @@ export async function handleMergeSaved(
   return { status: 200, body: { ids: await deps.manageSavedSchemes.merge(userId, body.ids) } };
 }
 
-/** GET /api/v1/finance/schemes/:id/calendar — 마감 ICS */
+/** GET /api/v1/finance/schemes/:id/calendar — 마감 ICS. 앱 JWT(Bearer)가 필요하다. */
 export async function handleSchemeCalendar(
   id: string,
   deps: Pick<FinanceApiDeps, "getSchemeDetail" | "clock">,

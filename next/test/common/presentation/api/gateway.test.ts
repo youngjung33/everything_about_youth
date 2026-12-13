@@ -203,6 +203,14 @@ describe("5~6. 인증과 요청 제한", () => {
     expect((await call()).status).toBe(429);
   });
 
+  it("관리자 로그인 한도를 넘기면 429", async () => {
+    const { deps } = setup();
+    const call = () =>
+      runGateway(request(apiPath("/admin/login"), { method: "POST", headers: { "x-forwarded-for": "198.51.100.9" } }), deps);
+    for (let i = 0; i < RATE_LIMITS.adminLogin.limit; i++) expect(pass(await call())).toBe(true);
+    expect((await call()).status).toBe(429);
+  });
+
   it("운영자 수집 트리거는 가장 엄격하다", async () => {
     const { deps } = setup();
     const call = () => runGateway(request(apiPath("/housing/sync"), { method: "POST" }), deps);

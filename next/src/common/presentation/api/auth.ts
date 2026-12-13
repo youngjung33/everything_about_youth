@@ -56,9 +56,12 @@ export const OPERATOR_API_PATHS: readonly string[] = [
 /** 브라우저 관리자 패널 전용 API (앱 JWT 대신 쿠키 세션). */
 export const ADMIN_API_PREFIX = `${apiPath("/admin")}/`;
 
+/** 관리자 로그인 API. 토큰 없이 부를 수 있고, 요청 제한은 IP 별로 짧게 건다. */
+export const ADMIN_LOGIN_API_PATH = apiPath("/admin/login");
+
 /** 관리자 쿠키 세션을 쓰는 API 인지. 앱 JWT 검사에서 제외한다. */
 export function isAdminApiPath(pathname: string): boolean {
-  return pathname === apiPath("/admin/login") || pathname.startsWith(ADMIN_API_PREFIX);
+  return pathname === ADMIN_LOGIN_API_PATH || pathname.startsWith(ADMIN_API_PREFIX);
 }
 
 /** Authorization: Bearer … 헤더에서 토큰만 추출. */

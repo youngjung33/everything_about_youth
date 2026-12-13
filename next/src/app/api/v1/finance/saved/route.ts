@@ -2,7 +2,7 @@ import { requireMemberUserId } from "@/common/presentation/api/auth";
 import { mergeSavedSchemesBodySchema } from "@/common/presentation/api/schemas/finance-schemas";
 import { apiHandler, respond } from "@/common/presentation/api/respond";
 import { parseJsonBody } from "@/common/presentation/api/validate";
-import { getAuthClientStore } from "@/common/infrastructure/auth/auth-container";
+import { getAuthClientStore } from "@/common/common-container";
 import { getFinanceContainer } from "@/features/finance/finance-container";
 import { handleListSaved, handleMergeSaved } from "@/features/finance/presentation/api/handlers";
 import { assertFinanceEnabled } from "../guard";

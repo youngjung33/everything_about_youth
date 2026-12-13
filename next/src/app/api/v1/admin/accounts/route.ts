@@ -1,6 +1,6 @@
 import { parseAdminRole } from "@/features/admin/domain/role";
 import { getAdminContainer } from "@/features/admin/admin-container";
-import { getCommonContainer } from "@/common/infrastructure/container";
+import { getCommonContainer } from "@/common/common-container";
 import { mapAdminAccountError, requireAdminApi } from "@/features/admin/presentation/admin-auth";
 import { toAdminAccountApiItem } from "@/features/admin/presentation/admin-account-api";
 import { adminDevDiagnosticsEnabled } from "@/features/admin/presentation/admin-dev-diagnostics";

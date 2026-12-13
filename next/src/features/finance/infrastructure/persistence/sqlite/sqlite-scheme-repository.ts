@@ -127,6 +127,10 @@ export class SqliteSchemeRepository implements SchemeRepository {
     return this.hydrate([id])[0] ?? null;
   }
 
+  async findByIds(ids: string[]): Promise<FinanceScheme[]> {
+    return this.hydrate([...new Set(ids.filter(Boolean))]);
+  }
+
   async findExistingFor(incoming: FinanceScheme[]): Promise<FinanceScheme[]> {
     const ids = new Set<string>();
     const mergeKeys = [...new Set(incoming.map((n) => n.mergeKey))];

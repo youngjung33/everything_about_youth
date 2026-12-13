@@ -35,11 +35,23 @@ export function formatDate(date: IsoDate | null): string {
 
 /** 신청·모집 기간. 시작·종료가 모두 없으면 "마감일 없음"(앱과 같음). 상시는 일정 화면에서만 말한다. */
 export function formatPeriod(start: IsoDate | null, end: IsoDate | null): string {
-  if (!start && !end) return "마감일 없음";
-  if (start && end && start === end) return formatDate(start);
-  if (!start) return `~ ${formatDate(end)}`;
-  if (!end) return `${formatDate(start)} ~`;
-  return `${formatDate(start)} ~ ${formatDate(end)}`;
+  const ordered = start && end && start > end ? { start: end, end: start } : { start, end };
+  if (!ordered.start && !ordered.end) return "마감일 없음";
+  if (ordered.start && ordered.end && ordered.start === ordered.end) return formatDate(ordered.start);
+  if (!ordered.start) return `~ ${formatDate(ordered.end)}`;
+  if (!ordered.end) return `${formatDate(ordered.start)} ~`;
+  return `${formatDate(ordered.start)} ~ ${formatDate(ordered.end)}`;
+}
+
+/** 목록·상세 요약에서 마크다운 기호를 걷어 낸다. */
+export function stripMarkdown(text: string): string {
+  return text
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/__([^_]+)__/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .trim();
 }
 
 function dayDiff(from: IsoDate, to: IsoDate): number {

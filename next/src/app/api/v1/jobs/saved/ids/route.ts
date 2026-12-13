@@ -1,6 +1,6 @@
 import { requireMemberUserId } from "@/common/presentation/api/auth";
 import { apiHandler, respond } from "@/common/presentation/api/respond";
-import { getAuthClientStore } from "@/common/infrastructure/auth/auth-container";
+import { getAuthClientStore } from "@/common/common-container";
 import { getJobsContainer } from "@/features/jobs/jobs-container";
 import { handleListSavedIds } from "@/features/jobs/presentation/api/handlers";
 import { assertJobsEnabled } from "../../guard";

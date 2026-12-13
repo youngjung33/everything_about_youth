@@ -35,7 +35,7 @@
 ```bash
 cd next    && npm test && npm run typecheck && npm run lint
 cd flutter && dart analyze && flutter test
-cd next    && npm run contracts:sync && npm test -- src/contracts/api-contract.test.ts
+cd next    && npm run contracts:sync && npm test -- test/contracts/api-contract.test.ts
 cd flutter && flutter test test/contracts/
 flutter build web --release   # 선택: 실제 배포 타깃과 동일하게
 ```

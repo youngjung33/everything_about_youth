@@ -126,6 +126,10 @@ export class SqliteGuideRepository implements GuideRepository {
     return this.hydrate([id])[0] ?? null;
   }
 
+  async findByIds(ids: string[]): Promise<LivingGuide[]> {
+    return this.hydrate([...new Set(ids.filter(Boolean))]);
+  }
+
   async findExistingFor(incoming: LivingGuide[]): Promise<LivingGuide[]> {
     const ids = new Set<string>();
     const mergeKeys = [...new Set(incoming.map((n) => n.mergeKey))];

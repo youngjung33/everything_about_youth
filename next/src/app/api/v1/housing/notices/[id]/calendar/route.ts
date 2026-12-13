@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 /** SQLite 등 네이티브 모듈을 쓰므로 Node.js 런타임. */
 export const runtime = "nodejs";
 
-/** GET /api/v1/housing/notices/:id/calendar — 접수 마감일을 캘린더 앱이 여는 ICS */
+/** GET /api/v1/housing/notices/:id/calendar — 접수 마감 ICS. 앱 JWT(Bearer)가 필요하다. */
 export const GET = apiHandler(async (_request, ctx: RouteContext<"/api/v1/housing/notices/[id]/calendar">) => {
   await assertHousingEnabled();
   const { id } = await ctx.params;

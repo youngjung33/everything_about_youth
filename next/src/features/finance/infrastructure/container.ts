@@ -16,9 +16,9 @@ import { OntongFinanceSource } from "./sources/ontong/ontong-finance-source";
 
 /** 금융·자금 섹션에 주입되는 유스케이스·저장소 묶음 */
 export interface FinanceContainer {
-  config: FinanceConfig; // 설정
-  clock: Clock; // 시계
-  logger: Logger; // 로거
+  config: FinanceConfig; // 주거·자금 환경 설정
+  clock: Clock; // 현재 시각 포트
+  logger: Logger; // 공통 로그 포트
   schemes: SchemeRepository; // 제도 저장소
   savedSchemes: SavedSchemeRepository; // 관심 제도 저장소
   syncRuns: SyncRunRepository; // 수집 실행 저장소
@@ -33,7 +33,7 @@ export interface FinanceContainer {
 
 /** 주거·자금 테스트·로컬 설정 덮어쓰기. */
 export interface FinanceOverrides {
-  config?: Partial<FinanceConfig>; // 설정
+  config?: Partial<FinanceConfig>; // 테스트에서 덮어쓸 설정
 }
 
 /** 금융·자금 섹션의 의존성 조립 지점. 공통 의존성은 CommonContainer 에서 받는다. */

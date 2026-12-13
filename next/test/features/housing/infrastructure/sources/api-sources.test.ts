@@ -528,6 +528,8 @@ describe("청약홈", () => {
     expect(d.eligibilityText).toContain("APT");
     expect(d.eligibilityText).toContain("전남");
     expect(d.eligibilityText).toContain("2026-10-12");
+    expect(d.eligibilityText).toContain("민간분양");
+    expect(d.eligibilityText).not.toContain("private_sale");
     expect(d.sources[0]!.externalId).toBe("apt:2026000090:2026000090");
   });
 

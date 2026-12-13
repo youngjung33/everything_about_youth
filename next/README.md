@@ -19,7 +19,8 @@
 src/
   common/                    ← 모든 섹션이 공유하는 코드 (어떤 섹션도 알지 못함)
     domain/                    날짜(KST), 시도/시군구 지역
-    application/               Clock, Logger 포트
+    application/               Clock, Logger, RuntimeEnv 포트
+    common-container.ts        app/presentation 이 쓰는 공통 조립 진입점
     infrastructure/
       config/                  공통 환경변수(DB, 크롤러, 서비스키)
       container.ts             공통 의존성 조립 (설정, 시계, 로거, persistence, rate limit)
@@ -49,13 +50,18 @@ src/
     living/                  ← 이사·생활 절차 안내 (jobs 와 동형 UX, 별도 DB)
       living-container.ts
       domain/ · application/ · infrastructure/ · presentation/
+    admin/                     ← 관리자 계정·쿠키 세션·수집 권한
+      admin-container.ts
+      domain/ · application/ · infrastructure/ · presentation/
   app/                       ← Next.js 라우트 (조립만)
     page.tsx                   섹션 목록 홈
+    admin/                     /admin, /admin/login, /admin/accounts, /admin/features
     housing/                   /housing, /housing/notices/[id], /housing/admin/sync
     benefits/                  /benefits, /benefits/programs/[id], /benefits/admin/sync
     finance/                   /finance, /finance/schemes/[id], /finance/admin/sync
     jobs/                      /jobs, /jobs/postings/[id], /jobs/admin/sync
     living/                    /living, /living/guides/[id], /living/admin/sync
+    api/v1/admin/              관리자 로그인·계정·서비스 플래그
     api/v1/housing/sync/       수동 수집 API
     api/v1/benefits/           혜택 JSON API
     api/v1/finance/            주거·자금 JSON API
@@ -73,7 +79,7 @@ drizzle/                     마이그레이션 (모든 섹션이 하나의 이�
 ```
 
 ### 의존 규칙 (`eslint.config.mjs` 로 강제)
-1. **레이어**: `domain ← application ← infrastructure / presentation`. `common` 과 각 `features/<name>` 안에서 똑같이 적용됩니다. `app`/`presentation` 은 **infrastructure 구현(persistence·sources·crawler 등)을 import 하지 않고** `housing-container.ts`(또는 섹션별 `<id>-container.ts`)·`domain` 을 통합니다. (`eslint.config.mjs` + 임대주택은 `housing-boundary.test.ts`)
+1. **레이어**: `domain ← application ← infrastructure / presentation`. `common` 과 각 `features/<name>` 안에서 똑같이 적용됩니다. `app`/`presentation` 은 **infrastructure 구현을 import 하지 않고** `common-container.ts` 와 섹션별 `<id>-container.ts` · `domain` 을 통합니다. (`eslint.config.mjs` + 임대주택은 `housing-boundary.test.ts`) Edge 의 `proxy.ts` 만 정책·인증 설정을 infrastructure 에서 직접 읽습니다.
 2. **섹션 경계**: `common` 은 `features` 를 import 할 수 없고, 섹션끼리도 서로 import 할 수 없습니다. 여러 섹션이 필요로 하는 코드는 `common` 으로 옮깁니다.
 
 ### 새 섹션 추가하기 (예: jobs)
@@ -87,7 +93,7 @@ drizzle/                     마이그레이션 (모든 섹션이 하나의 이�
 
 ```bash
 npm install
-# 환경변수는 `.env.example` 을 복사해 `.env.local` 에 채우거나, 아래 표를 참고해 직접 작성
+# 환경변수는 `env.example` 을 복사해 `.env.local` 에 채우거나, 아래 표를 참고해 직접 작성
 npm run housing:sync -- --list   # 수집 소스 상태 확인
 npm run housing:sync             # 사용 가능한 모든 소스 수집
 npm run dev                      # http://localhost:3000
@@ -127,7 +133,8 @@ DB 마이그레이션은 앱/스크립트 시작 시 자동 적용됩니다(`npm
 | `REDIS_URL` | 2차: 분산 rate limit (지금은 설정 시 시작 오류로 2차 안내). 1차는 `FixedWindowRateLimiter` |
 | `CRAWL_DELAY_MS` / `CRAWL_USER_AGENT` | 크롤러 호스트별 최소 간격(기본 1500) / UA |
 | `CRAWL_IGNORE_ROBOTS_HOSTS` | robots.txt 확인을 건너뛸 호스트(콤마 구분, 기본 비어 있음). 지정한 호스트에만 적용되며 UA 위장 없이 요청 간격은 유지, 실행 시 경고 로그를 남김. 사이트 이용약관 책임은 본인에게 있음 |
-| `ALLOW_WEB_SYNC` | production 에서 웹 수집 버튼/API 허용 여부 (기본 차단, `true` 로 허용) |
+| `APP_ENV` | `dev` · `stage` · `prod`. 개발은 없으면 `dev`. 운영(`NODE_ENV=production`)은 `stage` 또는 `prod` 필수 |
+| `OPERATOR_TOKEN` | 수집 API 헤더 `X-Operator-Token`. 관리자 쿠키(해당 섹션 수집 권한)로도 호출할 수 있다. 운영에서는 **24자 이상**이어야 토큰 경로가 열린다. 개발에서 값이 있으면 일치할 때만 허용 |
 
 인증 (JWT)
 
@@ -158,7 +165,7 @@ DB 마이그레이션은 앱/스크립트 시작 시 자동 적용됩니다(`npm
 | `APP_LATEST_VERSION` | 최신 버전. 안내용이며 최소 버전보다 작으면 최소 버전으로 올려 씁니다. |
 | `APP_STORE_URL_ANDROID` / `APP_STORE_URL_IOS` | 업데이트 화면의 버튼이 여는 스토어 주소(`http(s)://`). 앱이 보낸 플랫폼에 맞는 것을 응답에 넣습니다. |
 | `APP_UPDATE_MESSAGE` | 업데이트 화면에 보여줄 문구 (기본 문구 있음) |
-| `APP_ENV` | `dev` \| `stage` \| `prod`. 로그·오류에 태그로 씁니다. **`NODE_ENV=production` 이면 필수** (없으면 서버가 시작하지 않습니다) |
+| `APP_ENV` | `dev` \| `stage` \| `prod`. 로그·오류에 태그로 씁니다. **`NODE_ENV=production` 이면 `stage` 또는 `prod` 필수**. `dev` 이면 서버가 시작하지 않습니다. |
 | `AUTH_GUEST_SESSION_MAX_AGE_DAYS` | 비회원 `auth_clients` 행 정리. 이 기간보다 오래 `last_seen_at` 이 갱신되지 않은 비회원 행을 삭제합니다. (기본 90) |
 | `AUTH_GUEST_SESSION_MAX_ROWS` | 비회원 행이 이 수를 넘으면 가장 오래 안 쓴 비회원부터 삭제합니다. 회원 세션은 건드리지 않습니다. (기본 10000) |
 | `RATE_LIMIT_DISABLED` | `true` 면 요청 제한을 끕니다. (개발·부하 테스트용) |
@@ -174,7 +181,8 @@ DB 마이그레이션은 앱/스크립트 시작 시 자동 적용됩니다(`npm
 | --- | --- |
 | `HOUSING_SYNC_SOURCES` | 활성 소스 제한 (`lh,myhome,applyhome,sh,gh,ih`). 비우면 가능한 전부 |
 | `HOUSING_SYNC_INTERVAL_MINUTES` | 서버가 떠 있는 동안 공고를 자동 수집하는 간격(분). `0`(기본)이면 끄고, 켜려면 **30 이상**. 프로세스 시작 때 한 번 돌고 그 뒤 주기적으로 돕니다. |
-| `OPERATOR_TOKEN` | 운영자용 `POST /housing/sync` 헤더 `X-Operator-Token` 값. 운영에서는 **24자 이상**이어야 이 API 가 열립니다. 개발에서는 값이 있으면 일치할 때만 허용합니다. |
+| `ADMIN_BOOTSTRAP_LOGIN_ID` | 최초 루트 관리자 아이디 (기본 `ADMIN`) |
+| `ADMIN_BOOTSTRAP_PASSWORD` | 최초 루트 관리자 비밀번호. 운영에서는 **필수**. 개발에서 없으면 개발용 기본값을 쓴다. |
 
 청년 혜택·정책
 
@@ -428,15 +436,15 @@ benefits 의 **온통 일자리 분류 정책**은 `jobs` 로 옮기지 않습�
 | 엔드포인트 | 설명 |
 | --- | --- |
 | `GET /housing/meta` | 필터 선택지와 한글 라벨(공급유형·주택유형·상태·판정·정렬·시도), 자격 기준표 `standards`, 마지막 수집 성공 시각 `dataUpdatedAt`(ISO UTC, 한 번도 없으면 `null`). 앱은 라벨 표를 복제하지 않고 이 응답을 씁니다. |
-| `GET /housing/notices` | 공고 목록. 웹과 같은 쿼리(`sido, sigungu, supply, housing, status, q, maxDeposit(만원), maxRent(만원), minArea, maxArea, sort, page, v`)에 `pageSize`(1~50, 기본 20) 추가. |
+| `GET /housing/notices` | 공고 목록. 앱·API 쿼리(`sido, sigungu, supply, housing, status, q, maxDeposit(만원), maxRent(만원), minArea, maxArea, sort, page, v`)와 `pageSize`(1~50, 기본 20). `status` 를 생략하면 접수중+접수예정. 웹 공개 목록은 `?page=` 만 쓰고 마감 공고도 보여 준다. |
 | `GET /housing/notices/:id` | 공고 상세(단지·세대유형·출처, 접수 마감 Google 캘린더 주소 `googleCalendarUrl`). 없으면 404 `NOTICE_NOT_FOUND` |
-| `GET /housing/notices/:id/calendar` | 접수 마감일 ICS(`text/calendar`). 마감일이 없으면 400. 캘린더 앱이 연다. |
+| `GET /housing/notices/:id/calendar` | 접수 마감일 ICS(`text/calendar`). 마감일이 없으면 400. 앱 JWT(`Authorization: Bearer`)가 필요하다. 구글 캘린더 추가는 상세 JSON 의 `googleCalendarUrl` 을 쓴다. |
 | `GET /housing/saved` | **회원 전용.** 관심 공고 목록(최근 저장 순). '내 조건' 쿼리가 있으면 자격 판정 포함. 비회원이면 403 `LOGIN_REQUIRED` |
 | `GET /housing/saved/ids` | **회원 전용.** 관심 공고 id 만. 목록 하트 표시용 |
 | `PUT /housing/saved/:id` | **회원 전용.** 관심 공고로 저장. 없으면 404, 100개 초과면 400. 이미 있으면 그대로 성공 |
 | `DELETE /housing/saved/:id` | **회원 전용.** 관심 공고에서 빼기 |
 | `PUT /housing/saved` | **회원 전용.** 본문 `{ "ids": string[] }`. 비회원 기기 목록을 회원 목록에 합친다. 없는 공고는 건너뛰고, 상한(100)을 넘기면 거기서 멈춘다 |
-| `GET /features` | 서비스 켜짐/꺼짐 `{ "features": [{ "id": "housing", "enabled": true }] }`. 앱이 시작할 때 받아 꺼진 서비스를 숨깁니다. 캐시하지 않습니다. |
+| `GET /features` | 서비스 켜짐/꺼짐 `{ "features": [{ "id": "housing", "enabled": true }] }`. 앱이 시작할 때 받아 꺼진 서비스를 숨깁니다. HTTP 응답은 캐시하지 않습니다. |
 | `GET /app-config` | **토큰 없이** 호출. `{ api: { version }, update: { status: none｜optional｜required, minVersion, latestVersion, storeUrl, message } }`. 앱이 시작할 때 강제 업데이트인지 묻습니다. |
 | `GET /health` | **토큰 없이** 호출. `{ status: "ok", ready, appEnv, checks: { database } }`. `ready: false` 이면 HTTP 503 (DB 미준비). 배포·로드밸런서 프로브용. |
 | `POST /auth/session` | **토큰 없이** 호출. 서버가 기기 id 를 만들어 토큰 쌍을 줍니다. `{ tokenType, accessToken, accessExpiresIn, refreshToken, refreshExpiresIn }` (만료는 남은 초) |
@@ -575,7 +583,7 @@ benefits 의 **온통 일자리 분류 정책**은 `jobs` 로 옮기지 않습�
 - 비회원 세션(`POST /auth/session`)은 누구나 받을 수 있습니다. 비회원 JWT 는 **누구인지 증명하는 것이 아니라 세션을 식별하고 토큰 없는 호출을 막는 것**입니다. 남용은 IP 별 요청 제한(30회/분)과, 세션 발급 시 비회원 행 정리(`AUTH_GUEST_SESSION_*`)로 줄입니다. 세션을 계속 새로 받아 세션별 한도를 우회할 수는 있습니다. 회원 세션은 업체 로그인을 거치므로 이 한계가 덜합니다.
 - 비회원의 **내 조건**과 **관심 공고 id** 는 이 기기에만 암호화되어 있습니다. 로그인하면 관심 공고 id 만 서버 회원 목록에 합칩니다(`PUT /housing/saved`). 내 조건은 기기에 남습니다. 회원 관심 공고는 같은 계정으로 로그인한 다른 기기에서도 보입니다.
 - proxy 의 검증은 서명·만료만 보는 무상태 방식이라 DB 를 열지 않습니다. 그래서 폐기한 기기도 이미 받은 액세스 토큰은 만료(기본 15분)까지 유효하고, 그 뒤 갱신에서 막힙니다. 리프레시 토큰은 사용해도 이전 것이 즉시 무효가 되지는 않습니다(회전·재사용 탐지 없음).
-- **`POST /api/v1/housing/sync` 는 JWT 대상이 아닙니다.** (앱 버전 확인과 CORS 도 적용하지 않고, 요청 제한(3회/분)만 받습니다.) 앱용 API 가 아니라 운영자용 수집 트리거이고, 앱 토큰(누구나 받을 수 있는)으로 열면 오히려 보호가 약해집니다. 헤더 `X-Operator-Token` 이 `OPERATOR_TOKEN` 과 같아야 하고, production 에서는 토큰이 없거나 24자 미만이면 이 API 는 꺼져 있습니다. 평소 수집은 `HOUSING_SYNC_INTERVAL_MINUTES` 자동 수집 또는 CLI(`npm run housing:sync`)로 하세요. 웹 수집 화면은 production 에서 `ALLOW_WEB_SYNC=true` 가 아니면 막힙니다.
+- **수집 트리거 `POST /api/v1/{housing,benefits,finance,jobs,living}/sync` 는 앱 JWT 대상이 아닙니다.** (앱 버전 확인과 CORS 도 적용하지 않고, 요청 제한(3회/분)만 받습니다.) 앱 토큰으로 열면 보호가 약해집니다. 허용은 관리자 쿠키 세션(해당 섹션 `triggerSync`) 또는 헤더 `X-Operator-Token` 입니다. production 에서 쿠키도 없고 토큰이 없거나 24자 미만이면 토큰 경로는 꺼져 있습니다. 평소 수집은 섹션별 `*_SYNC_INTERVAL_MINUTES` 자동 수집, 관리 화면, 또는 CLI(`npm run housing:sync` 등)로 하세요.
 
 - **서비스 켜기/끄기**: 서비스별 기본값은 코드(`src/features/<id>/feature.ts`, 목록은 `src/features/registry.ts`)에 두고, 운영자가 바꾼 값만 DB(`feature_flags`)에 저장합니다. 값은 CLI 로 바꾸며 서버를 다시 시작할 필요가 없습니다.
 

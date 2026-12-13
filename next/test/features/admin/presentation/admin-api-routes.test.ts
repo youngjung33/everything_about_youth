@@ -8,12 +8,131 @@ import { POST as adminLogoutPost } from "@/app/api/v1/admin/logout/route";
 import { POST as adminPasswordPost } from "@/app/api/v1/admin/password/route";
 import { POST as adminAccountsPost } from "@/app/api/v1/admin/accounts/route";
 import { PATCH as adminAccountPatch } from "@/app/api/v1/admin/accounts/[loginId]/route";
+import { POST as adminFeaturesPost } from "@/app/api/v1/admin/features/route";
 
 function readBody<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
 describe("admin API routes", () => {
+  it("features POST 쿠키 없으면 401", async () => {
+    const h = setupAdminIntegration();
+    try {
+      const res = await adminFeaturesPost(
+        new Request("http://localhost/api/v1/admin/features", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: "housing", enabled: false }),
+        }),
+        undefined,
+      );
+      expect(res.status).toBe(401);
+    } finally {
+      teardownAdminIntegration(h.conn);
+    }
+  });
+
+  it("features POST 는 viewer 에게 FORBIDDEN", async () => {
+    const h = setupAdminIntegration();
+    try {
+      const { createAdminRepositories } = await import("@/features/admin/infrastructure/persistence/sqlite/admin-repositories");
+      const { insertTestAdmin } = await import("../admin-db-fixture");
+      const { accounts } = createAdminRepositories(h.conn.db, { now: () => new Date("2026-06-01T12:00:00.000Z") });
+      await insertTestAdmin(accounts, "v", "viewer");
+      const cookie = await h.loginAs("v", "secret12");
+      const res = await adminFeaturesPost(
+        new Request("http://localhost/api/v1/admin/features", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", cookie },
+          body: JSON.stringify({ id: "housing", enabled: false }),
+        }),
+        undefined,
+      );
+      expect(res.status).toBe(403);
+    } finally {
+      teardownAdminIntegration(h.conn);
+    }
+  });
+
+  it("로그인 본문이 JSON 이 아니면 BAD_REQUEST", async () => {
+    const h = setupAdminIntegration();
+    try {
+      const res = await adminLoginPost(
+        new Request("http://localhost/api/v1/admin/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{",
+        }),
+        undefined,
+      );
+      expect(res.status).toBe(400);
+      const body = await readBody<{ error: { code: string } }>(res);
+      expect(body.error.code).toBe("BAD_REQUEST");
+    } finally {
+      teardownAdminIntegration(h.conn);
+    }
+  });
+
+  it("로그인 본문이 비어 있으면 BAD_REQUEST", async () => {
+    const h = setupAdminIntegration();
+    try {
+      const res = await adminLoginPost(
+        new Request("http://localhost/api/v1/admin/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        }),
+        undefined,
+      );
+      expect(res.status).toBe(400);
+      const body = await readBody<{ error: { code: string } }>(res);
+      expect(body.error.code).toBe("BAD_REQUEST");
+    } finally {
+      teardownAdminIntegration(h.conn);
+    }
+  });
+
+  it("password POST 본문이 JSON 이 아니면 BAD_REQUEST", async () => {
+    const h = setupAdminIntegration();
+    try {
+      const cookie = await h.bootstrapAndLogin();
+      const res = await adminPasswordPost(
+        new Request("http://localhost/api/v1/admin/password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", cookie },
+          body: "{",
+        }),
+        undefined,
+      );
+      expect(res.status).toBe(400);
+      const body = await readBody<{ error: { code: string } }>(res);
+      expect(body.error.code).toBe("BAD_REQUEST");
+    } finally {
+      teardownAdminIntegration(h.conn);
+    }
+  });
+
+  it("features POST 본문이 JSON 이 아니면 BAD_REQUEST", async () => {
+    const h = setupAdminIntegration();
+    try {
+      const cookie = await h.bootstrapAndLogin();
+      const res = await adminFeaturesPost(
+        new Request("http://localhost/api/v1/admin/features", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", cookie },
+          body: "{",
+        }),
+        undefined,
+      );
+      expect(res.status).toBe(400);
+      const body = await readBody<{ error: { code: string; message?: string } }>(res);
+      expect(body.error.code).toBe("BAD_REQUEST");
+      expect(body.error.message ?? "").not.toMatch(/JSON|Unexpected/i);
+    } finally {
+      teardownAdminIntegration(h.conn);
+    }
+  });
+
   it("로그인 틀리면 ADMIN_INVALID_CREDENTIALS", async () => {
     const h = setupAdminIntegration();
     try {
@@ -248,6 +367,27 @@ describe("admin API routes", () => {
       expect(res.status).toBe(403);
       const body = await readBody<{ error: { code: string } }>(res);
       expect(body.error.code).toBe("ADMIN_ROOT_PROTECTED");
+    } finally {
+      teardownAdminIntegration(h.conn);
+    }
+  });
+
+  it("super 로 features POST 성공", async () => {
+    const h = setupAdminIntegration();
+    try {
+      const cookie = await h.bootstrapAndLogin();
+      const res = await adminFeaturesPost(
+        new Request("http://localhost/api/v1/admin/features", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", cookie },
+          body: JSON.stringify({ id: "housing", enabled: false }),
+        }),
+        undefined,
+      );
+      expect(res.status).toBe(200);
+      const body = await readBody<{ ok: boolean; feature: { id: string; enabled: boolean } | null }>(res);
+      expect(body.ok).toBe(true);
+      expect(body.feature).toMatchObject({ id: "housing", enabled: false });
     } finally {
       teardownAdminIntegration(h.conn);
     }

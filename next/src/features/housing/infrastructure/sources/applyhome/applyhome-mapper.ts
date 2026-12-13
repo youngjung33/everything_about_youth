@@ -1,5 +1,5 @@
-import { parseIsoDate, type IsoDate } from "@/common/domain/date";
-import { parseHousingType, parseSupplyType, type HousingType, type SupplyType } from "@/features/housing/domain/enums";
+import { orderDateRange, parseIsoDate, type IsoDate } from "@/common/domain/date";
+import { parseHousingType, parseSupplyType, SUPPLY_TYPE_LABELS, type HousingType, type SupplyType } from "@/features/housing/domain/enums";
 import type { Complex, NoticeDraft, UnitType } from "@/features/housing/domain/notice";
 import { parseRegionFromAddress, parseSido, type Region } from "@/common/domain/region";
 import { manwonToWon, num, str, toNumber, type Json } from "@/common/infrastructure/http/mapping";
@@ -43,7 +43,7 @@ export function pickApplicationPeriod(item: Json): { start: IsoDate | null; end:
   }
   starts.sort();
   ends.sort();
-  return { start: starts[0] ?? null, end: ends[ends.length - 1] ?? null };
+  return orderDateRange(starts[0] ?? null, ends[ends.length - 1] ?? null);
 }
 
 function resolveSupplyType(kind: ApplyhomeKind, item: Json, title: string): SupplyType {
@@ -125,7 +125,7 @@ export function mapApplyhomeDetail(item: Json, kind: ApplyhomeKind, ctx: Applyho
       item,
       kind,
       title,
-      supplyLabel: supplyType,
+      supplyLabel: SUPPLY_TYPE_LABELS[supplyType],
       regionLabel,
       start,
       end,

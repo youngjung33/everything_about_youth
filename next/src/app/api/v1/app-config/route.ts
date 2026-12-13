@@ -1,4 +1,4 @@
-import { loadAppPolicy } from "@/common/infrastructure/config/app-policy-config";
+import { loadAppPolicy } from "@/common/common-container";
 import { handleGetAppConfig } from "@/common/presentation/api/app-config";
 import { apiHandler, respond } from "@/common/presentation/api/respond";
 

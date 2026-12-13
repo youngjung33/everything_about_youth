@@ -62,6 +62,14 @@ class FakeRepo implements GuideRepository {
   async findById(id: string) {
     return this.store.find((p) => p.id === id) ?? null;
   }
+  async findByIds(ids: string[]) {
+    const out = [];
+    for (const id of ids) {
+      const item = await this.findById(id);
+      if (item) out.push(item);
+    }
+    return out;
+  }
   async findExistingFor() {
     return [];
   }

@@ -22,9 +22,9 @@ import { MyhomeSource } from "./sources/myhome/myhome-source";
 
 /** 임대주택 섹션 의존성 묶음. */
 export interface HousingContainer {
-  config: HousingConfig; // 설정
-  clock: Clock; // 시계
-  logger: Logger; // 로거
+  config: HousingConfig; // 임대주택 환경 설정
+  clock: Clock; // 현재 시각 포트
+  logger: Logger; // 공통 로그 포트
   notices: NoticeRepository; // 공고 저장소
   savedNotices: SavedNoticeRepository; // 관심 공고 저장소
   syncRuns: SyncRunRepository; // 수집 실행 저장소
@@ -39,7 +39,7 @@ export interface HousingContainer {
 
 /** 테스트·로컬용 설정 덮어쓰기 */
 export interface HousingOverrides {
-  config?: Partial<HousingConfig>; // 설정
+  config?: Partial<HousingConfig>; // 테스트에서 덮어쓸 설정
 }
 
 /** 임대주택 섹션의 의존성 조립 지점. 공통 의존성은 CommonContainer 에서 받는다. */

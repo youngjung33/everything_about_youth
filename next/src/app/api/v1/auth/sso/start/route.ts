@@ -1,4 +1,4 @@
-import { getSso } from "@/common/infrastructure/auth/auth-container";
+import { getSso } from "@/common/common-container";
 import { ssoStartBodySchema } from "@/common/presentation/api/schemas/auth-schemas";
 import { apiHandler, respond } from "@/common/presentation/api/respond";
 import { parseJsonBody } from "@/common/presentation/api/validate";

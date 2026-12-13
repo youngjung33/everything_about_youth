@@ -1,5 +1,4 @@
-import { getRuntimeEnv } from "@/common/infrastructure/config/runtime-env-config";
-import { getCommonContainer, sqliteOf } from "@/common/infrastructure/container";
+import { getCommonContainer } from "@/common/common-container";
 import type { ApiResult } from "./respond";
 
 /** GET /health 응답. */
@@ -14,27 +13,18 @@ export interface HealthDto {
   };
 }
 
-function checkDatabase(): "ok" | "fail" {
-  try {
-    sqliteOf(getCommonContainer()).raw.prepare("SELECT 1").get(); // sqliteOf
-    return "ok";
-  } catch {
-    return "fail";
-  }
-}
-
 /** GET /api/v1/health — 인증 없이 부를 수 있다. */
 export function handleHealth(): ApiResult<HealthDto> {
-  const database = checkDatabase();
+  const common = getCommonContainer();
+  const database = common.pingDatabase() ? "ok" : "fail";
   const ready = database === "ok";
   return {
     status: ready ? 200 : 503,
     body: {
       status: "ok",
       ready,
-      appEnv: getRuntimeEnv().appEnv,
+      appEnv: common.runtimeEnv.appEnv,
       checks: { database },
     },
   };
 }
-

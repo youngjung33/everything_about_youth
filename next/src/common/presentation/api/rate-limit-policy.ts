@@ -1,5 +1,5 @@
 import type { RateLimitPolicy, RateLimitResult } from "@/common/application/rate-limit";
-import { APP_CONFIG_PATH, AUTH_ENTRY_PATHS, HEALTH_PATH, OPERATOR_API_PATHS, type AuthorizationResult } from "./auth";
+import { ADMIN_LOGIN_API_PATH, APP_CONFIG_PATH, AUTH_ENTRY_PATHS, HEALTH_PATH, OPERATOR_API_PATHS, type AuthorizationResult } from "./auth";
 
 const MINUTE = 60_000;
 
@@ -20,6 +20,8 @@ export const RATE_LIMITS = {
   operator: { name: "operator", limit: 3, windowMs: MINUTE },
   /** 토큰이 없거나 틀린 요청 (IP 별). 토큰 추측을 막는다. */
   anonymous: { name: "anonymous", limit: 30, windowMs: MINUTE },
+  /** 관리자 로그인 (IP 별). 비밀번호 추측을 앱 API 한도보다 짧게 막는다. */
+  adminLogin: { name: "admin-login", limit: 10, windowMs: MINUTE },
 } as const satisfies Record<string, RateLimitPolicy>;
 
 /** rate-limit 윈도를 적용할 HTTP 메서드·경로 패턴. */
@@ -37,6 +39,7 @@ export function chooseRateLimit(pathname: string, auth: AuthorizationResult, ip:
   const byIp = (policy: RateLimitPolicy): RateLimitTarget => ({ policy, key: `ip:${ip}` });
 
   if (AUTH_ENTRY_PATHS.includes(pathname)) return byIp(RATE_LIMITS.auth);
+  if (pathname === ADMIN_LOGIN_API_PATH) return byIp(RATE_LIMITS.adminLogin);
   if (pathname === APP_CONFIG_PATH || pathname === HEALTH_PATH) return byIp(RATE_LIMITS.appConfig);
   if (OPERATOR_API_PATHS.includes(pathname)) return byIp(RATE_LIMITS.operator);
   if (!auth.ok || !auth.clientId) return byIp(RATE_LIMITS.anonymous);

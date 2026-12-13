@@ -16,9 +16,9 @@ import { Work24Source } from "./sources/work24/work24-source";
 
 /** 일자리 섹션에 주입되는 유스케이스·저장소 묶음 */
 export interface JobsContainer {
-  config: JobsConfig; // 설정
-  clock: Clock; // 시계
-  logger: Logger; // 로거
+  config: JobsConfig; // 일자리 환경 설정
+  clock: Clock; // 현재 시각 포트
+  logger: Logger; // 공통 로그 포트
   postings: JobPostingRepository; // 채용 저장소
   savedPostings: SavedJobPostingRepository; // 관심 채용 저장소
   syncRuns: SyncRunRepository; // 수집 실행 저장소
@@ -33,7 +33,7 @@ export interface JobsContainer {
 
 /** 일자리 테스트·로컬 설정 덮어쓰기. */
 export interface JobsOverrides {
-  config?: Partial<JobsConfig>; // 설정
+  config?: Partial<JobsConfig>; // 테스트에서 덮어쓸 설정
 }
 
 /** 일자리 섹션의 의존성 조립 지점. 공통 의존성은 CommonContainer 에서 받는다. */

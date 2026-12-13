@@ -42,9 +42,12 @@ export class FeatureFlags {
     private readonly logger?: Logger,
   ) {}
 
+  private listCache: FeatureState[] | null = null; // 같은 요청에서 반복 조회를 줄인다
+
   async list(): Promise<FeatureState[]> {
+    if (this.listCache) return this.listCache;
     const overrides = await this.readOverrides();
-    return this.definitions.map((d) => {
+    this.listCache = this.definitions.map((d) => {
       const overridden = Object.hasOwn(overrides, d.id);
       return {
         id: d.id,
@@ -53,6 +56,7 @@ export class FeatureFlags {
         overridden,
       };
     });
+    return this.listCache;
   }
 
   /** 모르는 서비스는 꺼진 것으로 본다. */
@@ -63,12 +67,14 @@ export class FeatureFlags {
   async set(id: string, enabled: boolean): Promise<void> {
     this.assertKnown(id);
     await this.store.setOverride(id, enabled, this.clock.now().toISOString());
+    this.listCache = null;
   }
 
   /** 운영자가 바꾼 값을 지우고 기본값으로 되돌린다. */
   async reset(id: string): Promise<void> {
     this.assertKnown(id);
     await this.store.clearOverride(id);
+    this.listCache = null;
   }
 
   private assertKnown(id: string): void {

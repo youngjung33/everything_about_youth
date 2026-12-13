@@ -40,6 +40,8 @@ export interface UpsertResult {
 export interface SchemeRepository {
   search(query: SchemeSearchQuery): Promise<SchemeSearchResult>; // 조건으로 검색
   findById(id: string): Promise<FinanceScheme | null>; // id로 단건 조회
+  /** 여러 id 를 한 번에 조회한다. 없는 id 는 빠진다. */
+  findByIds(ids: string[]): Promise<FinanceScheme[]>; // 여러 id 를 한 번에 조회한다
   /** incoming 과 병합키 또는 소스 외부ID가 같은 기존 상품을 반환한다. */
   findExistingFor(incoming: FinanceScheme[]): Promise<FinanceScheme[]>; // incoming 과 병합키 또는 소스 외부ID가 같은 기존 상품을 반환한다
   upsertMany(schemes: FinanceScheme[]): Promise<UpsertResult>; // 대량 upsert

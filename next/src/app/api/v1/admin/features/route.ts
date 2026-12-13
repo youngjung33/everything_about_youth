@@ -1,9 +1,10 @@
 import { UnknownFeatureError } from "@/common/application/feature-flags";
 import { ApiError } from "@/common/presentation/api/errors";
 import { apiHandler, respond } from "@/common/presentation/api/respond";
+import { readJsonBody } from "@/common/presentation/api/validate";
 import { canOpenFeatureFlags } from "@/features/admin/domain/permissions";
 import { applyFeatureFlagCommand, parseFeatureFlagCommand } from "@/features/admin/presentation/admin-feature-flags";
-import { getVerifiedAdminSession } from "@/features/admin/presentation/admin-auth";
+import { requireAdminSessionApi } from "@/features/admin/presentation/admin-auth";
 import { getFeatureFlags } from "@/features/registry";
 
 /** 요청마다 최신 관리자 데이터를 반영한다(정적 캐시 없음). */
@@ -13,15 +14,14 @@ export const runtime = "nodejs";
 
 /** POST — 서비스 켜기·끄기. */
 export const POST = apiHandler(async (request) => {
-  const session = await getVerifiedAdminSession();
-  if (!session) throw new ApiError("ADMIN_AUTH_REQUIRED");
+  const session = await requireAdminSessionApi(request);
   if (!canOpenFeatureFlags(session)) throw new ApiError("FORBIDDEN");
 
   let command;
   try {
-    command = parseFeatureFlagCommand(await request.json());
-  } catch (e) {
-    throw new ApiError("BAD_REQUEST", { message: e instanceof Error ? e.message : "요청이 올바르지 않습니다." });
+    command = parseFeatureFlagCommand(await readJsonBody(request));
+  } catch {
+    throw new ApiError("BAD_REQUEST");
   }
 
   const flags = getFeatureFlags();

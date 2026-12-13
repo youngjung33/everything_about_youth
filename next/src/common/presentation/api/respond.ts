@@ -1,5 +1,5 @@
 import { consoleLogger, type Logger } from "@/common/application/system";
-import { getRuntimeEnv } from "@/common/infrastructure/config/runtime-env-config";
+import { getRuntimeEnv } from "@/common/common-container";
 import { errorResponseFrom } from "./errors";
 
 /**

@@ -31,7 +31,7 @@ export interface HousingApiDeps {
 /** 목록 API pageSize 상한 */
 export const MAX_API_PAGE_SIZE = 50;
 
-/** `?sido=서울&sido=경기` 처럼 반복된 키를 배열로 유지해 웹 페이지와 같은 파서를 재사용한다. */
+/** 반복 쿼리 키를 배열로 유지해 API 검색 파서에 넘긴다. 웹 공개 목록은 `page` 만 쓴다. */
 export function toRawSearchParams(searchParams: URLSearchParams): RawSearchParams {
   const raw: Record<string, string | string[]> = {};
   for (const key of new Set(searchParams.keys())) {
@@ -49,7 +49,7 @@ function parsePageSize(searchParams: URLSearchParams): number {
 
 /**
  * GET /api/v1/housing/notices
- * 필터·정렬·페이지·'내 조건'·판정 필터(v) 파라미터는 웹 목록 화면과 동일하다. 추가로 pageSize(1~50).
+ * 앱·API 필터(sido, status, q, v 등). 웹 공개 목록은 `page` 만 쓴다. 상태 생략 시 접수중+접수예정. pageSize 1~50.
  */
 export async function handleListNotices(
   searchParams: URLSearchParams,
@@ -146,7 +146,7 @@ export async function handleMergeSaved(
   return { status: 200, body: { ids: await deps.manageSavedNotices.merge(userId, body.ids) } };
 }
 
-/** GET /api/v1/housing/notices/:id/calendar  — 접수 마감 ICS (캘린더 앱이 연다) */
+/** GET /api/v1/housing/notices/:id/calendar — 접수 마감 ICS. 앱 JWT(Bearer)가 필요하다. */
 export async function handleNoticeCalendar(
   id: string,
   deps: Pick<HousingApiDeps, "getNoticeDetail" | "clock">,

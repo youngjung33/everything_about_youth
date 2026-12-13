@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatArea, formatDday, formatPeriod, formatRange, formatWon } from "@/common/presentation/format";
+import { formatArea, formatDday, formatPeriod, formatRange, formatWon, stripMarkdown } from "@/common/presentation/format";
 
 describe("format", () => {
   it("금액", () => {
@@ -15,6 +15,10 @@ describe("format", () => {
     expect(formatWon(10_000)).toBe("1만원");
     expect(formatWon(99_995_000)).toBe("1억원");
   });
+  it("시작이 끝보다 뒤면 기간을 뒤집지 않고 이른 날을 앞에 둔다", () => {
+    expect(formatPeriod("2026-11-30", "2025-12-04")).toBe("2025.12.04 ~ 2026.11.30");
+  });
+
   it("범위/면적/기간", () => {
     expect(formatRange(1, 3, (v) => `${v}x`)).toBe("1x ~ 3x");
     expect(formatRange(2, 2, (v) => `${v}x`)).toBe("2x");
@@ -23,6 +27,11 @@ describe("format", () => {
     expect(formatArea(36)).toBe("36㎡");
     expect(formatPeriod("2026-10-01", "2026-10-20")).toBe("2026.10.01 ~ 2026.10.20");
     expect(formatPeriod(null, null)).toBe("마감일 없음");
+  });
+
+  it("목록 요약에서 마크다운 기호를 걷어 낸다", () => {
+    expect(stripMarkdown("**필수** 서류 [안내](https://example.com)")).toBe("필수 서류 안내");
+    expect(stripMarkdown("`코드`")).toBe("코드");
   });
   it("D-day", () => {
     expect(formatDday("2026-10-01", "2026-10-15", "2026-10-12")).toBe("D-3");

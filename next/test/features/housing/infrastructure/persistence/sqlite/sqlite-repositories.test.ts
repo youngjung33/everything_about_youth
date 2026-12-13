@@ -52,6 +52,17 @@ describe("SqliteNoticeRepository", () => {
     repo = new SqliteNoticeRepository(conn.db);
   });
 
+  it("findByIds 는 빈 목록이면 빈 배열", async () => {
+    expect(await repo.findByIds([])).toEqual([]);
+  });
+
+  it("findByIds 는 없는 id 를 건너뛴다", async () => {
+    const n = make();
+    await repo.upsertMany([n]);
+    const loaded = await repo.findByIds(["missing", n.id]);
+    expect(loaded.map((item) => item.id)).toEqual([n.id]);
+  });
+
   it("저장 후 그대로 복원된다", async () => {
     const n = make();
     const r = await repo.upsertMany([n]);

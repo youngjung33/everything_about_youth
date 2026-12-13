@@ -11,6 +11,7 @@ import type { AdminRole } from "@/features/admin/domain/role";
 
 const COMMON_KEY = Symbol.for("everything_about_youth.common-container");
 const ADMIN_KEY = Symbol.for("everything_about_youth.admin-container");
+const FLAGS_KEY = Symbol.for("everything_about_youth.feature-flags");
 
 const fixedClock: Clock = { now: () => new Date("2026-06-01T12:00:00.000Z") };
 
@@ -32,6 +33,7 @@ export function setupAdminIntegration(): AdminIntegrationHarness {
   const g = globalThis as typeof globalThis & Record<symbol, unknown>;
   g[COMMON_KEY] = common;
   delete g[ADMIN_KEY];
+  delete g[FLAGS_KEY];
 
   async function cookieHeader(sid: string, loginId: string, role: AdminRole): Promise<string> {
     const jwt = adminJwtConfig();
@@ -65,6 +67,7 @@ export function teardownAdminIntegration(conn: SqliteConnection): void {
   const g = globalThis as typeof globalThis & Record<symbol, unknown>;
   delete g[COMMON_KEY];
   delete g[ADMIN_KEY];
+  delete g[FLAGS_KEY];
 }
 
 /** viewer 계정 + DB 세션 (쿠키 sid 와 일치) */

@@ -30,6 +30,15 @@ export function parseIsoDate(value: string | number | null | undefined): IsoDate
   return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
+/** 시작이 끝보다 뒤면 날짜를 바꾼다. */
+export function orderDateRange(
+  start: IsoDate | null,
+  end: IsoDate | null,
+): { start: IsoDate | null; end: IsoDate | null } {
+  if (start && end && start > end) return { start: end, end: start };
+  return { start, end };
+}
+
 /** 텍스트에서 "A ~ B" 형태의 기간을 추출한다. */
 export function parseDateRange(text: string | null | undefined): { start: IsoDate | null; end: IsoDate | null } {
   const s = text ?? "";

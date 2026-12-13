@@ -9,8 +9,8 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /**
- * 수동 수집 트리거(운영자용). 앱 사용자의 JWT 와는 별개로 `X-Operator-Token` 헤더가 `OPERATOR_TOKEN` 과 같아야 한다.
- * 운영에서 `OPERATOR_TOKEN` 이 없으면 이 API 는 꺼져 있다. 평소 수집은 `HOUSING_SYNC_INTERVAL_MINUTES` 자동 수집이 한다.
+ * 수동 수집 트리거(운영자용). 관리자 쿠키(해당 섹션 수집 권한) 또는 `X-Operator-Token` 이 필요하다.
+ * 운영에서 쿠키도 없고 `OPERATOR_TOKEN` 도 없으면 이 API 는 꺼져 있다. 평소 수집은 `HOUSING_SYNC_INTERVAL_MINUTES` 자동 수집이 한다.
  */
 export const POST = apiHandler(async (request) => {
   await assertSyncOperator(request, "housing");

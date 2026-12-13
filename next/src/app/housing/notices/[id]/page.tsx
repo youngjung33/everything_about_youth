@@ -5,6 +5,7 @@ import { PublicCatalogDetail, PublicCatalogDisabled } from "@/common/presentatio
 import { HOUSING_TYPE_LABELS, NOTICE_STATUS_LABELS, SOURCE_LABELS, SUPPLY_TYPE_LABELS } from "@/features/housing/domain/enums";
 import { getHousingContainer } from "@/features/housing/housing-container";
 import { regionLabel } from "@/features/housing/presentation/region-label";
+import { koreanizeSupplyTypeCodes } from "@/features/housing/presentation/catalog-copy";
 import { HOUSING_BASE } from "@/features/housing/presentation/routes";
 import { getFeatureFlags } from "@/features/registry";
 
@@ -25,7 +26,7 @@ export default async function NoticeDetailPage(props: PageProps<"/housing/notice
       listHref={HOUSING_BASE}
       title={notice.title}
       badges={[NOTICE_STATUS_LABELS[status], SUPPLY_TYPE_LABELS[notice.supplyType], ...notice.housingTypes.map((h) => HOUSING_TYPE_LABELS[h])]}
-      summary={notice.eligibilityText}
+      summary={koreanizeSupplyTypeCodes(notice.eligibilityText)}
       facts={[
         { label: "기관", value: notice.organization },
         { label: "지역", value: regionLabel(notice.regions) },

@@ -1,8 +1,9 @@
 import { adminJwtConfig, getAdminContainer } from "@/features/admin/admin-container";
-import { getCommonContainer } from "@/common/infrastructure/container";
+import { getCommonContainer } from "@/common/common-container";
 import { adminCookieOptions, ADMIN_SESSION_COOKIE, signAdminSessionCookie } from "@/features/admin/presentation/admin-session-cookie";
 import { mapAdminLoginError } from "@/features/admin/presentation/admin-auth";
 import { apiHandler, respond } from "@/common/presentation/api/respond";
+import { parseJsonBody } from "@/common/presentation/api/validate";
 import { z } from "zod";
 
 /** 요청마다 최신 관리자 데이터를 반영한다(정적 캐시 없음). */
@@ -19,7 +20,7 @@ const bodySchema = z.object({
 export const POST = apiHandler(async (request) => {
   const container = getAdminContainer();
   await container.ensureBootstrap();
-  const json = bodySchema.parse(await request.json());
+  const json = await parseJsonBody(request, bodySchema);
   const common = getCommonContainer();
   const nowMs = common.clock.now().getTime();
   try {

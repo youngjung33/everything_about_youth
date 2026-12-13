@@ -3,7 +3,7 @@ import { ApiError } from "@/common/presentation/api/errors";
 import { canAdminPermission, type AdminAction, type AdminRole } from "../domain/role";
 import type { AdminSyncSection } from "../domain/permissions";
 import { adminJwtConfig, getAdminContainer } from "../admin-container";
-import { getCommonContainer } from "@/common/infrastructure/container";
+import { getCommonContainer } from "@/common/common-container";
 import type { AdminSessionView } from "../application/use-cases/verify-admin-session";
 import { AdminAccountError, AdminAuthError, AdminSessionError } from "../application/admin-errors";
 import { ADMIN_SESSION_COOKIE, parseAdminSessionCookie } from "./admin-session-cookie";
@@ -27,27 +27,32 @@ export async function getVerifiedAdminSession(): Promise<AdminSessionView | null
   }
 }
 
+/** API: 요청 쿠키로 관리자 세션을 확인한다. 없으면 ADMIN_AUTH_REQUIRED. */
+export async function requireAdminSessionApi(request: Request): Promise<AdminSessionView> {
+  const token = request.headers.get("cookie")?.match(new RegExp(`${ADMIN_SESSION_COOKIE}=([^;]+)`))?.[1];
+  const { secret, issuer, audience } = adminJwtConfig();
+  const payload = await parseAdminSessionCookie(token, secret, issuer, audience);
+  if (!payload) throw new ApiError("ADMIN_AUTH_REQUIRED");
+  try {
+    return await getAdminContainer().verifySession.execute(
+      payload.sid,
+      getCommonContainer().clock.now().toISOString(),
+    );
+  } catch (e) {
+    if (e instanceof AdminSessionError) throw new ApiError("ADMIN_AUTH_REQUIRED");
+    throw e;
+  }
+}
+
 /** API: 관리자 세션·권한 확인. 실패 시 ApiError */
 export async function requireAdminApi(
   request: Request,
   action: AdminAction,
   ctx?: { section?: AdminSyncSection },
 ): Promise<AdminSessionView> {
-  const token = request.headers.get("cookie")?.match(new RegExp(`${ADMIN_SESSION_COOKIE}=([^;]+)`))?.[1];
-  const { secret, issuer, audience } = adminJwtConfig();
-  const payload = await parseAdminSessionCookie(token, secret, issuer, audience);
-  if (!payload) throw new ApiError("ADMIN_AUTH_REQUIRED");
-  try {
-    const session = await getAdminContainer().verifySession.execute(
-      payload.sid,
-      getCommonContainer().clock.now().toISOString(),
-    );
-    if (!canAdminPermission(session.permissions, action, ctx)) throw new ApiError("FORBIDDEN");
-    return session;
-  } catch (e) {
-    if (e instanceof AdminSessionError) throw new ApiError("ADMIN_AUTH_REQUIRED");
-    throw e;
-  }
+  const session = await requireAdminSessionApi(request);
+  if (!canAdminPermission(session.permissions, action, ctx)) throw new ApiError("FORBIDDEN");
+  return session;
 }
 
 /** 로그인 API 오류 매핑 */

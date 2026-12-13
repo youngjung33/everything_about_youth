@@ -2,7 +2,7 @@ import { authorizeOperator } from "@/common/presentation/api/operator";
 import { ApiError } from "@/common/presentation/api/errors";
 import { canTriggerSync, type AdminSyncSection } from "../domain/permissions";
 import { adminJwtConfig, getAdminContainer } from "../admin-container";
-import { getCommonContainer } from "@/common/infrastructure/container";
+import { getCommonContainer } from "@/common/common-container";
 import { ADMIN_SESSION_COOKIE, parseAdminSessionCookie } from "./admin-session-cookie";
 import { AdminSessionError } from "../application/admin-errors";
 

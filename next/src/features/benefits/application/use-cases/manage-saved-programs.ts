@@ -40,9 +40,12 @@ export class ManageSavedPrograms {
   /** 저장 순(최근 우선). 삭제된 정책은 건너뜀. profile 있으면 자격 판정 포함 */
   async list(userId: string, profile?: ApplicantProfile): Promise<ProgramListItem[]> {
     const today = todayInKst(this.clock.now());
+    const rows = await this.saved.list(userId);
+    const found = await this.programs.findByIds(rows.map((row) => row.programId));
+    const byId = new Map(found.map((program) => [program.id, program]));
     const items: ProgramListItem[] = [];
-    for (const row of await this.saved.list(userId)) {
-      const program = await this.programs.findById(row.programId);
+    for (const row of rows) {
+      const program = byId.get(row.programId);
       if (!program) continue;
       items.push(toItem(program, today, profile));
     }

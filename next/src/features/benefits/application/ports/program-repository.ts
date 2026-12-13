@@ -40,6 +40,8 @@ export interface UpsertResult {
 export interface ProgramRepository {
   search(query: ProgramSearchQuery): Promise<ProgramSearchResult>; // 조건으로 검색
   findById(id: string): Promise<BenefitProgram | null>; // id로 단건 조회
+  /** 여러 id 를 한 번에 조회한다. 없는 id 는 빠진다. */
+  findByIds(ids: string[]): Promise<BenefitProgram[]>; // 여러 id 를 한 번에 조회한다
   /** incoming 과 병합키 또는 소스 외부ID가 같은 기존 정책들 */
   findExistingFor(incoming: BenefitProgram[]): Promise<BenefitProgram[]>; // incoming 과 병합키 또는 소스 외부ID가 같은 기존 정책들
   upsertMany(programs: BenefitProgram[]): Promise<UpsertResult>; // 대량 upsert

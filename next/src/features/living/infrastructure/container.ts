@@ -14,9 +14,9 @@ import { CuratedSource } from "./sources/curated/curated-source";
 
 /** 생활정보 섹션에 주입되는 유스케이스·저장소 묶음 */
 export interface LivingContainer {
-  config: LivingConfig; // 설정
-  clock: Clock; // 시계
-  logger: Logger; // 로거
+  config: LivingConfig; // 이사·생활 환경 설정
+  clock: Clock; // 현재 시각 포트
+  logger: Logger; // 공통 로그 포트
   guides: GuideRepository; // 안내 저장소
   savedGuides: SavedGuideRepository; // 관심 안내 저장소
   syncRuns: SyncRunRepository; // 수집 실행 저장소
@@ -30,7 +30,7 @@ export interface LivingContainer {
 
 /** 이사·생활 테스트·로컬 설정 덮어쓰기. */
 export interface LivingOverrides {
-  config?: Partial<LivingConfig>; // 설정
+  config?: Partial<LivingConfig>; // 테스트에서 덮어쓸 설정
 }
 
 /** 생활정보 섹션의 의존성 조립 지점. 공통 의존성은 CommonContainer 에서 받는다. */

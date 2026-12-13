@@ -15,9 +15,9 @@ import { OntongSource } from "./sources/ontong/ontong-source";
 
 /** 청년 혜택 섹션 의존성 묶음 */
 export interface BenefitsContainer {
-  config: BenefitsConfig; // 설정
-  clock: Clock; // 시계
-  logger: Logger; // 로거
+  config: BenefitsConfig; // 청년 혜택 환경 설정
+  clock: Clock; // 현재 시각 포트
+  logger: Logger; // 공통 로그 포트
   programs: ProgramRepository; // 정책 저장소
   savedPrograms: SavedProgramRepository; // 관심 정책 저장소
   syncRuns: SyncRunRepository; // 수집 실행 저장소
@@ -32,7 +32,7 @@ export interface BenefitsContainer {
 
 /** 테스트·로컬용 설정 덮어쓰기 */
 export interface BenefitsOverrides {
-  config?: Partial<BenefitsConfig>; // 설정
+  config?: Partial<BenefitsConfig>; // 테스트에서 덮어쓸 설정
 }
 
 /** 청년 혜택 의존성 조립. 공통 의존성은 CommonContainer 에서 받는다. */

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { safeAdminNextPath } from "../admin-login-next";
 import { ADMIN_API_LOGIN } from "../routes";
 
 /** 관리자 로그인 폼. 성공하면 nextPath 로 이동한다. */
@@ -28,7 +29,7 @@ export function AdminLoginForm(props: { nextPath: string }) {
         setError(data.error?.message ?? "로그인하지 못했습니다.");
         return;
       }
-      router.push(props.nextPath.startsWith("/") ? props.nextPath : "/admin");
+      router.push(safeAdminNextPath(props.nextPath));
       router.refresh();
     } catch {
       setError("로그인하지 못했습니다.");

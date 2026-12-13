@@ -18,6 +18,10 @@ import { shStrategy } from "@/features/housing/infrastructure/sources/crawlers/s
 const FETCHED_AT = "2026-10-12T03:00:00.000Z";
 
 describe("board text 추출", () => {
+  it("시작이 끝보다 뒤인 접수기간은 날짜를 바꾼다", () => {
+    expect(extractApplicationPeriod("접수기간 : 2026.11.30 ~ 2025.12.04")).toEqual({ start: "2025-12-04", end: "2026-11-30" });
+  });
+
   it("접수기간(전체 날짜 / 연도 생략 / 단일일)", () => {
     expect(extractApplicationPeriod("■ 접수기간 : 2026. 10. 26.(월) ~ 2026.11. 06.(금) 18시까지")).toEqual({ start: "2026-10-26", end: "2026-11-06" });
     expect(extractApplicationPeriod("신청기간: 2026.12.28 ~ 1.5")).toEqual({ start: "2026-12-28", end: "2027-01-05" });

@@ -1,5 +1,5 @@
 import { getAdminContainer } from "@/features/admin/admin-container";
-import { getCommonContainer } from "@/common/infrastructure/container";
+import { getCommonContainer } from "@/common/common-container";
 import { mapAdminAccountError, requireAdminApi } from "@/features/admin/presentation/admin-auth";
 import { parseAdminRole } from "@/features/admin/domain/role";
 import type { AdminPermissionsOverride } from "@/features/admin/domain/permissions";

@@ -43,9 +43,12 @@ export class ManageSavedNotices {
    */
   async list(userId: string, profile?: ApplicantProfile): Promise<NoticeListItem[]> {
     const today = todayInKst(this.clock.now());
+    const rows = await this.saved.list(userId);
+    const found = await this.notices.findByIds(rows.map((row) => row.noticeId));
+    const byId = new Map(found.map((notice) => [notice.id, notice]));
     const items: NoticeListItem[] = [];
-    for (const row of await this.saved.list(userId)) {
-      const notice = await this.notices.findById(row.noticeId);
+    for (const row of rows) {
+      const notice = byId.get(row.noticeId);
       if (!notice) continue;
       items.push(toItem(notice, today, profile));
     }

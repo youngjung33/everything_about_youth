@@ -1,4 +1,4 @@
-import { parseIsoDate, type IsoDate } from "@/common/domain/date";
+import { orderDateRange, parseIsoDate, type IsoDate } from "@/common/domain/date";
 
 const FULL_DATE = /(\d{4})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})/;
 const PARTIAL_DATE = /(\d{1,2})\s*[.월/]\s*(\d{1,2})/;
@@ -29,7 +29,7 @@ export function extractApplicationPeriod(text: string): { start: IsoDate | null;
 
     const afterSep = rest.slice(sep + 1, sep + 80);
     const full = afterSep.match(FULL_DATE);
-    if (full && full.index !== undefined && full.index < 20) return { start, end: parseIsoDate(full[0]) ?? start };
+    if (full && full.index !== undefined && full.index < 20) return orderDateRange(start, parseIsoDate(full[0]) ?? start);
 
     const [sy, sm] = start.split("-").map(Number) as [number, number];
     const partial = afterSep.match(PARTIAL_DATE);
@@ -37,11 +37,11 @@ export function extractApplicationPeriod(text: string): { start: IsoDate | null;
       const month = Number(partial[1]);
       const day = Number(partial[2]);
       const year = month < sm ? sy + 1 : sy;
-      return { start, end: parseIsoDate(`${year}-${month}-${day}`) ?? start };
+      return orderDateRange(start, parseIsoDate(`${year}-${month}-${day}`) ?? start);
     }
     const dayOnly = afterSep.match(DAY_ONLY);
     if (dayOnly && dayOnly.index !== undefined && dayOnly.index < 8) {
-      return { start, end: parseIsoDate(`${sy}-${sm}-${Number(dayOnly[1])}`) ?? start };
+      return orderDateRange(start, parseIsoDate(`${sy}-${sm}-${Number(dayOnly[1])}`) ?? start);
     }
     return { start, end: start };
   }

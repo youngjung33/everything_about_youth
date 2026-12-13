@@ -1,4 +1,4 @@
-import { getAuthService } from "@/common/infrastructure/auth/auth-container";
+import { getAuthService } from "@/common/common-container";
 import { handleStartSession } from "@/common/presentation/api/auth";
 import { apiHandler, respond } from "@/common/presentation/api/respond";
 

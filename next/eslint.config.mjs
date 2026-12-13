@@ -48,11 +48,16 @@ const LAYERS = {
       "**/infrastructure/persistence/**",
       "**/infrastructure/http/**",
       "**/infrastructure/crawler/**",
+      "**/infrastructure/container",
+      "**/infrastructure/container.ts",
+      "@/common/infrastructure/container",
+      "@/common/infrastructure/auth/**",
+      "@/common/infrastructure/config/**",
       "better-sqlite3",
       "drizzle-orm",
       "drizzle-orm/*",
     ],
-    message: "presentation/app 은 infrastructure 구현(persistence·sources·crawler)을 import 할 수 없습니다. container·domain 을 통하세요.",
+    message: "presentation/app 은 infrastructure 구현을 import 할 수 없습니다. common-container 와 섹션 container·domain 을 통하세요.",
   },
 };
 

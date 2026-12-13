@@ -2,7 +2,7 @@ import { requireMemberUserId } from "@/common/presentation/api/auth";
 import { mergeSavedPostingsBodySchema } from "@/common/presentation/api/schemas/jobs-schemas";
 import { apiHandler, respond } from "@/common/presentation/api/respond";
 import { parseJsonBody } from "@/common/presentation/api/validate";
-import { getAuthClientStore } from "@/common/infrastructure/auth/auth-container";
+import { getAuthClientStore } from "@/common/common-container";
 import { getJobsContainer } from "@/features/jobs/jobs-container";
 import { handleListSaved, handleMergeSaved } from "@/features/jobs/presentation/api/handlers";
 import { assertJobsEnabled } from "../guard";

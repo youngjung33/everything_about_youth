@@ -12,6 +12,7 @@ function emptyRepo(): SchemeRepository {
   return {
     search: async () => ({ items: [], total: 0 }),
     findById: async () => null,
+    findByIds: async () => [],
     findExistingFor: async () => [],
     upsertMany: async () => ({ inserted: 0, updated: 0 }),
   };

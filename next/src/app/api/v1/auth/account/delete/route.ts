@@ -1,4 +1,4 @@
-import { getSso } from "@/common/infrastructure/auth/auth-container";
+import { getSso } from "@/common/common-container";
 import { apiHandler, clientIdOf, respond } from "@/common/presentation/api/respond";
 import { handleDeleteAccount } from "@/common/presentation/api/sso";
 

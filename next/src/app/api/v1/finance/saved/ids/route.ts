@@ -1,6 +1,6 @@
 import { requireMemberUserId } from "@/common/presentation/api/auth";
 import { apiHandler, respond } from "@/common/presentation/api/respond";
-import { getAuthClientStore } from "@/common/infrastructure/auth/auth-container";
+import { getAuthClientStore } from "@/common/common-container";
 import { getFinanceContainer } from "@/features/finance/finance-container";
 import { handleListSavedIds } from "@/features/finance/presentation/api/handlers";
 import { assertFinanceEnabled } from "../../guard";

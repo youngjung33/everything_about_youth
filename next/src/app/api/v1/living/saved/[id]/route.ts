@@ -1,6 +1,6 @@
 import { requireMemberUserId } from "@/common/presentation/api/auth";
 import { apiHandler, respond } from "@/common/presentation/api/respond";
-import { getAuthClientStore } from "@/common/infrastructure/auth/auth-container";
+import { getAuthClientStore } from "@/common/common-container";
 import { getLivingContainer } from "@/features/living/living-container";
 import { handleSaveGuide, handleUnsaveGuide } from "@/features/living/presentation/api/handlers";
 import { assertLivingEnabled } from "../../guard";

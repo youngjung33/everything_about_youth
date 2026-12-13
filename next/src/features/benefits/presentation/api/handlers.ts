@@ -31,7 +31,7 @@ export interface BenefitsApiDeps {
 /** 목록 API pageSize 상한 */
 export const MAX_API_PAGE_SIZE = 50;
 
-/** 반복 쿼리 키를 배열로 유지해 웹 파서 재사용 */
+/** 반복 쿼리 키를 배열로 유지해 API 검색 파서에 넘긴다. 웹 공개 목록은 `page` 만 쓴다. */
 export function toRawSearchParams(searchParams: URLSearchParams): RawSearchParams {
   const raw: Record<string, string | string[]> = {};
   for (const key of new Set(searchParams.keys())) {
@@ -49,7 +49,7 @@ function parsePageSize(searchParams: URLSearchParams): number {
 
 /**
  * GET /api/v1/benefits/programs
- * 필터·정렬·페이지·내 조건·판정(v) 은 웹 목록과 동일. pageSize 1~50.
+ * 앱·API 필터. 웹 공개 목록은 `page` 만 쓴다. 상태 생략 시 접수중+접수예정. pageSize 1~50.
  */
 export async function handleListPrograms(
   searchParams: URLSearchParams,
@@ -146,7 +146,7 @@ export async function handleMergeSaved(
   return { status: 200, body: { ids: await deps.manageSavedPrograms.merge(userId, body.ids) } };
 }
 
-/** GET /api/v1/benefits/programs/:id/calendar — 마감 ICS */
+/** GET /api/v1/benefits/programs/:id/calendar — 마감 ICS. 앱 JWT(Bearer)가 필요하다. */
 export async function handleProgramCalendar(
   id: string,
   deps: Pick<BenefitsApiDeps, "getProgramDetail" | "clock">,

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { catalogPage } from "./catalog-page";
+import { stripMarkdown } from "./format";
 import { CATALOG_SITE_FOOTER, MISSING_SUMMARY_BODY } from "./service-copy";
 
 export { catalogPage };
@@ -90,7 +91,7 @@ export function PublicCatalogList(props: {
                 <p className="hint">
                   {item.organization} · {item.meta}
                 </p>
-                <p>{item.summary?.trim() || MISSING_SUMMARY_BODY}</p>
+                <p>{item.summary?.trim() ? stripMarkdown(item.summary) : MISSING_SUMMARY_BODY}</p>
               </article>
             ))}
           </div>
@@ -143,7 +144,7 @@ export function PublicCatalogDetail(props: {
           ))}
         </div>
         <h1>{props.title}</h1>
-        <p className="collected-body">{props.summary?.trim() || MISSING_SUMMARY_BODY}</p>
+        <p className="collected-body">{props.summary?.trim() ? stripMarkdown(props.summary) : MISSING_SUMMARY_BODY}</p>
         <section className="panel">
           <h2>개요</h2>
           <dl className="meta wide">

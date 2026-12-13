@@ -52,9 +52,12 @@ export class ManageSavedJobPostings {
 
   async list(userId: string, profile?: ApplicantProfile): Promise<PostingListItem[]> {
     const today = todayInKst(this.clock.now());
+    const rows = await this.saved.list(userId);
+    const found = await this.postings.findByIds(rows.map((row) => row.postingId));
+    const byId = new Map(found.map((program) => [program.id, program]));
     const items: PostingListItem[] = [];
-    for (const row of await this.saved.list(userId)) {
-      const program = await this.postings.findById(row.postingId);
+    for (const row of rows) {
+      const program = byId.get(row.postingId);
       if (!program) continue;
       items.push(toItem(program, today, profile));
     }

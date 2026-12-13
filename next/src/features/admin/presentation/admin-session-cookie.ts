@@ -7,8 +7,8 @@ const ADMIN_JWT_USE = "admin";
 
 /** 관리자 세션 쿠키에 담는 값 */
 export interface AdminCookiePayload {
-  sid: string; // session id
-  loginId: string; // login id
+  sid: string; // 세션 id
+  loginId: string; // 관리자 계정 id
   role: AdminRole; // 등급
 }
 

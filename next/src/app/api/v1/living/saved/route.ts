@@ -2,7 +2,7 @@ import { requireMemberUserId } from "@/common/presentation/api/auth";
 import { mergeSavedGuidesBodySchema } from "@/common/presentation/api/schemas/living-schemas";
 import { apiHandler, respond } from "@/common/presentation/api/respond";
 import { parseJsonBody } from "@/common/presentation/api/validate";
-import { getAuthClientStore } from "@/common/infrastructure/auth/auth-container";
+import { getAuthClientStore } from "@/common/common-container";
 import { getLivingContainer } from "@/features/living/living-container";
 import { handleListSaved, handleMergeSaved } from "@/features/living/presentation/api/handlers";
 import { assertLivingEnabled } from "../guard";

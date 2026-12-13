@@ -39,9 +39,12 @@ export class ManageSavedGuides {
 
   async list(userId: string, profile?: ApplicantProfile): Promise<GuideListItem[]> {
     const today = todayInKst(this.clock.now());
+    const rows = await this.saved.list(userId);
+    const found = await this.guides.findByIds(rows.map((row) => row.guideId));
+    const byId = new Map(found.map((program) => [program.id, program]));
     const items: GuideListItem[] = [];
-    for (const row of await this.saved.list(userId)) {
-      const program = await this.guides.findById(row.guideId);
+    for (const row of rows) {
+      const program = byId.get(row.guideId);
       if (!program) continue;
       items.push(toItem(program, today, profile));
     }
