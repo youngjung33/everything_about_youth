@@ -21,7 +21,7 @@ export interface IssuedToken {
 /** verify 실패 원인(만료 vs 서명·형식 오류). */
 export class InvalidTokenError extends Error {
   constructor(public readonly reason: "expired" | "invalid", message?: string) {
-    super(message ?? (reason === "expired" ? "토큰이 만료되었습니다." : "토큰이 올바르지 않습니다.")); // super
+    super(message ?? (reason === "expired" ? "토큰이 만료되었습니다." : "토큰이 올바르지 않습니다."));
   }
 }
 
@@ -78,7 +78,7 @@ export type AuthErrorCode = "invalid_refresh";
 /** [AuthErrorCode] 를 담는 인증 도메인 오류. */
 export class AuthError extends Error {
   constructor(public readonly code: AuthErrorCode, message: string) {
-    super(message); // super
+    super(message);
   }
 }
 

@@ -4,7 +4,7 @@ import { ApiError } from "./errors";
 /** 운영자 요청에 담는 헤더. 값은 서버의 `OPERATOR_TOKEN` 과 같아야 한다. */
 export const OPERATOR_TOKEN_HEADER = "x-operator-token";
 
-/** 모듈 상수 MIN_OPERATOR_TOKEN_LENGTH. */
+/** 운영 OPERATOR_TOKEN 최소 길이. */
 export const MIN_OPERATOR_TOKEN_LENGTH = 24;
 
 /** 관리·수집 API 토큰 판정. */

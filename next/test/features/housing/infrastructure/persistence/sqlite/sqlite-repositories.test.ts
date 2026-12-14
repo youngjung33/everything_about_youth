@@ -89,6 +89,42 @@ describe("SqliteNoticeRepository", () => {
     expect(loaded!.complexes).toHaveLength(0);
   });
 
+  it("마감이 포함된 정렬에서 접수중·예정이 마감보다 뒤에 오면 실패한다", async () => {
+    await repo.upsertMany([
+      make({ title: "마감-오래됨", applicationStart: "2026-01-01", applicationEnd: "2026-03-06" }),
+      make({ title: "접수중", applicationStart: "2026-10-01", applicationEnd: "2026-10-20" }),
+      make({ title: "예정", applicationStart: "2026-11-01", applicationEnd: "2026-11-10" }),
+    ]);
+    const { items } = await repo.search({
+      today: TODAY,
+      sort: "deadline",
+      statuses: ["upcoming", "open", "closed"],
+    });
+    expect(items.map((i) => i.title)).toEqual(["접수중", "예정", "마감-오래됨"]);
+  });
+
+  it("저장된 공고일이 마감보다 늦으면 그대로 돌려주면 실패한다", async () => {
+    const n = make({ title: "공고일늦음", announcementDate: "2026-02-19", applicationStart: "2026-01-01", applicationEnd: "2026-03-06" });
+    await repo.upsertMany([n]);
+    conn.raw.prepare("UPDATE notices SET announcement_date = ? WHERE id = ?").run("2026-10-23", n.id);
+    expect((await repo.findById(n.id))?.announcementDate).toBeNull();
+  });
+
+  it("저장된 뒤바뀐 접수기간을 마감으로만 검색하면 실패한다", async () => {
+    const n = make({ title: "기간뒤집힘", applicationStart: "2026-10-01", applicationEnd: "2026-10-20" });
+    await repo.upsertMany([n]);
+    conn.raw
+      .prepare("UPDATE notices SET application_start = ?, application_end = ? WHERE id = ?")
+      .run("2026-11-30", "2025-12-04", n.id);
+    const loaded = await repo.findById(n.id);
+    expect(loaded?.applicationStart).toBe("2025-12-04");
+    expect(loaded?.applicationEnd).toBe("2026-11-30");
+    const open = await repo.search({ today: TODAY, sort: "deadline", statuses: ["open"] });
+    expect(open.items.map((i) => i.title)).toContain("기간뒤집힘");
+    const closed = await repo.search({ today: TODAY, sort: "deadline", statuses: ["closed"] });
+    expect(closed.items.map((i) => i.title)).not.toContain("기간뒤집힘");
+  });
+
   it("기본 검색은 접수중+접수예정만, 마감 임박순", async () => {
     await repo.upsertMany([
       make({ title: "마감", applicationStart: "2026-09-01", applicationEnd: "2026-09-30" }),

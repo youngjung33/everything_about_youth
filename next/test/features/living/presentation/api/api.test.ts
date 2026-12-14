@@ -117,6 +117,21 @@ describe("living API handlers", () => {
     await expect(handleSaveGuide("u1", guides[0]!.id, deps)).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
+  it("요약 마크다운을 남기면 실패한다", async () => {
+    const { deps, guides } = setup([
+      draft({
+        summary: "거주지 **관할** 안내",
+        checklistSteps: [{ order: 1, title: "준비", summary: "**필수** 서류", url: "https://www.gov.kr" }],
+      }),
+    ]);
+    const list = await handleListGuides(new URLSearchParams(), deps);
+    expect(list.body.items[0]!.summary).toBe("거주지 관할 안내");
+    const detail = await handleGetGuide(guides[0]!.id, new URLSearchParams(), deps);
+    expect(detail.body.summary).toBe("거주지 관할 안내");
+    expect(detail.body.checklistSteps[0]!.summary).toBe("필수 서류");
+    expect(detail.body.checklistSteps[0]!.url).toBeNull();
+  });
+
   it("pageSize 는 API 상한(50)으로 clamp", async () => {
     const { deps } = setup([draft()]);
     const list = await handleListGuides(new URLSearchParams({ pageSize: "999" }), deps);

@@ -4,7 +4,7 @@ import { ALLOW_ALL, parseRobots, type RobotsPolicy } from "./robots";
 /** robots.txt 에 의해 크롤이 금지된 URL. */
 export class RobotsDisallowedError extends Error {
   constructor(url: string) {
-    super(`robots.txt 가 접근을 금지합니다: ${url}`); // super
+    super(`robots.txt 가 접근을 금지합니다: ${url}`);
     this.name = "RobotsDisallowedError";
   }
 }

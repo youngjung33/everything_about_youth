@@ -25,7 +25,7 @@ export interface FeatureState {
 /** 등록되지 않은 feature id. */
 export class UnknownFeatureError extends Error {
   constructor(public readonly featureId: string, known: string[]) {
-    super(`알 수 없는 서비스입니다: ${featureId} (사용 가능: ${known.join(", ")})`); // super
+    super(`알 수 없는 서비스입니다: ${featureId} (사용 가능: ${known.join(", ")})`);
   }
 }
 
@@ -42,7 +42,7 @@ export class FeatureFlags {
     private readonly logger?: Logger,
   ) {}
 
-  private listCache: FeatureState[] | null = null; // 같은 요청에서 반복 조회를 줄인다
+  private listCache: FeatureState[] | null = null; // set/reset 전까지 프로세스 안에서 목록을 재사용한다
 
   async list(): Promise<FeatureState[]> {
     if (this.listCache) return this.listCache;

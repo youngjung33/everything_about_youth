@@ -18,7 +18,7 @@ export interface AuthConfig {
   refreshTtlSec: number; // 리프레시 토큰 유효 시간(초)
 }
 
-/** 모듈 상수 MIN_SECRET_LENGTH. */
+/** 운영 JWT_SECRET 최소 길이. */
 export const MIN_SECRET_LENGTH = 32;
 
 /** 개발에서 JWT_SECRET 이 없을 때만 쓰는 값. 운영에서는 절대 쓰이지 않는다(없으면 시작을 거부한다). */

@@ -1,4 +1,6 @@
-import { and, asc, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, lte, notExists, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, exists, inArray, notExists, or, sql, type SQL } from "drizzle-orm";
+import { orderDateRange } from "@/common/domain/date";
+import { catalogStatusConds, deadlineOrderBy } from "@/common/infrastructure/persistence/sqlite/catalog-dates";
 import type {
   SchemeRepository,
   SchemeSearchQuery,
@@ -33,28 +35,7 @@ export class SqliteSchemeRepository implements SchemeRepository {
     const conds: SQL[] = [];
 
     const statuses = q.statuses && q.statuses.length > 0 ? q.statuses : (["open", "upcoming"] as const);
-    const statusConds: SQL[] = [];
-    for (const status of statuses) {
-      if (status === "open") {
-        statusConds.push(
-          and(
-            or(isNull(financeSchemes.applicationStart), lte(financeSchemes.applicationStart, q.today)),
-            or(isNull(financeSchemes.applicationEnd), gte(financeSchemes.applicationEnd, q.today)),
-          )!,
-        );
-      } else if (status === "upcoming") {
-        statusConds.push(
-          and(
-            isNotNull(financeSchemes.applicationStart),
-            gt(financeSchemes.applicationStart, q.today),
-            or(isNull(financeSchemes.applicationEnd), gte(financeSchemes.applicationEnd, q.today)),
-          )!,
-        );
-      } else {
-        statusConds.push(and(isNotNull(financeSchemes.applicationEnd), lt(financeSchemes.applicationEnd, q.today))!);
-      }
-    }
-    conds.push(or(...statusConds)!);
+    conds.push(or(...catalogStatusConds(statuses, financeSchemes.applicationStart, financeSchemes.applicationEnd, q.today))!);
 
     if (q.sidos && q.sidos.length > 0) {
       const regionConds: SQL[] = [inArray(financeSchemeRegions.sido, q.sidos)];
@@ -114,7 +95,7 @@ export class SqliteSchemeRepository implements SchemeRepository {
             sql`coalesce(${financeSchemes.announcementDate}, ${financeSchemes.applicationStart}, substr(${financeSchemes.createdAt}, 1, 10)) DESC`,
             asc(financeSchemes.id),
           ]
-        : [sql`${financeSchemes.applicationEnd} IS NULL`, asc(financeSchemes.applicationEnd), asc(financeSchemes.id)];
+        : deadlineOrderBy(financeSchemes.applicationStart, financeSchemes.applicationEnd, financeSchemes.id, q.today);
 
     let query = this.db.select({ id: financeSchemes.id }).from(financeSchemes).where(where).orderBy(...orderBy).$dynamic();
     if (q.limit !== undefined) query = query.limit(q.limit).offset(q.offset ?? 0);
@@ -139,14 +120,23 @@ export class SqliteSchemeRepository implements SchemeRepository {
         ids.add(r.id);
       }
     }
+    const bySource = new Map<string, Set<string>>();
     for (const n of incoming) {
       for (const s of n.sources) {
-        const row = this.db
+        const set = bySource.get(s.source) ?? new Set<string>();
+        set.add(s.externalId);
+        bySource.set(s.source, set);
+      }
+    }
+    for (const [source, externalIds] of bySource) {
+      for (const idsChunk of chunk([...externalIds])) {
+        for (const row of this.db
           .select({ schemeId: financeSchemeSources.schemeId })
           .from(financeSchemeSources)
-          .where(and(eq(financeSchemeSources.source, s.source), eq(financeSchemeSources.externalId, s.externalId)))
-          .get();
-        if (row) ids.add(row.schemeId);
+          .where(and(eq(financeSchemeSources.source, source), inArray(financeSchemeSources.externalId, idsChunk)))
+          .all()) {
+          ids.add(row.schemeId);
+        }
       }
     }
     return this.hydrate([...ids]);
@@ -185,8 +175,8 @@ export class SqliteSchemeRepository implements SchemeRepository {
         productTypeId: r.productTypeId as ProductTypeId,
         tags: tagsBy.get(id) ?? [],
         regions: (regionsBy.get(id) ?? []).map((x) => ({ sido: x.sido as Sido, sigungu: x.sigungu || null })),
-        applicationStart: r.applicationStart,
-        applicationEnd: r.applicationEnd,
+        applicationStart: orderDateRange(r.applicationStart, r.applicationEnd).start,
+        applicationEnd: orderDateRange(r.applicationStart, r.applicationEnd).end,
         announcementDate: r.announcementDate,
         summary: r.summary,
         url: r.url,
@@ -218,8 +208,8 @@ export class SqliteSchemeRepository implements SchemeRepository {
           title: n.title,
           organization: n.organization,
           productTypeId: n.productTypeId,
-          applicationStart: n.applicationStart,
-          applicationEnd: n.applicationEnd,
+          applicationStart: orderDateRange(n.applicationStart, n.applicationEnd).start,
+          applicationEnd: orderDateRange(n.applicationStart, n.applicationEnd).end,
           announcementDate: n.announcementDate,
           summary: n.summary,
           url: n.url,

@@ -1,4 +1,4 @@
-import type { IsoDate } from "@/common/domain/date";
+import { orderDateRange, type IsoDate } from "@/common/domain/date";
 import type { ProductTypeId, SchemeStatus, SourceId } from "./enums";
 import type { Region } from "@/common/domain/region";
 
@@ -39,7 +39,7 @@ export function getSchemeStatus(
   program: Pick<FinanceScheme, "applicationStart" | "applicationEnd">,
   today: IsoDate,
 ): SchemeStatus {
-  const { applicationStart: start, applicationEnd: end } = program;
+  const { start, end } = orderDateRange(program.applicationStart, program.applicationEnd);
   if (end && end < today) return "closed";
   if (start && start > today) return "upcoming";
   return "open";

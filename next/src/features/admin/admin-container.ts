@@ -1,6 +1,4 @@
-import { loadAuthConfig } from "@/common/infrastructure/config/auth-config";
-import { getCommonContainer } from "@/common/infrastructure/container";
-import { sqliteOf } from "@/common/infrastructure/container";
+import { getCommonContainer, loadAuthConfig, sqliteOf } from "@/common/common-container";
 import { ChangeAdminPassword } from "./application/use-cases/change-admin-password";
 import { CreateAdminAccount, ListAdminAccounts, UpdateAdminAccount } from "./application/use-cases/manage-admin-accounts";
 import { ensureBootstrapAdmin } from "./application/use-cases/ensure-bootstrap-admin";

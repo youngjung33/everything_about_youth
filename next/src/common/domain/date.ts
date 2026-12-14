@@ -39,6 +39,12 @@ export function orderDateRange(
   return { start, end };
 }
 
+/** 접수 기간만 순서대로 맞춘 복사본. 병합키는 호출 쪽에서 원래 날짜로 만든다. */
+export function withOrderedDates<T extends { applicationStart: IsoDate | null; applicationEnd: IsoDate | null }>(item: T): T {
+  const dates = orderDateRange(item.applicationStart, item.applicationEnd);
+  return { ...item, applicationStart: dates.start, applicationEnd: dates.end };
+}
+
 /** 텍스트에서 "A ~ B" 형태의 기간을 추출한다. */
 export function parseDateRange(text: string | null | undefined): { start: IsoDate | null; end: IsoDate | null } {
   const s = text ?? "";

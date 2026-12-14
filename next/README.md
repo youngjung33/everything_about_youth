@@ -79,7 +79,7 @@ drizzle/                     마이그레이션 (모든 섹션이 하나의 이�
 ```
 
 ### 의존 규칙 (`eslint.config.mjs` 로 강제)
-1. **레이어**: `domain ← application ← infrastructure / presentation`. `common` 과 각 `features/<name>` 안에서 똑같이 적용됩니다. `app`/`presentation` 은 **infrastructure 구현을 import 하지 않고** `common-container.ts` 와 섹션별 `<id>-container.ts` · `domain` 을 통합니다. (`eslint.config.mjs` + 임대주택은 `housing-boundary.test.ts`) Edge 의 `proxy.ts` 만 정책·인증 설정을 infrastructure 에서 직접 읽습니다.
+1. **레이어**: `domain ← application ← infrastructure / presentation`. `common` 과 각 `features/<name>` 안에서 똑같이 적용됩니다. `app`/`presentation` 은 **infrastructure 구현을 import 하지 않고** `common-container.ts` 와 섹션별 `<id>-container.ts` · `domain` 을 통합니다. (`eslint.config.mjs` + 임대주택은 `housing-boundary.test.ts`) Edge 의 `proxy.ts` 만 정책·인증·rate-limit 설정을 infrastructure 에서 직접 읽습니다. registry·instrumentation·contracts·admin-container 는 `common-container.ts` 를 통합니다.
 2. **섹션 경계**: `common` 은 `features` 를 import 할 수 없고, 섹션끼리도 서로 import 할 수 없습니다. 여러 섹션이 필요로 하는 코드는 `common` 으로 옮깁니다.
 
 ### 새 섹션 추가하기 (예: jobs)
@@ -492,7 +492,7 @@ benefits 의 **온통 일자리 분류 정책**은 `jobs` 로 옮기지 않습�
 | `AUTH_REQUIRED` · `AUTH_TOKEN_EXPIRED` · `AUTH_TOKEN_INVALID` | 401 | 토큰 없음 · 만료(앱이 갱신 후 재시도) · 위조/종류 불일치. `WWW-Authenticate: Bearer` 동반 |
 | `AUTH_REFRESH_INVALID` | 401 | 리프레시 토큰 거절 (비회원 앱은 새 세션을 받고, **회원은 로그인 화면으로** 돌아감) |
 | `SSO_TICKET_INVALID` | 401 | 로그인 티켓이 없거나 만료(2분)·이미 사용·verifier 불일치 → 앱은 처음부터 다시 로그인 |
-| `FORBIDDEN` · `OPERATOR_DISABLED` | 403 | 허용되지 않음 · 운영 환경에서 웹 수집 비활성 |
+| `FORBIDDEN` · `OPERATOR_DISABLED` | 403 | 허용되지 않음 · 운영에서 OPERATOR_TOKEN 이 없거나 너무 짧음. 관리자 쿠키가 있으면 수집은 계속 가능 |
 | `LOGIN_REQUIRED` | 403 | 회원만 할 수 있는 일(회원 탈퇴)을 비회원 세션으로 요청 |
 | `NOT_FOUND` · `NOTICE_NOT_FOUND` | 404 | 없는 주소 · 없는 공고 |
 | `API_VERSION_UNSUPPORTED` | 410 | 닫힌(또는 없는) API 버전 → 앱은 업데이트 화면 |

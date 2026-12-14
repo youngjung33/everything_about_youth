@@ -1,3 +1,4 @@
+import { withOrderedDates } from "@/common/domain/date";
 import type { LivingGuide, LivingGuideDraft, GuideSourceRef } from "./guide";
 import { uniqueRegions } from "@/common/domain/region";
 
@@ -43,7 +44,7 @@ export function buildGuideId(mergeKey: string): string {
 /** 초안에서 안내를 만든다. */
 export function createGuide(draft: LivingGuideDraft): LivingGuide {
   const mergeKey = buildMergeKey(draft);
-  return { ...draft, mergeKey, id: buildGuideId(mergeKey) };
+  return { ...withOrderedDates(draft), mergeKey, id: buildGuideId(mergeKey) };
 }
 
 /** 같은 안내인지. */
@@ -63,7 +64,7 @@ function unionSources(existing: GuideSourceRef[], incoming: GuideSourceRef[]): G
 /** 같은 안내를 하나로 합친다. */
 export function mergeGuide(existing: LivingGuide, incoming: LivingGuide): LivingGuide {
   const tags = [...new Set([...existing.tags, ...incoming.tags])];
-  return {
+  return withOrderedDates({
     id: existing.id,
     mergeKey: incoming.mergeKey,
     title: existing.title,
@@ -78,5 +79,5 @@ export function mergeGuide(existing: LivingGuide, incoming: LivingGuide): Living
     checklistSteps: incoming.checklistSteps.length > 0 ? incoming.checklistSteps : existing.checklistSteps,
     url: existing.url ?? incoming.url,
     sources: unionSources(existing.sources, incoming.sources),
-  };
+  });
 }

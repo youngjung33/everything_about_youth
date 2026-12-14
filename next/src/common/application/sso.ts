@@ -82,7 +82,7 @@ export class SsoError extends Error {
     public readonly code: SsoErrorCode,
     message: string,
   ) {
-    super(message); // super
+    super(message);
     this.name = "SsoError";
   }
 }
@@ -137,9 +137,9 @@ export function isAllowedRedirectUri(uri: string, rules: RedirectRules): boolean
 
 // ── PKCE ────────────────────────────────────────────────────────────────
 
-/** 모듈 상수 PKCE_CHALLENGE_PATTERN. */
+/** PKCE challenge 형식. */
 export const PKCE_CHALLENGE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-/** 모듈 상수 PKCE_VERIFIER_PATTERN. */
+/** PKCE verifier 형식. */
 export const PKCE_VERIFIER_PATTERN = /^[A-Za-z0-9\-._~]{43,128}$/;
 
 /** Uint8Array → base64url(PKCE). */

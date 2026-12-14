@@ -91,6 +91,11 @@ describe("공개 섹션 페이지", () => {
     }
   });
 
+  it("생활 상세가 기관 첫 화면 URL 을 그대로 노출하면 실패", () => {
+    const detail = fs.readFileSync(path.join(root, "src/app/living/guides/[id]/page.tsx"), "utf8");
+    expect(detail).toContain("displayCatalogUrl");
+  });
+
   it("임대주택 공개 페이지가 기능 플래그를 안 보면 실패", () => {
     const list = fs.readFileSync(path.join(root, "src/app/housing/page.tsx"), "utf8");
     const detail = fs.readFileSync(path.join(root, "src/app/housing/notices/[id]/page.tsx"), "utf8");

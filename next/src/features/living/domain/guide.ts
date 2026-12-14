@@ -1,4 +1,4 @@
-import type { IsoDate } from "@/common/domain/date";
+import { orderDateRange, type IsoDate } from "@/common/domain/date";
 import type { ProcedureTypeId, GuideStatus } from "./enums";
 import type { Region } from "@/common/domain/region";
 
@@ -45,7 +45,7 @@ export function getGuideStatus(
   program: Pick<LivingGuide, "applicationStart" | "applicationEnd">,
   today: IsoDate,
 ): GuideStatus {
-  const { applicationStart: start, applicationEnd: end } = program;
+  const { start, end } = orderDateRange(program.applicationStart, program.applicationEnd);
   if (end && end < today) return "closed";
   if (start && start > today) return "upcoming";
   return "open";

@@ -1,4 +1,6 @@
-import { and, asc, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, lte, notExists, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, exists, gte, inArray, isNull, lte, notExists, or, sql, type SQL } from "drizzle-orm";
+import { orderDateRange } from "@/common/domain/date";
+import { catalogStatusConds, deadlineOrderBy } from "@/common/infrastructure/persistence/sqlite/catalog-dates";
 import type {
   NoticeRepository,
   NoticeSearchQuery,
@@ -36,28 +38,7 @@ export class SqliteNoticeRepository implements NoticeRepository {
     const conds: SQL[] = [];
 
     const statuses = q.statuses && q.statuses.length > 0 ? q.statuses : (["open", "upcoming"] as const);
-    const statusConds: SQL[] = [];
-    for (const status of statuses) {
-      if (status === "open") {
-        statusConds.push(
-          and(
-            or(isNull(notices.applicationStart), lte(notices.applicationStart, q.today)),
-            or(isNull(notices.applicationEnd), gte(notices.applicationEnd, q.today)),
-          )!,
-        );
-      } else if (status === "upcoming") {
-        statusConds.push(
-          and(
-            isNotNull(notices.applicationStart),
-            gt(notices.applicationStart, q.today),
-            or(isNull(notices.applicationEnd), gte(notices.applicationEnd, q.today)),
-          )!,
-        );
-      } else {
-        statusConds.push(and(isNotNull(notices.applicationEnd), lt(notices.applicationEnd, q.today))!);
-      }
-    }
-    conds.push(or(...statusConds)!);
+    conds.push(or(...catalogStatusConds(statuses, notices.applicationStart, notices.applicationEnd, q.today))!);
 
     if (q.sidos && q.sidos.length > 0) {
       const regionConds: SQL[] = [inArray(noticeRegions.sido, q.sidos)];
@@ -139,7 +120,7 @@ export class SqliteNoticeRepository implements NoticeRepository {
     const orderBy =
       q.sort === "latest"
         ? [sql`coalesce(${notices.announcementDate}, ${notices.applicationStart}, substr(${notices.createdAt}, 1, 10)) DESC`, asc(notices.id)]
-        : [sql`${notices.applicationEnd} IS NULL`, asc(notices.applicationEnd), asc(notices.id)];
+        : deadlineOrderBy(notices.applicationStart, notices.applicationEnd, notices.id, q.today);
 
     let query = this.db.select({ id: notices.id }).from(notices).where(where).orderBy(...orderBy).$dynamic();
     if (q.limit !== undefined) query = query.limit(q.limit).offset(q.offset ?? 0);
@@ -163,14 +144,23 @@ export class SqliteNoticeRepository implements NoticeRepository {
     for (const keys of chunk(mergeKeys)) {
       for (const r of this.db.select({ id: notices.id }).from(notices).where(inArray(notices.mergeKey, keys)).all()) ids.add(r.id);
     }
+    const bySource = new Map<string, Set<string>>();
     for (const n of incoming) {
       for (const s of n.sources) {
-        const row = this.db
+        const set = bySource.get(s.source) ?? new Set<string>();
+        set.add(s.externalId);
+        bySource.set(s.source, set);
+      }
+    }
+    for (const [source, externalIds] of bySource) {
+      for (const idsChunk of chunk([...externalIds])) {
+        for (const row of this.db
           .select({ noticeId: noticeSources.noticeId })
           .from(noticeSources)
-          .where(and(eq(noticeSources.source, s.source), eq(noticeSources.externalId, s.externalId)))
-          .get();
-        if (row) ids.add(row.noticeId);
+          .where(and(eq(noticeSources.source, source), inArray(noticeSources.externalId, idsChunk)))
+          .all()) {
+          ids.add(row.noticeId);
+        }
       }
     }
     return this.hydrate([...ids]);
@@ -244,9 +234,14 @@ export class SqliteNoticeRepository implements NoticeRepository {
         supplyType: r.supplyType as SupplyType,
         housingTypes: (housingBy.get(id) ?? []) as HousingType[],
         regions: (regionsBy.get(id) ?? []).map((x) => ({ sido: x.sido as Sido, sigungu: x.sigungu || null })),
-        applicationStart: r.applicationStart,
-        applicationEnd: r.applicationEnd,
-        announcementDate: r.announcementDate,
+        applicationStart: orderDateRange(r.applicationStart, r.applicationEnd).start,
+        applicationEnd: orderDateRange(r.applicationStart, r.applicationEnd).end,
+        announcementDate:
+          r.announcementDate &&
+          orderDateRange(r.applicationStart, r.applicationEnd).end &&
+          r.announcementDate > orderDateRange(r.applicationStart, r.applicationEnd).end!
+            ? null
+            : r.announcementDate,
         winnerAnnouncementDate: r.winnerAnnouncementDate,
         totalHouseholds: r.totalHouseholds,
         eligibilityText: r.eligibilityText,
@@ -283,8 +278,8 @@ export class SqliteNoticeRepository implements NoticeRepository {
           title: n.title,
           organization: n.organization,
           supplyType: n.supplyType,
-          applicationStart: n.applicationStart,
-          applicationEnd: n.applicationEnd,
+          applicationStart: orderDateRange(n.applicationStart, n.applicationEnd).start,
+          applicationEnd: orderDateRange(n.applicationStart, n.applicationEnd).end,
           announcementDate: n.announcementDate,
           winnerAnnouncementDate: n.winnerAnnouncementDate,
           totalHouseholds: n.totalHouseholds,

@@ -1,4 +1,4 @@
-import type { IsoDate } from "@/common/domain/date";
+import { orderDateRange, type IsoDate } from "@/common/domain/date";
 import type { CategoryId, ProgramStatus, SourceId } from "./enums";
 import type { Region } from "@/common/domain/region";
 
@@ -40,7 +40,7 @@ export function getProgramStatus(
   program: Pick<BenefitProgram, "applicationStart" | "applicationEnd">,
   today: IsoDate,
 ): ProgramStatus {
-  const { applicationStart: start, applicationEnd: end } = program;
+  const { start, end } = orderDateRange(program.applicationStart, program.applicationEnd);
   if (end && end < today) return "closed";
   if (start && start > today) return "upcoming";
   return "open";

@@ -1,4 +1,4 @@
-import { getCommonContainer } from "@/common/common-container";
+import { getCommonContainer, type CommonContainer } from "@/common/common-container";
 import type { ApiResult } from "./respond";
 
 /** GET /health 응답. */
@@ -14,8 +14,9 @@ export interface HealthDto {
 }
 
 /** GET /api/v1/health — 인증 없이 부를 수 있다. */
-export function handleHealth(): ApiResult<HealthDto> {
-  const common = getCommonContainer();
+export function handleHealth(
+  common: Pick<CommonContainer, "pingDatabase" | "runtimeEnv"> = getCommonContainer(),
+): ApiResult<HealthDto> {
   const database = common.pingDatabase() ? "ok" : "fail";
   const ready = database === "ok";
   return {

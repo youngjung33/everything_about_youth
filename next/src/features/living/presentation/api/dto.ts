@@ -1,6 +1,7 @@
-import type { IsoDate } from "@/common/domain/date";
+import { orderDateRange, type IsoDate } from "@/common/domain/date";
 import { SIDO_LIST } from "@/common/domain/region";
-import { formatDday } from "@/common/presentation/format";
+import { displaySummary, formatDday, stripMarkdown } from "@/common/presentation/format";
+import { displayCatalogUrl } from "@/features/living/presentation/catalog-copy";
 import {
   PROCEDURE_TYPE_IDS,
   PROCEDURE_TYPE_LABELS,
@@ -131,14 +132,15 @@ function toChecklistStepDto(step: ChecklistStep): ChecklistStepDto {
   return {
     order: step.order,
     title: step.title,
-    summary: step.summary,
-    url: step.url,
+    summary: stripMarkdown(step.summary),
+    url: displayCatalogUrl(step.url),
   };
 }
 
 /** 안내 요약. */
 export function toGuideSummaryDto(item: GuideListItem, today: IsoDate): GuideSummaryDto {
   const { program, status, eligibility } = item;
+  const dates = orderDateRange(program.applicationStart, program.applicationEnd);
   return {
     id: program.id,
     title: program.title,
@@ -148,14 +150,14 @@ export function toGuideSummaryDto(item: GuideListItem, today: IsoDate): GuideSum
     tags: program.tags,
     status,
     statusLabel: GUIDE_STATUS_LABELS[status],
-    dday: formatDday(program.applicationStart, program.applicationEnd, today),
+    dday: formatDday(dates.start, dates.end, today),
     regions: program.regions.map((r) => ({ sido: r.sido, sigungu: r.sigungu })),
     regionLabel: regionLabel(program.regions),
-    applicationStart: program.applicationStart,
-    applicationEnd: program.applicationEnd,
+    applicationStart: dates.start,
+    applicationEnd: dates.end,
     announcementDate: program.announcementDate,
-    summary: program.summary,
-    url: program.url,
+    summary: displaySummary(program.summary),
+    url: displayCatalogUrl(program.url),
     sourceLabels: [...new Set(program.sources.map((s) => SOURCE_LABELS[s.source]))],
     eligibility: toEligibilityDto(eligibility),
   };
@@ -169,9 +171,9 @@ export function toGuideDetailDto(item: GuideListItem, today: IsoDate): GuideDeta
     checklistSteps: program.checklistSteps.map(toChecklistStepDto),
     googleCalendarUrl: googleCalendarDeadlineUrl({
       title: program.title,
-      applicationEnd: program.applicationEnd,
-      summary: program.summary,
-      url: program.url,
+      applicationEnd: orderDateRange(program.applicationStart, program.applicationEnd).end,
+      summary: displaySummary(program.summary),
+      url: displayCatalogUrl(program.url),
     }),
     sources: program.sources.map((s) => ({
       source: s.source,

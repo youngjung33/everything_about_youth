@@ -1,3 +1,4 @@
+import { withOrderedDates } from "@/common/domain/date";
 import type { JobPosting, JobPostingDraft, JobPostingSourceRef } from "./job-posting";
 import { uniqueRegions } from "@/common/domain/region";
 
@@ -43,7 +44,7 @@ export function buildJobPostingId(mergeKey: string): string {
 /** 초안에서 채용 공고를 만든다. */
 export function createJobPosting(draft: JobPostingDraft): JobPosting {
   const mergeKey = buildMergeKey(draft);
-  return { ...draft, mergeKey, id: buildJobPostingId(mergeKey) };
+  return { ...withOrderedDates(draft), mergeKey, id: buildJobPostingId(mergeKey) };
 }
 
 /** 같은 채용 공고인지. */
@@ -63,7 +64,7 @@ function unionSources(existing: JobPostingSourceRef[], incoming: JobPostingSourc
 /** 같은 채용 공고를 하나로 합친다. */
 export function mergeJobPosting(existing: JobPosting, incoming: JobPosting): JobPosting {
   const tags = [...new Set([...existing.tags, ...incoming.tags])];
-  return {
+  return withOrderedDates({
     id: existing.id,
     mergeKey: incoming.mergeKey,
     title: existing.title,
@@ -80,5 +81,5 @@ export function mergeJobPosting(existing: JobPosting, incoming: JobPosting): Job
     educationLevel: incoming.educationLevel ?? existing.educationLevel,
     payLabel: incoming.payLabel ?? existing.payLabel,
     sources: unionSources(existing.sources, incoming.sources),
-  };
+  });
 }

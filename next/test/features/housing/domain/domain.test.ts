@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { evaluateEligibility } from "@/features/housing/domain/eligibility/evaluate";
 import { parseHousingType, parseSupplyType } from "@/features/housing/domain/enums";
-import { createNotice, isSameNotice, mergeNotice, normalizeOrganization } from "@/features/housing/domain/identity";
+import { buildMergeKey, createNotice, isSameNotice, mergeNotice, normalizeOrganization } from "@/features/housing/domain/identity";
 import { getNoticeStatus, summarizeUnits, type NoticeDraft } from "@/features/housing/domain/notice";
 
 const baseDraft = (over: Partial<NoticeDraft> = {}): NoticeDraft => ({
@@ -35,6 +35,10 @@ describe("enums/region", () => {
 });
 
 describe("notice", () => {
+  it("뒤바뀐 접수 기간을 마감으로 보면 실패한다", () => {
+    expect(getNoticeStatus({ applicationStart: "2026-11-30", applicationEnd: "2025-12-04" }, "2026-10-12")).toBe("open");
+  });
+
   it("접수 상태를 계산한다", () => {
     const n = { applicationStart: "2026-10-10", applicationEnd: "2026-10-20" };
     expect(getNoticeStatus(n, "2026-10-09")).toBe("upcoming");
@@ -64,6 +68,16 @@ describe("notice", () => {
 });
 
 describe("identity", () => {
+  it("뒤바뀐 접수일로 mergeKey 가 바뀌면 실패한다", () => {
+    const inverted = createNotice(baseDraft({ applicationStart: "2026-11-30", applicationEnd: "2025-12-04" }));
+    const originalKey = createNotice(baseDraft({ applicationStart: "2026-11-30", applicationEnd: "2025-12-04" }));
+    expect(inverted.mergeKey).toBe(buildMergeKey(baseDraft({ applicationStart: "2026-11-30", applicationEnd: "2025-12-04" })));
+    expect(inverted.mergeKey.endsWith("|2025-12-04")).toBe(true);
+    expect(inverted.applicationStart).toBe("2025-12-04");
+    expect(inverted.applicationEnd).toBe("2026-11-30");
+    expect(originalKey.id).toBe(inverted.id);
+  });
+
   it("기관명을 정규화한다", () => {
     expect(normalizeOrganization("한국토지주택공사")).toBe("lh");
     expect(normalizeOrganization("LH")).toBe("lh");

@@ -2,7 +2,20 @@ import { describe, expect, it } from "vitest";
 import { CURATED_CATALOG } from "@/features/living/infrastructure/sources/curated/catalog";
 import { CuratedSource } from "@/features/living/infrastructure/sources/curated/curated-source";
 
+const HOMEPAGE_ONLY = /^https?:\/\/(www\.)?(gov|molit|120|epost|seoul)\.go\.kr\/?$/i;
+
 describe("CuratedSource", () => {
+  it("기관 첫 화면만 가리키는 catalog URL 이 남아 있으면 실패한다", () => {
+    const bad: string[] = [];
+    for (const entry of CURATED_CATALOG) {
+      if (entry.url && HOMEPAGE_ONLY.test(entry.url)) bad.push(`${entry.slug} url ${entry.url}`);
+      for (const step of entry.steps) {
+        if (step.url && HOMEPAGE_ONLY.test(step.url)) bad.push(`${entry.slug} step ${step.title} ${step.url}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
   it("catalog slug 가 중복되지 않는다", () => {
     const slugs = CURATED_CATALOG.map((e) => e.slug);
     expect(new Set(slugs).size).toBe(slugs.length);

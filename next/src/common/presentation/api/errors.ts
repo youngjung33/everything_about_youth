@@ -34,7 +34,7 @@ export const ERROR_CODES = {
   },
   LOGIN_REQUIRED: { status: 403, message: "로그인한 회원만 사용할 수 있습니다." },
   FORBIDDEN: { status: 403, message: "허용되지 않은 요청입니다." },
-  OPERATOR_DISABLED: { status: 403, message: "운영 환경에서는 웹 수집이 비활성화되어 있습니다." },
+  OPERATOR_DISABLED: { status: 403, message: "운영 환경에서 OPERATOR_TOKEN 이 없거나 너무 짧아 토큰 수집이 꺼져 있습니다." },
   ADMIN_AUTH_REQUIRED: { status: 401, message: "관리자 로그인이 필요합니다." },
   ADMIN_INVALID_CREDENTIALS: { status: 401, message: "아이디 또는 비밀번호가 올바르지 않습니다." },
   ADMIN_ACCOUNT_EXISTS: { status: 409, message: "이미 사용 중인 관리자 아이디입니다." },
@@ -81,7 +81,7 @@ export class ApiError extends Error {
     code: ErrorCode,
     options: { message?: string; details?: Record<string, unknown>; headers?: Record<string, string> } = {},
   ) {
-    super(options.message ?? ERROR_CODES[code].message); // super
+    super(options.message ?? ERROR_CODES[code].message);
     this.name = "ApiError";
     this.code = code;
     this.details = options.details;

@@ -1,6 +1,7 @@
-import type { IsoDate } from "@/common/domain/date";
+import { orderDateRange, type IsoDate } from "@/common/domain/date";
 import { SIDO_LIST } from "@/common/domain/region";
 import { formatDday } from "@/common/presentation/format";
+import { displayAnnouncementDate, displayEligibilityText } from "@/features/housing/presentation/catalog-copy";
 import type { EligibilityResult } from "@/features/housing/domain/eligibility/evaluate";
 import { VERDICT_LABELS } from "@/features/housing/domain/eligibility/evaluate";
 import {
@@ -168,6 +169,7 @@ function toEligibilityDto(result: EligibilityResult | null): EligibilityDto | nu
 export function toNoticeSummaryDto(item: NoticeListItem, today: IsoDate): NoticeSummaryDto {
   const { notice, status, eligibility } = item;
   const units = summarizeUnits(notice);
+  const dates = orderDateRange(notice.applicationStart, notice.applicationEnd);
   return {
     id: notice.id,
     title: notice.title,
@@ -178,12 +180,17 @@ export function toNoticeSummaryDto(item: NoticeListItem, today: IsoDate): Notice
     housingTypeLabels: notice.housingTypes.map((h) => HOUSING_TYPE_LABELS[h]),
     status,
     statusLabel: NOTICE_STATUS_LABELS[status],
-    dday: formatDday(notice.applicationStart, notice.applicationEnd, today),
+    dday: formatDday(dates.start, dates.end, today),
     regions: notice.regions.map((r) => ({ sido: r.sido, sigungu: r.sigungu })),
     regionLabel: regionLabel(notice.regions),
-    applicationStart: notice.applicationStart,
-    applicationEnd: notice.applicationEnd,
-    announcementDate: notice.announcementDate,
+    applicationStart: dates.start,
+    applicationEnd: dates.end,
+    announcementDate: displayAnnouncementDate(
+      notice.announcementDate,
+      notice.applicationStart,
+      notice.applicationEnd,
+      notice.title,
+    ),
     totalHouseholds: notice.totalHouseholds,
     minDeposit: units.minDeposit,
     minMonthlyRent: units.minMonthlyRent,
@@ -191,7 +198,12 @@ export function toNoticeSummaryDto(item: NoticeListItem, today: IsoDate): Notice
     maxAreaM2: units.maxAreaM2,
     url: notice.url,
     sourceLabels: [...new Set(notice.sources.map((s) => SOURCE_LABELS[s.source]))],
-    eligibilityText: notice.eligibilityText,
+    eligibilityText: displayEligibilityText(
+      notice.eligibilityText,
+      notice.applicationStart,
+      notice.applicationEnd,
+      notice.title,
+    ),
     eligibility: toEligibilityDto(eligibility),
   };
 }
@@ -204,8 +216,13 @@ export function toNoticeDetailDto(item: NoticeListItem, today: IsoDate): NoticeD
     winnerAnnouncementDate: notice.winnerAnnouncementDate,
     googleCalendarUrl: googleCalendarDeadlineUrl({
       title: notice.title,
-      applicationEnd: notice.applicationEnd,
-      bodyExcerpt: notice.eligibilityText,
+      applicationEnd: orderDateRange(notice.applicationStart, notice.applicationEnd).end,
+      bodyExcerpt: displayEligibilityText(
+        notice.eligibilityText,
+        notice.applicationStart,
+        notice.applicationEnd,
+        notice.title,
+      ),
       url: notice.url,
     }),
     complexes: notice.complexes.map((c) => ({

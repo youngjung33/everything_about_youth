@@ -1,7 +1,7 @@
 import type { Clock } from "@/common/application/system";
 import type { SessionDto } from "@/common/presentation/api/auth";
 import type { AppConfigDto } from "@/common/presentation/api/app-config";
-import { loadAppPolicy } from "@/common/infrastructure/config/app-policy-config";
+import { loadAppPolicy } from "@/common/common-container";
 import { handleGetAppConfig } from "@/common/presentation/api/app-config";
 import type { FeaturesDto } from "@/common/presentation/api/features";
 import { HOUSING_FEATURE_ID } from "@/features/housing/feature";

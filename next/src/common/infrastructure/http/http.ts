@@ -1,4 +1,4 @@
-/** 모듈 상수 sleep. */
+/** 지정한 밀리초만큼 기다린다. */
 export const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** fetch 래퍼 옵션(timeout·재시도). */
@@ -18,7 +18,7 @@ export class HttpError extends Error {
     message: string,
     readonly status?: number,
   ) {
-    super(message); // super
+    super(message);
     this.name = "HttpError";
   }
 }

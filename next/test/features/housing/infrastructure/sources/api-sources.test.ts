@@ -12,6 +12,26 @@ const FETCHED_AT = "2026-10-12T03:00:00.000Z";
 const ctx = { fetchedAt: FETCHED_AT, today: "2026-10-12" };
 
 describe("LH", () => {
+  it("공고일이 마감일보다 늦으면 공고일로 쓰지 않으면 실패한다", () => {
+    const d = mapLhItem(
+      {
+        ...item,
+        PAN_NT_ST_DT: "2026.10.23",
+        CLSG_DT: "2026.03.06",
+        PAN_NM: "2026년 청년 행복주택 (모집공고일 2026.02.19)",
+      },
+      ctx,
+    )!;
+    expect(d.applicationEnd).toBe("2026-03-06");
+    expect(d.announcementDate).toBe("2026-02-19");
+    expect(d.announcementDate).not.toBe("2026-10-23");
+  });
+
+  it("마감 이후 공고일이고 제목에도 공고일이 없으면 공고일을 비운다", () => {
+    const d = mapLhItem({ ...item, PAN_NT_ST_DT: "2026.10.23", CLSG_DT: "2026.03.06" }, ctx)!;
+    expect(d.announcementDate).toBeNull();
+  });
+
   const item = {
     RNUM: "1",
     UPP_AIS_TP_NM: "임대주택",

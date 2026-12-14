@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { formatArea, formatDday, formatPeriod, formatRange, formatWon, stripMarkdown } from "@/common/presentation/format";
 
 describe("format", () => {
+  it("뒤바뀐 기간의 D-day 를 마감으로 보면 실패한다", () => {
+    expect(formatDday("2026-11-30", "2025-12-04", "2026-10-12")).toBe("D-49");
+  });
+
   it("금액", () => {
     expect(formatWon(475_500_000)).toBe("4억 7,550만원");
     expect(formatWon(5_000_000)).toBe("500만원");

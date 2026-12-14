@@ -1,6 +1,5 @@
 import { FeatureFlags, type FeatureDefinition } from "@/common/application/feature-flags";
-import { getCommonContainer, type CommonContainer } from "@/common/infrastructure/container";
-import { createFeatureFlagStore } from "@/common/infrastructure/persistence/create-stores";
+import { createFeatureFlagStore, getCommonContainer, type CommonContainer } from "@/common/common-container";
 import { benefitsFeature } from "./benefits/feature";
 import { financeFeature } from "./finance/feature";
 import { housingFeature } from "./housing/feature";

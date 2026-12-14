@@ -60,9 +60,17 @@ export class ManageSavedNotices {
    */
   async merge(userId: string, noticeIds: string[]): Promise<string[]> {
     const unique = [...new Set(noticeIds.map((id) => id.trim()).filter(Boolean))];
+    if (unique.length === 0) return this.listIds(userId);
+    const savedSet = new Set(await this.listIds(userId));
+    const found = new Set((await this.notices.findByIds(unique)).map((n) => n.id));
+    let count = await this.saved.count(userId);
+    const savedAt = this.clock.now().toISOString();
     for (const id of unique) {
-      const result = await this.save(userId, id);
-      if (result.status === "limit") break;
+      if (savedSet.has(id) || !found.has(id)) continue;
+      if (count >= MAX_SAVED_NOTICES) break;
+      await this.saved.save(userId, id, savedAt);
+      savedSet.add(id);
+      count++;
     }
     return this.listIds(userId);
   }

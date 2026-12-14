@@ -5,7 +5,7 @@
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   try {
-    const { getRuntimeEnv } = await import("./common/infrastructure/config/runtime-env-config");
+    const { getRuntimeEnv } = await import("./common/common-container");
     console.info(`[runtime] APP_ENV=${getRuntimeEnv().appEnv}`);
   } catch (error) {
     console.error("[runtime] 환경 설정을 읽지 못했습니다.", error);

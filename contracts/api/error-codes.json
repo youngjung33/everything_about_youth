@@ -73,7 +73,7 @@
     {
       "code": "OPERATOR_DISABLED",
       "status": 403,
-      "message": "운영 환경에서는 웹 수집이 비활성화되어 있습니다."
+      "message": "운영 환경에서 OPERATOR_TOKEN 이 없거나 너무 짧아 토큰 수집이 꺼져 있습니다."
     },
     {
       "code": "ADMIN_AUTH_REQUIRED",

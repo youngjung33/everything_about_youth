@@ -21,7 +21,7 @@ export interface SyncSchedulerDeps {
 /** tick 실행 결과 */
 export type TickResult = "ran" | "busy" | "disabled" | "failed";
 
-/** 청년 혜택 정책을 일정 간격으로 자동 수집한다. */
+/** 이사·생활 안내를 일정 간격으로 자동 수집한다. */
 export class SyncScheduler {
   private handle: unknown = null;
   private running = false;

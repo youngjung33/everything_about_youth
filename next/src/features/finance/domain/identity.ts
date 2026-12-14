@@ -1,3 +1,4 @@
+import { withOrderedDates } from "@/common/domain/date";
 import type { FinanceScheme, FinanceSchemeDraft, SchemeSourceRef } from "./scheme";
 import { uniqueRegions } from "@/common/domain/region";
 
@@ -43,7 +44,7 @@ export function buildSchemeId(mergeKey: string): string {
 /** 초안에 id·mergeKey 를 부여해 도메인 엔티티로 만든다. */
 export function createScheme(draft: FinanceSchemeDraft): FinanceScheme {
   const mergeKey = buildMergeKey(draft);
-  return { ...draft, mergeKey, id: buildSchemeId(mergeKey) };
+  return { ...withOrderedDates(draft), mergeKey, id: buildSchemeId(mergeKey) };
 }
 
 /** 같은 상품인지 판정: 병합키가 같거나, 같은 소스의 같은 외부 ID를 공유하면 동일. */
@@ -63,7 +64,7 @@ function unionSources(existing: SchemeSourceRef[], incoming: SchemeSourceRef[]):
 /** 기존 상품(existing)에 새로 수집한 상품(incoming)을 병합한다. id는 기존 것을 유지한다. */
 export function mergeScheme(existing: FinanceScheme, incoming: FinanceScheme): FinanceScheme {
   const tags = [...new Set([...existing.tags, ...incoming.tags])];
-  return {
+  return withOrderedDates({
     id: existing.id,
     mergeKey: incoming.mergeKey,
     title: existing.title,
@@ -77,5 +78,5 @@ export function mergeScheme(existing: FinanceScheme, incoming: FinanceScheme): F
     summary: incoming.summary ?? existing.summary,
     url: existing.url ?? incoming.url,
     sources: unionSources(existing.sources, incoming.sources),
-  };
+  });
 }

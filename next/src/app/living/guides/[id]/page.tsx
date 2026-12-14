@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { formatDate, formatPeriod } from "@/common/presentation/format";
+import { formatDate, formatPeriod, stripMarkdown } from "@/common/presentation/format";
+import { displayCatalogUrl } from "@/features/living/presentation/catalog-copy";
 import { DETAIL_VERIFICATION_FOOTER } from "@/common/presentation/service-copy";
 import { PublicCatalogDetail, PublicCatalogDisabled } from "@/common/presentation/public-catalog";
 import { GUIDE_STATUS_LABELS, PROCEDURE_TYPE_LABELS, SOURCE_LABELS } from "@/features/living/domain/enums";
@@ -33,7 +34,7 @@ export default async function LivingDetailPage(props: { params: Promise<{ id: st
         { label: "안내일", value: formatDate(guide.announcementDate) },
         { label: "출처", value: guide.sources.map((s) => SOURCE_LABELS[s.source]).join(", ") || "-" },
       ]}
-      url={guide.url}
+      url={displayCatalogUrl(guide.url)}
       footer={DETAIL_VERIFICATION_FOOTER}
     >
       {guide.checklistSteps.length > 0 && (
@@ -43,10 +44,10 @@ export default async function LivingDetailPage(props: { params: Promise<{ id: st
             {guide.checklistSteps.map((step) => (
               <li key={step.order}>
                 <strong>{step.title}</strong>
-                <p>{step.summary}</p>
-                {step.url && (
+                <p>{stripMarkdown(step.summary)}</p>
+                {displayCatalogUrl(step.url) && (
                   <p>
-                    <a href={step.url} target="_blank" rel="noreferrer">
+                    <a href={displayCatalogUrl(step.url)!} target="_blank" rel="noreferrer">
                       관련 안내
                     </a>
                   </p>

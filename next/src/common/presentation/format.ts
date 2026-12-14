@@ -1,4 +1,4 @@
-import type { IsoDate } from "@/common/domain/date";
+import { orderDateRange, type IsoDate } from "@/common/domain/date";
 
 /** 원 → "4억 7,550만원", "500만원", "12만원" */
 export function formatWon(won: number | null | undefined): string {
@@ -43,6 +43,12 @@ export function formatPeriod(start: IsoDate | null, end: IsoDate | null): string
   return `${formatDate(ordered.start)} ~ ${formatDate(ordered.end)}`;
 }
 
+/** API·화면에 내릴 요약. 비어 있으면 그대로 둔다. */
+export function displaySummary(text: string | null): string | null {
+  if (text == null) return text;
+  return stripMarkdown(text);
+}
+
 /** 목록·상세 요약에서 마크다운 기호를 걷어 낸다. */
 export function stripMarkdown(text: string): string {
   return text
@@ -60,9 +66,12 @@ function dayDiff(from: IsoDate, to: IsoDate): number {
 
 /** 마감/시작까지 남은 일수 라벨 */
 export function formatDday(start: IsoDate | null, end: IsoDate | null, today: IsoDate): string | null {
-  if (end && end < today) return "마감";
-  if (start && start > today) return `D-${dayDiff(today, start)} 시작`;
-  if (!end) return null;
+  const ordered = orderDateRange(start, end);
+  if (ordered.end && ordered.end < today) return "마감";
+  if (ordered.start && ordered.start > today) return `D-${dayDiff(today, ordered.start)} 시작`;
+  if (!ordered.end) return null;
+  start = ordered.start;
+  end = ordered.end;
   const d = dayDiff(today, end);
   return d === 0 ? "오늘 마감" : `D-${d}`;
 }

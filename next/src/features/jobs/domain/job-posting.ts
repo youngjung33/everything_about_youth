@@ -1,4 +1,4 @@
-import type { IsoDate } from "@/common/domain/date";
+import { orderDateRange, type IsoDate } from "@/common/domain/date";
 import type { HireTypeId, PostingStatus, SourceId } from "./enums";
 import type { Region } from "@/common/domain/region";
 import type { CareerLevel, EducationLevel } from "./conditions";
@@ -44,7 +44,7 @@ export function getJobPostingStatus(
   program: Pick<JobPosting, "applicationStart" | "applicationEnd">,
   today: IsoDate,
 ): PostingStatus {
-  const { applicationStart: start, applicationEnd: end } = program;
+  const { start, end } = orderDateRange(program.applicationStart, program.applicationEnd);
   if (end && end < today) return "closed";
   if (start && start > today) return "upcoming";
   return "open";

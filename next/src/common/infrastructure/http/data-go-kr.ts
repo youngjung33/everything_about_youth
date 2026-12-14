@@ -23,7 +23,7 @@ export class DataGoKrError extends Error {
     message: string,
     readonly code?: string,
   ) {
-    super(message); // super
+    super(message);
     this.name = "DataGoKrError";
   }
 }

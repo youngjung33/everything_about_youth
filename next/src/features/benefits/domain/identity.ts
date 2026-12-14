@@ -1,3 +1,4 @@
+import { withOrderedDates } from "@/common/domain/date";
 import type { BenefitProgram, BenefitProgramDraft, ProgramSourceRef } from "./program";
 import { uniqueRegions } from "@/common/domain/region";
 
@@ -41,7 +42,7 @@ export function buildProgramId(mergeKey: string): string {
 /** 초안에 id·mergeKey 부여 */
 export function createProgram(draft: BenefitProgramDraft): BenefitProgram {
   const mergeKey = buildMergeKey(draft);
-  return { ...draft, mergeKey, id: buildProgramId(mergeKey) };
+  return { ...withOrderedDates(draft), mergeKey, id: buildProgramId(mergeKey) };
 }
 
 /** 같은 정책: 병합키 같거나 동일 소스·외부 ID 공유 */
@@ -62,7 +63,7 @@ function unionSources(existing: ProgramSourceRef[], incoming: ProgramSourceRef[]
 /** 같은 정책을 하나로 합친다. */
 export function mergeProgram(existing: BenefitProgram, incoming: BenefitProgram): BenefitProgram {
   const tags = [...new Set([...existing.tags, ...incoming.tags])];
-  return {
+  return withOrderedDates({
     id: existing.id,
     mergeKey: incoming.mergeKey,
     title: existing.title,
@@ -76,5 +77,5 @@ export function mergeProgram(existing: BenefitProgram, incoming: BenefitProgram)
     summary: incoming.summary ?? existing.summary,
     url: existing.url ?? incoming.url,
     sources: unionSources(existing.sources, incoming.sources),
-  };
+  });
 }

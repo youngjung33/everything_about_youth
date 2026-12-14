@@ -35,6 +35,28 @@ const ENTRY_GLOBS = [
 ];
 
 describe("common 조립 경계", () => {
+  it("조립 진입점이 common infrastructure 를 직접 import 하면 실패한다", () => {
+    const files = [
+      join(ROOT, "src", "features", "registry.ts"),
+      join(ROOT, "src", "instrumentation.ts"),
+      join(ROOT, "src", "contracts", "api-samples.ts"),
+      join(ROOT, "src", "features", "admin", "admin-container.ts"),
+    ];
+    const bad: string[] = [];
+    for (const file of files) {
+      for (const target of importsOf(file)) {
+        if (target.startsWith("@/common/infrastructure/") || target.includes("/common/infrastructure/")) {
+          bad.push(`${relative(ROOT, file)}  ->  ${target}`);
+        }
+      }
+      const source = readFileSync(file, "utf8");
+      if (source.includes("./common/infrastructure/") || source.includes("../common/infrastructure/")) {
+        bad.push(`${relative(ROOT, file)}  ->  common/infrastructure`);
+      }
+    }
+    expect(bad, `\n${bad.join("\n")}\n\n조립은 @/common/common-container 를 통하세요.`).toEqual([]);
+  });
+
   it("app·presentation 은 common infrastructure 를 직접 import 하지 않는다", () => {
     const files: string[] = [];
     for (const entry of ENTRY_GLOBS) files.push(...collectTsFiles(entry));
@@ -56,6 +78,9 @@ describe("common 조립 경계", () => {
     expect(source).toContain("getAuthService");
     expect(source).toContain("getRuntimeEnv");
     expect(source).toContain("loadAppPolicy");
+    expect(source).toContain("sqliteOf");
+    expect(source).toContain("createFeatureFlagStore");
+    expect(source).toContain("loadAuthConfig");
     expect(source).toContain("./infrastructure/container");
   });
 });

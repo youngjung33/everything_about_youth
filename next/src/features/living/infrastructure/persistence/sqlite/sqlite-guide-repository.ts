@@ -1,4 +1,6 @@
-import { and, asc, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, lte, notExists, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, exists, inArray, notExists, or, sql, type SQL } from "drizzle-orm";
+import { orderDateRange } from "@/common/domain/date";
+import { catalogStatusConds, deadlineOrderBy } from "@/common/infrastructure/persistence/sqlite/catalog-dates";
 import type {
   GuideRepository,
   GuideSearchQuery,
@@ -32,28 +34,7 @@ export class SqliteGuideRepository implements GuideRepository {
     const conds: SQL[] = [];
 
     const statuses = q.statuses && q.statuses.length > 0 ? q.statuses : (["open", "upcoming"] as const);
-    const statusConds: SQL[] = [];
-    for (const status of statuses) {
-      if (status === "open") {
-        statusConds.push(
-          and(
-            or(isNull(livingGuides.applicationStart), lte(livingGuides.applicationStart, q.today)),
-            or(isNull(livingGuides.applicationEnd), gte(livingGuides.applicationEnd, q.today)),
-          )!,
-        );
-      } else if (status === "upcoming") {
-        statusConds.push(
-          and(
-            isNotNull(livingGuides.applicationStart),
-            gt(livingGuides.applicationStart, q.today),
-            or(isNull(livingGuides.applicationEnd), gte(livingGuides.applicationEnd, q.today)),
-          )!,
-        );
-      } else {
-        statusConds.push(and(isNotNull(livingGuides.applicationEnd), lt(livingGuides.applicationEnd, q.today))!);
-      }
-    }
-    conds.push(or(...statusConds)!);
+    conds.push(or(...catalogStatusConds(statuses, livingGuides.applicationStart, livingGuides.applicationEnd, q.today))!);
 
     if (q.sidos && q.sidos.length > 0) {
       const regionConds: SQL[] = [inArray(livingGuideRegions.sido, q.sidos)];
@@ -113,7 +94,7 @@ export class SqliteGuideRepository implements GuideRepository {
             sql`coalesce(${livingGuides.announcementDate}, ${livingGuides.applicationStart}, substr(${livingGuides.createdAt}, 1, 10)) DESC`,
             asc(livingGuides.id),
           ]
-        : [sql`${livingGuides.applicationEnd} IS NULL`, asc(livingGuides.applicationEnd), asc(livingGuides.id)];
+        : deadlineOrderBy(livingGuides.applicationStart, livingGuides.applicationEnd, livingGuides.id, q.today);
 
     let query = this.db.select({ id: livingGuides.id }).from(livingGuides).where(where).orderBy(...orderBy).$dynamic();
     if (q.limit !== undefined) query = query.limit(q.limit).offset(q.offset ?? 0);
@@ -138,14 +119,23 @@ export class SqliteGuideRepository implements GuideRepository {
         ids.add(r.id);
       }
     }
+    const bySource = new Map<string, Set<string>>();
     for (const n of incoming) {
       for (const s of n.sources) {
-        const row = this.db
+        const set = bySource.get(s.source) ?? new Set<string>();
+        set.add(s.externalId);
+        bySource.set(s.source, set);
+      }
+    }
+    for (const [source, externalIds] of bySource) {
+      for (const idsChunk of chunk([...externalIds])) {
+        for (const row of this.db
           .select({ guideId: livingGuideSources.guideId })
           .from(livingGuideSources)
-          .where(and(eq(livingGuideSources.source, s.source), eq(livingGuideSources.externalId, s.externalId)))
-          .get();
-        if (row) ids.add(row.guideId);
+          .where(and(eq(livingGuideSources.source, source), inArray(livingGuideSources.externalId, idsChunk)))
+          .all()) {
+          ids.add(row.guideId);
+        }
       }
     }
     return this.hydrate([...ids]);
@@ -184,8 +174,8 @@ export class SqliteGuideRepository implements GuideRepository {
         procedureTypeId: r.procedureTypeId as ProcedureTypeId,
         tags: tagsBy.get(id) ?? [],
         regions: (regionsBy.get(id) ?? []).map((x) => ({ sido: x.sido as Sido, sigungu: x.sigungu || null })),
-        applicationStart: r.applicationStart,
-        applicationEnd: r.applicationEnd,
+        applicationStart: orderDateRange(r.applicationStart, r.applicationEnd).start,
+        applicationEnd: orderDateRange(r.applicationStart, r.applicationEnd).end,
         announcementDate: r.announcementDate,
         summary: r.summary,
         checklistSteps: parseChecklistSteps(r.checklistSteps),
@@ -218,8 +208,8 @@ export class SqliteGuideRepository implements GuideRepository {
           title: n.title,
           organization: n.organization,
           procedureTypeId: n.procedureTypeId,
-          applicationStart: n.applicationStart,
-          applicationEnd: n.applicationEnd,
+          applicationStart: orderDateRange(n.applicationStart, n.applicationEnd).start,
+          applicationEnd: orderDateRange(n.applicationStart, n.applicationEnd).end,
           announcementDate: n.announcementDate,
           summary: n.summary,
           checklistSteps: n.checklistSteps.length > 0 ? JSON.stringify(n.checklistSteps) : null,

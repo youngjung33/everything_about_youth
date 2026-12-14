@@ -3,7 +3,7 @@ import { catalogPage, PublicCatalogDisabled, PublicCatalogList } from "@/common/
 import { NOTICE_STATUS_LABELS, SUPPLY_TYPE_LABELS } from "@/features/housing/domain/enums";
 import { getHousingContainer } from "@/features/housing/housing-container";
 import { regionLabel } from "@/features/housing/presentation/region-label";
-import { koreanizeSupplyTypeCodes } from "@/features/housing/presentation/catalog-copy";
+import { displayEligibilityText } from "@/features/housing/presentation/catalog-copy";
 import { HOUSING_BASE, noticePath } from "@/features/housing/presentation/routes";
 import { getFeatureFlags } from "@/features/registry";
 
@@ -37,7 +37,12 @@ export default async function HomePage(props: {
         organization: item.notice.organization,
         badge: `${NOTICE_STATUS_LABELS[item.status]} · ${SUPPLY_TYPE_LABELS[item.notice.supplyType]}`,
         meta: `${regionLabel(item.notice.regions)} · ${formatPeriod(item.notice.applicationStart, item.notice.applicationEnd)}`,
-        summary: koreanizeSupplyTypeCodes(item.notice.eligibilityText),
+        summary: displayEligibilityText(
+          item.notice.eligibilityText,
+          item.notice.applicationStart,
+          item.notice.applicationEnd,
+          item.notice.title,
+        ),
       }))}
     />
   );

@@ -38,12 +38,12 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
       {
         title: "이사 전: 계약·확정일자 확인",
         summary: "임대차 계약서 특약, 등기부등본, 확정일자(또는 전입신고) 순서를 계약서와 맞춥니다.",
-        url: "https://www.molit.go.kr",
+        url: "https://www.gov.kr/portal/service/serviceInfo/PTR000050334",
       },
       {
         title: "전입신고 서류 준비",
         summary: "신분증, 임대차계약서 사본, 임대인 동의(필요 시) 등을 준비합니다.",
-        url: "https://www.gov.kr",
+        url: "https://www.gov.kr/portal/service/serviceInfo/PTR000050333",
       },
       {
         title: "주민센터 또는 정부24 신청",
@@ -200,7 +200,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
       {
         title: "관할 지자체 확인",
         summary: "새 주소 기준 구·군·시 환경/청소과 안내를 찾습니다.",
-        url: "https://www.120.go.kr",
+        url: null,
       },
       {
         title: "배출 요일·분리배출",
@@ -222,12 +222,12 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     tags: ["전출", "주민센터", "정부24"],
     summary:
       "새 주소로 이사하기 **전** 또는 이사한 뒤에도 전출신고가 필요할 수 있습니다. 전입지에서 전입신고와 순서가 겹치지 않게 관할 주민센터 또는 정부24 안내를 확인하세요.",
-    url: "https://www.gov.kr",
+    url: "https://www.gov.kr/portal/service/serviceInfo/PTR000050333",
     steps: [
       {
         title: "이사 일정과 신고 시점",
         summary: "전출·전입 신고 순서(옛 주소 → 새 주소)를 정부24·주민센터 안내와 맞춥니다.",
-        url: "https://www.gov.kr",
+        url: "https://www.gov.kr/portal/service/serviceInfo/PTR000050333",
       },
       {
         title: "서류·동행",
@@ -249,12 +249,12 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     tags: ["우편", "이사", "e-priority"],
     summary:
       "이사 후 1년간 구 주소로 오는 우편을 새 주소로 받습니다. 인터넷·모바일 ‘이사청구 1번’ 또는 방문 신청이 가능하며, 신청일·수령 방법을 안내에 맞춰야 합니다.",
-    url: "https://www.epost.go.kr",
+    url: null,
     steps: [
       {
         title: "신청 기간",
         summary: "이사 전후 가능 기간을 우체국 안내에서 확인합니다.",
-        url: "https://www.epost.go.kr",
+        url: null,
       },
       {
         title: "온라인·방문 신청",
@@ -276,12 +276,12 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     tags: ["서울", "종량제", "대형폐기물"],
     summary:
       "서울 거주 기준 종량제 봉투 규격·배출 요일·대형폐기물 인터넷 신고 방법을 안내합니다. 관할 구청 환경과나 120으로 자치구별 세부를 확인하세요.",
-    url: "https://www.seoul.go.kr",
+    url: null,
     steps: [
       {
         title: "자치구 환경과 안내",
         summary: "거주 구청 종량제 규격·요일·시간대를 확인합니다.",
-        url: "https://www.seoul.go.kr",
+        url: null,
       },
       {
         title: "대형폐기물 신고",

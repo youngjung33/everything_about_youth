@@ -1,4 +1,4 @@
-import type { IsoDate } from "@/common/domain/date";
+import { orderDateRange, type IsoDate } from "@/common/domain/date";
 import type { HousingType, NoticeStatus, SourceId, SupplyType } from "./enums";
 import type { Region } from "@/common/domain/region";
 
@@ -65,7 +65,7 @@ export function getNoticeStatus(
   notice: Pick<Notice, "applicationStart" | "applicationEnd">,
   today: IsoDate,
 ): NoticeStatus {
-  const { applicationStart: start, applicationEnd: end } = notice;
+  const { start, end } = orderDateRange(notice.applicationStart, notice.applicationEnd);
   if (end && end < today) return "closed";
   if (start && start > today) return "upcoming";
   return "open";

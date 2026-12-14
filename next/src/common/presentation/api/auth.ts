@@ -39,8 +39,8 @@ export const HEALTH_PATH = apiPath("/health");
 /**
  * 토큰 없이 부를 수 있는 API.
  *
- * `/api/v1/housing/sync` 는 여기에 두지 않았다. 앱용 API 가 아니라 운영자용 수집 트리거이고,
- * 라우트에서 `X-Operator-Token`(OPERATOR_TOKEN)으로 따로 검사한다. (README 의 "인증" 절 참고)
+ * 섹션별 `/sync` 는 여기에 두지 않았다. 앱용 API 가 아니라 운영자용 수집 트리거이고,
+ * 관리자 쿠키(섹션별 수집 권한) 또는 `X-Operator-Token`(OPERATOR_TOKEN)으로 따로 검사한다. (README 의 "인증" 절 참고)
  */
 export const PUBLIC_API_PATHS: readonly string[] = [...AUTH_ENTRY_PATHS, APP_CONFIG_PATH, HEALTH_PATH];
 

@@ -117,6 +117,44 @@ function setup(drafts: NoticeDraft[]) {
 const qs = (s: string) => new URLSearchParams(s);
 
 describe("공고 목록 API", () => {
+  it("뒤바뀐 접수 기간을 그대로 내려주면 실패한다", async () => {
+    const { deps } = setup([draft({ applicationStart: "2026-11-30", applicationEnd: "2025-12-04" })]);
+    const list = (await handleListNotices(qs(""), deps)).body as NoticeListDto;
+    expect(list.items[0]!.applicationStart).toBe("2025-12-04");
+    expect(list.items[0]!.applicationEnd).toBe("2026-11-30");
+    expect(list.items[0]!.status).toBe("open");
+  });
+
+  it("마감보다 늦은 공고일을 그대로 내려주면 실패한다", async () => {
+    const { deps } = setup([
+      draft({ announcementDate: "2026-10-23", applicationStart: "2026-01-01", applicationEnd: "2026-03-06" }),
+    ]);
+    const list = (await handleListNotices(qs(""), deps)).body as NoticeListDto;
+    expect(list.items[0]!.announcementDate).toBeNull();
+  });
+
+  it("마감보다 늦은 발췌 공고일을 그대로 내려주면 실패한다", async () => {
+    const { deps } = setup([
+      draft({
+        title: "[정정공고]광주쌍촌 영구임대주택 예비입주자 모집공고(모집공고일:2026.02.19.)",
+        announcementDate: "2026-10-23",
+        applicationStart: null,
+        applicationEnd: "2026-03-06",
+        eligibilityText: "공고 상태: 접수마감 공고일: 2026-10-23 접수 마감: 2026-03-06",
+      }),
+    ]);
+    const list = (await handleListNotices(qs(""), deps)).body as NoticeListDto;
+    expect(list.items[0]!.announcementDate).toBe("2026-02-19");
+    expect(list.items[0]!.eligibilityText).toContain("공고일: 2026-02-19");
+    expect(list.items[0]!.eligibilityText).not.toContain("2026-10-23");
+  });
+
+  it("영문 공급유형 코드를 한글로 바꾸지 않으면 실패한다", async () => {
+    const { deps } = setup([draft({ eligibilityText: "공급유형: private_sale" })]);
+    const list = (await handleListNotices(qs(""), deps)).body as NoticeListDto;
+    expect(list.items[0]!.eligibilityText).toBe("공급유형: 민간분양");
+  });
+
   it("요약 DTO: 라벨·D-day·금액/면적 요약을 내려준다", async () => {
     const { deps } = setup([draft()]);
     const { status, body } = await handleListNotices(qs(""), deps);

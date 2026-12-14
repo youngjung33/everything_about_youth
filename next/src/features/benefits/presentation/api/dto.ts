@@ -1,6 +1,6 @@
-import type { IsoDate } from "@/common/domain/date";
+import { orderDateRange, type IsoDate } from "@/common/domain/date";
 import { SIDO_LIST } from "@/common/domain/region";
-import { formatDday } from "@/common/presentation/format";
+import { displaySummary, formatDday } from "@/common/presentation/format";
 import type { EligibilityResult } from "@/features/benefits/domain/eligibility/evaluate";
 import { VERDICT_LABELS } from "@/features/benefits/domain/eligibility/evaluate";
 import { MAX_HOUSEHOLD_SIZE, STANDARDS_YEAR, URBAN_WORKER_INCOME_100 } from "@/features/benefits/domain/eligibility/standards";
@@ -120,6 +120,7 @@ function toEligibilityDto(result: EligibilityResult | null): EligibilityDto | nu
 /** ProgramListItem → 요약 DTO */
 export function toProgramSummaryDto(item: ProgramListItem, today: IsoDate): ProgramSummaryDto {
   const { program, status, eligibility } = item;
+  const dates = orderDateRange(program.applicationStart, program.applicationEnd);
   return {
     id: program.id,
     title: program.title,
@@ -129,13 +130,13 @@ export function toProgramSummaryDto(item: ProgramListItem, today: IsoDate): Prog
     tags: program.tags,
     status,
     statusLabel: PROGRAM_STATUS_LABELS[status],
-    dday: formatDday(program.applicationStart, program.applicationEnd, today),
+    dday: formatDday(dates.start, dates.end, today),
     regions: program.regions.map((r) => ({ sido: r.sido, sigungu: r.sigungu })),
     regionLabel: regionLabel(program.regions),
-    applicationStart: program.applicationStart,
-    applicationEnd: program.applicationEnd,
+    applicationStart: dates.start,
+    applicationEnd: dates.end,
     announcementDate: program.announcementDate,
-    summary: program.summary,
+    summary: displaySummary(program.summary),
     url: program.url,
     sourceLabels: [...new Set(program.sources.map((s) => SOURCE_LABELS[s.source]))],
     eligibility: toEligibilityDto(eligibility),
@@ -149,8 +150,8 @@ export function toProgramDetailDto(item: ProgramListItem, today: IsoDate): Progr
     ...toProgramSummaryDto(item, today),
     googleCalendarUrl: googleCalendarDeadlineUrl({
       title: program.title,
-      applicationEnd: program.applicationEnd,
-      summary: program.summary,
+      applicationEnd: orderDateRange(program.applicationStart, program.applicationEnd).end,
+      summary: displaySummary(program.summary),
       url: program.url,
     }),
     sources: program.sources.map((s) => ({

@@ -1,4 +1,6 @@
-import { and, asc, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, lte, notExists, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, exists, inArray, notExists, or, sql, type SQL } from "drizzle-orm";
+import { orderDateRange } from "@/common/domain/date";
+import { catalogStatusConds, deadlineOrderBy } from "@/common/infrastructure/persistence/sqlite/catalog-dates";
 import type {
   JobPostingRepository,
   PostingSearchQuery,
@@ -33,28 +35,7 @@ export class SqliteJobPostingRepository implements JobPostingRepository {
     const conds: SQL[] = [];
 
     const statuses = q.statuses && q.statuses.length > 0 ? q.statuses : (["open", "upcoming"] as const);
-    const statusConds: SQL[] = [];
-    for (const status of statuses) {
-      if (status === "open") {
-        statusConds.push(
-          and(
-            or(isNull(jobPostings.applicationStart), lte(jobPostings.applicationStart, q.today)),
-            or(isNull(jobPostings.applicationEnd), gte(jobPostings.applicationEnd, q.today)),
-          )!,
-        );
-      } else if (status === "upcoming") {
-        statusConds.push(
-          and(
-            isNotNull(jobPostings.applicationStart),
-            gt(jobPostings.applicationStart, q.today),
-            or(isNull(jobPostings.applicationEnd), gte(jobPostings.applicationEnd, q.today)),
-          )!,
-        );
-      } else {
-        statusConds.push(and(isNotNull(jobPostings.applicationEnd), lt(jobPostings.applicationEnd, q.today))!);
-      }
-    }
-    conds.push(or(...statusConds)!);
+    conds.push(or(...catalogStatusConds(statuses, jobPostings.applicationStart, jobPostings.applicationEnd, q.today))!);
 
     if (q.sidos && q.sidos.length > 0) {
       const regionConds: SQL[] = [inArray(jobPostingRegions.sido, q.sidos)];
@@ -116,7 +97,7 @@ export class SqliteJobPostingRepository implements JobPostingRepository {
             sql`coalesce(${jobPostings.announcementDate}, ${jobPostings.applicationStart}, substr(${jobPostings.createdAt}, 1, 10)) DESC`,
             asc(jobPostings.id),
           ]
-        : [sql`${jobPostings.applicationEnd} IS NULL`, asc(jobPostings.applicationEnd), asc(jobPostings.id)];
+        : deadlineOrderBy(jobPostings.applicationStart, jobPostings.applicationEnd, jobPostings.id, q.today);
 
     let query = this.db.select({ id: jobPostings.id }).from(jobPostings).where(where).orderBy(...orderBy).$dynamic();
     if (q.limit !== undefined) query = query.limit(q.limit).offset(q.offset ?? 0);
@@ -141,14 +122,23 @@ export class SqliteJobPostingRepository implements JobPostingRepository {
         ids.add(r.id);
       }
     }
+    const bySource = new Map<string, Set<string>>();
     for (const n of incoming) {
       for (const s of n.sources) {
-        const row = this.db
+        const set = bySource.get(s.source) ?? new Set<string>();
+        set.add(s.externalId);
+        bySource.set(s.source, set);
+      }
+    }
+    for (const [source, externalIds] of bySource) {
+      for (const idsChunk of chunk([...externalIds])) {
+        for (const row of this.db
           .select({ postingId: jobPostingSources.postingId })
           .from(jobPostingSources)
-          .where(and(eq(jobPostingSources.source, s.source), eq(jobPostingSources.externalId, s.externalId)))
-          .get();
-        if (row) ids.add(row.postingId);
+          .where(and(eq(jobPostingSources.source, source), inArray(jobPostingSources.externalId, idsChunk)))
+          .all()) {
+          ids.add(row.postingId);
+        }
       }
     }
     return this.hydrate([...ids]);
@@ -187,8 +177,8 @@ export class SqliteJobPostingRepository implements JobPostingRepository {
         hireTypeId: r.hireTypeId as HireTypeId,
         tags: tagsBy.get(id) ?? [],
         regions: (regionsBy.get(id) ?? []).map((x) => ({ sido: x.sido as Sido, sigungu: x.sigungu || null })),
-        applicationStart: r.applicationStart,
-        applicationEnd: r.applicationEnd,
+        applicationStart: orderDateRange(r.applicationStart, r.applicationEnd).start,
+        applicationEnd: orderDateRange(r.applicationStart, r.applicationEnd).end,
         announcementDate: r.announcementDate,
         summary: r.summary,
         url: r.url,
@@ -225,8 +215,8 @@ export class SqliteJobPostingRepository implements JobPostingRepository {
           title: n.title,
           organization: n.organization,
           hireTypeId: n.hireTypeId,
-          applicationStart: n.applicationStart,
-          applicationEnd: n.applicationEnd,
+          applicationStart: orderDateRange(n.applicationStart, n.applicationEnd).start,
+          applicationEnd: orderDateRange(n.applicationStart, n.applicationEnd).end,
           announcementDate: n.announcementDate,
           summary: n.summary,
           url: n.url,

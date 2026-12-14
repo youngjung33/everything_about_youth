@@ -41,6 +41,20 @@ function panIdFromUrl(url: string | null): string | null {
   return url?.match(/PAN_ID[:=]([0-9A-Za-z]+)/)?.[1] ?? null;
 }
 
+function titleAnnouncementDate(title: string): IsoDate | null {
+  const m = title.match(/(?:모집)?공고일\s*[:：]?\s*(\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2}|\d{8})/);
+  return m ? parseIsoDate(m[1]) : null;
+}
+
+/** 마감일보다 늦은 조회 시작일은 공고일로 쓰지 않는다. */
+function lhAnnouncementDate(item: Json, title: string, end: IsoDate | null): IsoDate | null {
+  const candidates = [parseIsoDate(str(item, "PAN_DT")), titleAnnouncementDate(title), parseIsoDate(str(item, "PAN_NT_ST_DT"))];
+  for (const date of candidates) {
+    if (date && (!end || date <= end)) return date;
+  }
+  return null;
+}
+
 function previousDay(date: IsoDate): IsoDate {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() - 1);
@@ -69,12 +83,12 @@ export function mapLhItem(item: Json, ctx: LhMapContext): NoticeDraft | null {
   const housingTypes: HousingType[] = housing === "other" ? [] : [housing];
 
   const sido = parseSido(str(item, "CNP_CD_NM"));
-  const posted = parseIsoDate(str(item, "PAN_NT_ST_DT", "PAN_DT"));
   let end = parseIsoDate(str(item, "CLSG_DT"));
 
   // 상태가 이미 마감/당첨자발표인데 마감일이 미래로 남아 있는 경우 보정
   const status = str(item, "PAN_SS") ?? "";
   if (/마감|발표/.test(status) && (!end || end >= ctx.today)) end = previousDay(ctx.today);
+  const posted = lhAnnouncementDate(item, title, end);
 
   return {
     title,
