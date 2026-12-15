@@ -41,6 +41,31 @@ describe("guide status", () => {
 });
 
 describe("identity", () => {
+  it("기존 홈페이지 step·안내 URL 을 유지하면 실패한다", () => {
+    const existing = createGuide(
+      baseDraft({
+        url: "https://www.gov.kr",
+        checklistSteps: [{ order: 1, title: "서류", summary: "계약서", url: "https://www.molit.go.kr" }],
+      }),
+    );
+    const incoming = createGuide(
+      baseDraft({
+        url: "https://www.gov.kr/portal/service/serviceInfo/PTR000050333",
+        checklistSteps: [
+          {
+            order: 1,
+            title: "서류",
+            summary: "계약서",
+            url: "https://www.gov.kr/portal/service/serviceInfo/PTR000050334",
+          },
+        ],
+      }),
+    );
+    const merged = mergeGuide(existing, incoming);
+    expect(merged.url).toBe("https://www.gov.kr/portal/service/serviceInfo/PTR000050333");
+    expect(merged.checklistSteps[0]!.url).toBe("https://www.gov.kr/portal/service/serviceInfo/PTR000050334");
+  });
+
   it("id 는 l_ 로 시작한다", () => {
     const p = createGuide(baseDraft());
     expect(p.id.startsWith("l_")).toBe(true);

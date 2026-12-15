@@ -77,7 +77,7 @@ export function mergeGuide(existing: LivingGuide, incoming: LivingGuide): Living
     announcementDate: incoming.announcementDate ?? existing.announcementDate,
     summary: incoming.summary ?? existing.summary,
     checklistSteps: incoming.checklistSteps.length > 0 ? incoming.checklistSteps : existing.checklistSteps,
-    url: existing.url ?? incoming.url,
+    url: incoming.url ?? existing.url,
     sources: unionSources(existing.sources, incoming.sources),
   });
 }

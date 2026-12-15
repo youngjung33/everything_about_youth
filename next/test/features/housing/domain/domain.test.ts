@@ -78,6 +78,34 @@ describe("identity", () => {
     expect(originalKey.id).toBe(inverted.id);
   });
 
+  it("마감보다 늦은 공고일을 그대로 저장하면 실패한다", () => {
+    const notice = createNotice(
+      baseDraft({
+        title: "[정정공고]광주쌍촌 영구임대(모집공고일:2026.02.19.)",
+        applicationStart: null,
+        applicationEnd: "2026-03-06",
+        announcementDate: "2026-10-23",
+        eligibilityText: "공고일: 2026-10-23 공급유형: national_rental",
+      }),
+    );
+    expect(notice.announcementDate).toBe("2026-02-19");
+    expect(notice.eligibilityText).toContain("공고일: 2026-02-19");
+    expect(notice.eligibilityText).not.toContain("2026-10-23");
+    expect(notice.eligibilityText).toContain("국민임대");
+  });
+
+  it("제목 공고일도 마감보다 늦으면 null 로 정규화한다", () => {
+    const notice = createNotice(
+      baseDraft({
+        title: "소유권이전등기 안내",
+        applicationStart: "2026-08-18",
+        applicationEnd: "2026-08-18",
+        announcementDate: "2026-08-21",
+      }),
+    );
+    expect(notice.announcementDate).toBeNull();
+  });
+
   it("기관명을 정규화한다", () => {
     expect(normalizeOrganization("한국토지주택공사")).toBe("lh");
     expect(normalizeOrganization("LH")).toBe("lh");

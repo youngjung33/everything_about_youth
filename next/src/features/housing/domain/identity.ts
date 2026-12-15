@@ -1,7 +1,28 @@
 import { withOrderedDates } from "@/common/domain/date";
+import { uniqueRegions } from "@/common/domain/region";
+import { normalizeAnnouncementDate, normalizeEligibilityText } from "@/features/housing/domain/catalog-text";
 import type { HousingType } from "./enums";
 import type { Complex, Notice, NoticeDraft, NoticeSourceRef } from "./notice";
-import { uniqueRegions } from "@/common/domain/region";
+
+/** 접수 기간·공고일·발췌를 저장용으로 정규화한다. 병합키는 호출 전 원본으로 만든다. */
+function withNormalizedCatalogFields(notice: Notice): Notice {
+  const ordered = withOrderedDates(notice);
+  return {
+    ...ordered,
+    announcementDate: normalizeAnnouncementDate(
+      ordered.announcementDate,
+      ordered.applicationStart,
+      ordered.applicationEnd,
+      ordered.title,
+    ),
+    eligibilityText: normalizeEligibilityText(
+      ordered.eligibilityText,
+      ordered.applicationStart,
+      ordered.applicationEnd,
+      ordered.title,
+    ),
+  };
+}
 
 /** 53bit 비암호화 해시 (cyrb53). 결정적 ID 생성용. */
 function cyrb53(str: string, seed = 0): number {
@@ -54,7 +75,7 @@ export function buildNoticeId(mergeKey: string): string {
 /** 초안에 id·mergeKey 를 부여해 Notice 를 만든다. */
 export function createNotice(draft: NoticeDraft): Notice {
   const mergeKey = buildMergeKey(draft);
-  return { ...withOrderedDates(draft), mergeKey, id: buildNoticeId(mergeKey) };
+  return withNormalizedCatalogFields({ ...draft, mergeKey, id: buildNoticeId(mergeKey) });
 }
 
 /** 같은 공고인지 판정: 병합키가 같거나, 같은 소스의 같은 외부 ID를 공유하면 같은 공고. */
@@ -87,7 +108,7 @@ function pickComplexes(existing: Complex[], incoming: Complex[]): Complex[] {
 /** 기존 공고(existing)에 새로 수집한 공고(incoming)를 병합한다. id는 기존 것을 유지한다. */
 export function mergeNotice(existing: Notice, incoming: Notice): Notice {
   const housingTypes = [...new Set<HousingType>([...existing.housingTypes, ...incoming.housingTypes])];
-  return withOrderedDates({
+  return withNormalizedCatalogFields({
     id: existing.id,
     mergeKey: incoming.mergeKey,
     title: existing.title,
