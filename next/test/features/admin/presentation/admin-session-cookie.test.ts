@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { loadAuthConfig } from "@/common/infrastructure/config/auth-config";
-import { parseAdminSessionCookie, signAdminSessionCookie } from "@/features/admin/presentation/admin-session-cookie";
+import { parseAdminSessionCookie, readAdminSessionCookie, signAdminSessionCookie } from "@/features/admin/presentation/admin-session-cookie";
 
 describe("admin-session-cookie", () => {
   const auth = loadAuthConfig({ NODE_ENV: "test" });
   const secret = new TextEncoder().encode(auth.secret);
   const audience = `${auth.audience}-admin`;
+
+  it("이름 앞뒤가 같은 쿠키를 세션으로 읽으면 실패한다", () => {
+    expect(readAdminSessionCookie("xeay_admin_session=forged")).toBeNull();
+    expect(readAdminSessionCookie("eay_admin_session_extra=forged")).toBeNull();
+    expect(readAdminSessionCookie("xeay_admin_session=forged; eay_admin_session=")).toBeNull();
+  });
+
+  it("앞에 다른 쿠키가 있어도 정확한 이름만 읽는다", () => {
+    expect(readAdminSessionCookie("theme=dark; eay_admin_session=real; next=1")).toBe("real");
+  });
 
   it("깨진 JWT 는 null", async () => {
     expect(await parseAdminSessionCookie("not-a-jwt", secret, auth.issuer, audience)).toBeNull();

@@ -1,6 +1,17 @@
 import { withOrderedDates } from "@/common/domain/date";
-import type { LivingGuide, LivingGuideDraft, GuideSourceRef } from "./guide";
 import { uniqueRegions } from "@/common/domain/region";
+import { catalogUrl } from "@/features/living/domain/catalog-url";
+import type { LivingGuide, LivingGuideDraft, GuideSourceRef } from "./guide";
+
+/** 안내·단계·출처의 기관 첫 화면 주소를 저장하지 않는다. */
+function withCatalogUrls(guide: LivingGuide): LivingGuide {
+  return {
+    ...guide,
+    url: catalogUrl(guide.url),
+    checklistSteps: guide.checklistSteps.map((step) => ({ ...step, url: catalogUrl(step.url) })),
+    sources: guide.sources.map((source) => ({ ...source, url: catalogUrl(source.url) })),
+  };
+}
 
 /** 문자열 해시. 안내·공고 id 에 쓴다. */
 function cyrb53(str: string, seed = 0): number {
@@ -44,7 +55,7 @@ export function buildGuideId(mergeKey: string): string {
 /** 초안에서 안내를 만든다. */
 export function createGuide(draft: LivingGuideDraft): LivingGuide {
   const mergeKey = buildMergeKey(draft);
-  return { ...withOrderedDates(draft), mergeKey, id: buildGuideId(mergeKey) };
+  return withCatalogUrls({ ...withOrderedDates(draft), mergeKey, id: buildGuideId(mergeKey) });
 }
 
 /** 같은 안내인지. */
@@ -64,7 +75,7 @@ function unionSources(existing: GuideSourceRef[], incoming: GuideSourceRef[]): G
 /** 같은 안내를 하나로 합친다. */
 export function mergeGuide(existing: LivingGuide, incoming: LivingGuide): LivingGuide {
   const tags = [...new Set([...existing.tags, ...incoming.tags])];
-  return withOrderedDates({
+  return withCatalogUrls(withOrderedDates({
     id: existing.id,
     mergeKey: incoming.mergeKey,
     title: existing.title,
@@ -79,5 +90,5 @@ export function mergeGuide(existing: LivingGuide, incoming: LivingGuide): Living
     checklistSteps: incoming.checklistSteps.length > 0 ? incoming.checklistSteps : existing.checklistSteps,
     url: incoming.url ?? existing.url,
     sources: unionSources(existing.sources, incoming.sources),
-  });
+  }));
 }

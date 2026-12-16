@@ -5,6 +5,20 @@ import type { AdminRole } from "../domain/role";
 export const ADMIN_SESSION_COOKIE = "eay_admin_session";
 const ADMIN_JWT_USE = "admin";
 
+/** Cookie 헤더에서 이름이 정확히 일치하는 관리자 세션 값. 접두·접미가 같은 쿠키는 무시한다. */
+export function readAdminSessionCookie(header: string | null | undefined): string | null {
+  if (!header) return null;
+  for (const part of header.split(";")) {
+    const trimmed = part.trim();
+    const eq = trimmed.indexOf("=");
+    if (eq <= 0) continue;
+    if (trimmed.slice(0, eq) !== ADMIN_SESSION_COOKIE) continue;
+    const value = trimmed.slice(eq + 1).trim();
+    return value.length > 0 ? value : null;
+  }
+  return null;
+}
+
 /** 관리자 세션 쿠키에 담는 값 */
 export interface AdminCookiePayload {
   sid: string; // 세션 id
@@ -32,7 +46,7 @@ export async function signAdminSessionCookie(
 
 /** 쿠키 JWT 파싱. 실패 시 null */
 export async function parseAdminSessionCookie(
-  token: string | undefined,
+  token: string | null | undefined,
   secret: Uint8Array,
   issuer: string,
   audience: string,

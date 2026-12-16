@@ -92,7 +92,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
       {
         title: "등기부등본·건축물대장 열람",
         summary: "소유자, 근저당, 가압류·경매 여부를 확인합니다.",
-        url: "https://www.iros.go.kr",
+        url: null,
       },
       {
         title: "계약 특약 검토",
@@ -102,7 +102,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
       {
         title: "전세보증금 반환보증(선택)",
         summary: "HUG 등 전세보증금 반환보증 가입 여부를 임대인과 협의합니다.",
-        url: "https://www.khug.or.kr",
+        url: null,
       },
     ],
   },
@@ -141,12 +141,12 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     tags: ["전기", "가스", "인터넷"],
     summary:
       "이사 전후로 사용 중지·개통 신청을 합니다. 전입신고 전에도 전기 사용 신청은 가능한 경우가 많으나, 기관별 안내를 확인하세요.",
-    url: "https://www.kepco.co.kr",
+    url: null,
     steps: [
       {
         title: "전기 사용 시작·해지",
         summary: "한전(또는 지역 전기) 고객센터·앱에서 이전지 해지·신주소 사용 신청.",
-        url: "https://www.kepco.co.kr",
+        url: null,
       },
       {
         title: "도시가스·LPG",
@@ -195,7 +195,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     tags: ["종량제", "재활용", "대형폐기물"],
     summary:
       "이사 후 거주지 **관할 구·군·시** 종량제 봉투 규격·배출 요일·대형폐기물 신고 방법이 다릅니다. 관할 지자체 홈페이지 또는 120 다산콜센터로 확인하세요.",
-    url: "https://www.epr.or.kr",
+    url: null,
     steps: [
       {
         title: "관할 지자체 확인",

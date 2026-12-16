@@ -6,7 +6,7 @@ import { adminJwtConfig, getAdminContainer } from "../admin-container";
 import { getCommonContainer } from "@/common/common-container";
 import type { AdminSessionView } from "../application/use-cases/verify-admin-session";
 import { AdminAccountError, AdminAuthError, AdminSessionError } from "../application/admin-errors";
-import { ADMIN_SESSION_COOKIE, parseAdminSessionCookie } from "./admin-session-cookie";
+import { ADMIN_SESSION_COOKIE, parseAdminSessionCookie, readAdminSessionCookie } from "./admin-session-cookie";
 
 async function cookiePayload(): Promise<{ sid: string; loginId: string; role: AdminRole } | null> {
   const jar = await cookies();
@@ -29,7 +29,7 @@ export async function getVerifiedAdminSession(): Promise<AdminSessionView | null
 
 /** API: 요청 쿠키로 관리자 세션을 확인한다. 없으면 ADMIN_AUTH_REQUIRED. */
 export async function requireAdminSessionApi(request: Request): Promise<AdminSessionView> {
-  const token = request.headers.get("cookie")?.match(new RegExp(`${ADMIN_SESSION_COOKIE}=([^;]+)`))?.[1];
+  const token = readAdminSessionCookie(request.headers.get("cookie"));
   const { secret, issuer, audience } = adminJwtConfig();
   const payload = await parseAdminSessionCookie(token, secret, issuer, audience);
   if (!payload) throw new ApiError("ADMIN_AUTH_REQUIRED");

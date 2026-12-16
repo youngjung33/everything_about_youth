@@ -41,6 +41,37 @@ describe("guide status", () => {
 });
 
 describe("identity", () => {
+  it("저장된 기관 첫 화면을 병합 후에도 남기면 실패한다", () => {
+    const existing = {
+      ...createGuide(baseDraft({ url: "https://example.com/a" })),
+      url: "https://www.epost.go.kr/",
+      checklistSteps: [{ order: 1, title: "등기", summary: "열람", url: "https://www.iros.go.kr" }],
+    };
+    const incoming = createGuide(
+      baseDraft({
+        url: null,
+        checklistSteps: [
+          { order: 1, title: "전기", summary: "명의", url: "https://www.kepco.co.kr" },
+          { order: 2, title: "보증", summary: "반환", url: "https://www.khug.or.kr" },
+        ],
+      }),
+    );
+    const merged = mergeGuide(existing, incoming);
+    expect(merged.url).toBeNull();
+    expect(merged.checklistSteps.map((step) => step.url)).toEqual([null, null]);
+  });
+
+  it("기관 첫 화면을 안내 주소로 저장하면 실패한다", () => {
+    const guide = createGuide(
+      baseDraft({
+        url: "https://www.seoul.go.kr",
+        checklistSteps: [{ order: 1, title: "폐기물", summary: "배출", url: "https://www.epr.or.kr" }],
+      }),
+    );
+    expect(guide.url).toBeNull();
+    expect(guide.checklistSteps[0]!.url).toBeNull();
+  });
+
   it("기존 홈페이지 step·안내 URL 을 유지하면 실패한다", () => {
     const existing = createGuide(
       baseDraft({
@@ -64,6 +95,11 @@ describe("identity", () => {
     const merged = mergeGuide(existing, incoming);
     expect(merged.url).toBe("https://www.gov.kr/portal/service/serviceInfo/PTR000050333");
     expect(merged.checklistSteps[0]!.url).toBe("https://www.gov.kr/portal/service/serviceInfo/PTR000050334");
+  });
+
+  it("정부24 서비스 경로는 유지한다", () => {
+    const guide = createGuide(baseDraft({ url: "https://www.gov.kr/portal/service/serviceInfo/PTR000050333" }));
+    expect(guide.url).toBe("https://www.gov.kr/portal/service/serviceInfo/PTR000050333");
   });
 
   it("id 는 l_ 로 시작한다", () => {

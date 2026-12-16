@@ -3,7 +3,7 @@ import { ApiError } from "@/common/presentation/api/errors";
 import { canTriggerSync, type AdminSyncSection } from "../domain/permissions";
 import { adminJwtConfig, getAdminContainer } from "../admin-container";
 import { getCommonContainer } from "@/common/common-container";
-import { ADMIN_SESSION_COOKIE, parseAdminSessionCookie } from "./admin-session-cookie";
+import { parseAdminSessionCookie, readAdminSessionCookie } from "./admin-session-cookie";
 import { AdminSessionError } from "../application/admin-errors";
 
 /**
@@ -16,7 +16,7 @@ export async function assertSyncOperator(
   env: Record<string, string | undefined> = process.env,
 ): Promise<void> {
   const cookieHeader = request.headers.get("cookie");
-  const token = cookieHeader?.match(new RegExp(`${ADMIN_SESSION_COOKIE}=([^;]+)`))?.[1];
+  const token = readAdminSessionCookie(cookieHeader);
   if (token) {
     const { secret, issuer, audience } = adminJwtConfig();
     const payload = await parseAdminSessionCookie(token, secret, issuer, audience);
