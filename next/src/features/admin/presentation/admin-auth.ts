@@ -5,7 +5,7 @@ import type { AdminSyncSection } from "../domain/permissions";
 import { adminJwtConfig, getAdminContainer } from "../admin-container";
 import { getCommonContainer } from "@/common/common-container";
 import type { AdminSessionView } from "../application/use-cases/verify-admin-session";
-import { AdminAccountError, AdminAuthError, AdminSessionError } from "../application/admin-errors";
+import { isAdminDomainError } from "../application/admin-errors";
 import { ADMIN_SESSION_COOKIE, parseAdminSessionCookie, readAdminSessionCookie } from "./admin-session-cookie";
 
 async function cookiePayload(): Promise<{ sid: string; loginId: string; role: AdminRole } | null> {
@@ -39,7 +39,9 @@ export async function requireAdminSessionApi(request: Request): Promise<AdminSes
       getCommonContainer().clock.now().toISOString(),
     );
   } catch (e) {
-    if (e instanceof AdminSessionError) throw new ApiError("ADMIN_AUTH_REQUIRED");
+    if (isAdminDomainError(e, "AdminSessionError", ["missing", "expired", "revoked"])) {
+      throw new ApiError("ADMIN_AUTH_REQUIRED");
+    }
     throw e;
   }
 }
@@ -57,13 +59,15 @@ export async function requireAdminApi(
 
 /** 로그인 API 오류 매핑 */
 export function mapAdminLoginError(e: unknown): never {
-  if (e instanceof AdminAuthError) throw new ApiError("ADMIN_INVALID_CREDENTIALS");
+  if (isAdminDomainError(e, "AdminAuthError", ["invalid", "disabled"])) {
+    throw new ApiError("ADMIN_INVALID_CREDENTIALS");
+  }
   throw e;
 }
 
 /** 계정 관리 오류를 API 오류로 바꾼다. */
 export function mapAdminAccountError(e: unknown): never {
-  if (e instanceof AdminAccountError) {
+  if (isAdminDomainError(e, "AdminAccountError", ["exists", "not_found", "forbidden", "weak_password", "last_super", "root_protected", "permission_exceeds"])) {
     switch (e.reason) {
       case "exists":
         throw new ApiError("ADMIN_ACCOUNT_EXISTS");

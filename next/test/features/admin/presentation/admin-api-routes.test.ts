@@ -160,7 +160,7 @@ describe("admin API routes", () => {
         new Request("http://localhost/api/v1/admin/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ loginId: "ADMIN", password: "123456" }),
+          body: JSON.stringify({ loginId: "ADMIN", password: "bootstrap-pass" }),
         }),
         undefined,
       );

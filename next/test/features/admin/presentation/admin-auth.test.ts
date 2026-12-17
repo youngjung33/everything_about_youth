@@ -4,6 +4,21 @@ import { mapAdminAccountError, mapAdminLoginError, requireAdminApi } from "@/fea
 import { setupAdminIntegration, seedViewerSession, teardownAdminIntegration } from "../admin-integration-fixture";
 
 describe("mapAdminLoginError", () => {
+  it("다른 모듈의 AdminAuthError 도 401", () => {
+    const error = new Error("invalid");
+    error.name = "AdminAuthError";
+    Object.assign(error, { reason: "invalid" });
+    expect(() => mapAdminLoginError(error)).toThrowError(
+      expect.objectContaining({ code: "ADMIN_INVALID_CREDENTIALS" }),
+    );
+  });
+
+  it("이름만 같고 reason 이 없으면 전파", () => {
+    const error = new Error("x");
+    error.name = "AdminAuthError";
+    expect(() => mapAdminLoginError(error)).toThrow("x");
+  });
+
   it("AdminAuthError 는 ADMIN_INVALID_CREDENTIALS", () => {
     expect(() => mapAdminLoginError(new AdminAuthError("invalid"))).toThrowError(
       expect.objectContaining({ code: "ADMIN_INVALID_CREDENTIALS" }),

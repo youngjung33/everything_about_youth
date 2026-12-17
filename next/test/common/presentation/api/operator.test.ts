@@ -5,6 +5,12 @@ import { assertOperator, authorizeOperator, OPERATOR_TOKEN_HEADER, tokensMatch }
 const TOKEN = "operator-token-for-tests-0123456789";
 
 describe("authorizeOperator", () => {
+  it("개발에서 토큰이 없거나 짧으면 허용하면 실패한다", () => {
+    expect(authorizeOperator(null, { NODE_ENV: "development" })).toBe("forbidden");
+    expect(authorizeOperator(null, {})).toBe("forbidden");
+    expect(authorizeOperator("short", { NODE_ENV: "development", OPERATOR_TOKEN: "short" })).toBe("forbidden");
+  });
+
   it("토큰이 설정돼 있으면 같은 값만 허용한다", () => {
     const env = { OPERATOR_TOKEN: TOKEN, NODE_ENV: "production" };
     expect(authorizeOperator(TOKEN, env)).toBe("allowed");
@@ -15,9 +21,7 @@ describe("authorizeOperator", () => {
     expect(authorizeOperator("", env)).toBe("forbidden");
   });
 
-  it("개발에서는 토큰이 없어도 허용하지만, 설정돼 있으면 개발에서도 검사한다", () => {
-    expect(authorizeOperator(null, { NODE_ENV: "development" })).toBe("allowed");
-    expect(authorizeOperator(null, {})).toBe("allowed");
+  it("개발에서도 긴 토큰이 있으면 같은 값만 허용한다", () => {
     expect(authorizeOperator(null, { NODE_ENV: "development", OPERATOR_TOKEN: TOKEN })).toBe("forbidden");
     expect(authorizeOperator(TOKEN, { NODE_ENV: "development", OPERATOR_TOKEN: TOKEN })).toBe("allowed");
   });

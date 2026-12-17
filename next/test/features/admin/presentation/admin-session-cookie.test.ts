@@ -3,7 +3,7 @@ import { loadAuthConfig } from "@/common/infrastructure/config/auth-config";
 import { parseAdminSessionCookie, readAdminSessionCookie, signAdminSessionCookie } from "@/features/admin/presentation/admin-session-cookie";
 
 describe("admin-session-cookie", () => {
-  const auth = loadAuthConfig({ NODE_ENV: "test" });
+  const auth = loadAuthConfig({ NODE_ENV: "test", JWT_SECRET: "x".repeat(40) });
   const secret = new TextEncoder().encode(auth.secret);
   const audience = `${auth.audience}-admin`;
 

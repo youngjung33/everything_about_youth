@@ -24,6 +24,9 @@ export interface AdminIntegrationHarness {
 
 /** API·assertSyncOperator 테스트용 in-memory DB + 글로벌 컨테이너 */
 export function setupAdminIntegration(): AdminIntegrationHarness {
+  process.env.JWT_SECRET = "integration-test-jwt-secret-32chars!!";
+  process.env.ADMIN_BOOTSTRAP_PASSWORD = "bootstrap-pass";
+  process.env.OPERATOR_TOKEN = "operator-token-for-tests-0123456789";
   const conn = openSqlite(":memory:");
   runMigrations(conn.db);
   const common = createCommonContainer({
@@ -55,8 +58,8 @@ export function setupAdminIntegration(): AdminIntegrationHarness {
 
   async function bootstrapAndLogin(): Promise<string> {
     const { accounts } = createAdminRepositories(conn.db, fixedClock);
-    await ensureBootstrapAdmin(accounts, fixedClock.now().toISOString(), { loginId: "ADMIN", password: "123456" });
-    return loginAs("ADMIN", "123456");
+    await ensureBootstrapAdmin(accounts, fixedClock.now().toISOString(), { loginId: "ADMIN", password: "bootstrap-pass" });
+    return loginAs("ADMIN", "bootstrap-pass");
   }
 
   return { conn, cookieHeader, loginAs, bootstrapAndLogin };

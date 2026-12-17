@@ -4,10 +4,32 @@ import { systemClock } from "@/common/application/system";
 import { AdminAuthError } from "@/features/admin/application/admin-errors";
 import { LoginAdmin } from "@/features/admin/application/use-cases/login-admin";
 import { ensureBootstrapAdmin } from "@/features/admin/application/use-cases/ensure-bootstrap-admin";
-import { hashAdminPassword } from "@/features/admin/domain/password";
+import { hashAdminPassword, hashRetiredDevAdminPassword } from "@/features/admin/domain/password";
 import { createAdminRepositories } from "@/features/admin/infrastructure/persistence/sqlite/admin-repositories";
 
 describe("LoginAdmin", () => {
+  it("개발 기본 비밀번호로 로그인하면 실패한다", async () => {
+    const conn = openSqlite(":memory:");
+    runMigrations(conn.db);
+    const { accounts, sessions } = createAdminRepositories(conn.db, systemClock);
+    await accounts.insert(
+      {
+        loginId: "ADMIN",
+        role: "super",
+        disabled: false,
+        isRoot: true,
+        permissionsOverride: null,
+        createdAt: "t",
+        updatedAt: "t",
+        createdBy: null,
+      },
+      hashRetiredDevAdminPassword(),
+    );
+    const login = new LoginAdmin(accounts, sessions, () => "sid", 60_000);
+    await expect(login.execute("ADMIN", "123456", "t", 0)).rejects.toBeInstanceOf(AdminAuthError);
+    conn.close();
+  });
+
   it("빈 아이디·비밀번호는 invalid", async () => {
     const conn = openSqlite(":memory:");
     runMigrations(conn.db);
@@ -75,9 +97,9 @@ describe("LoginAdmin", () => {
     const conn = openSqlite(":memory:");
     runMigrations(conn.db);
     const { accounts, sessions } = createAdminRepositories(conn.db, systemClock);
-    await ensureBootstrapAdmin(accounts, "2026-01-01T00:00:00.000Z", { loginId: "ADMIN", password: "123456" });
+    await ensureBootstrapAdmin(accounts, "2026-01-01T00:00:00.000Z", { loginId: "ADMIN", password: "bootstrap-pass" });
     const login = new LoginAdmin(accounts, sessions, () => "sid-2", 60_000);
-    const out = await login.execute("ADMIN", "123456", "2026-01-01T00:00:00.000Z", Date.parse("2026-01-01T00:00:00.000Z"));
+    const out = await login.execute("ADMIN", "bootstrap-pass", "2026-01-01T00:00:00.000Z", Date.parse("2026-01-01T00:00:00.000Z"));
     expect(out.loginId).toBe("ADMIN");
     expect(out.role).toBe("super");
     conn.close();

@@ -96,7 +96,7 @@ npm install
 # 환경변수는 `env.example` 을 복사해 `.env.local` 에 채우거나, 아래 표를 참고해 직접 작성
 npm run housing:sync -- --list   # 수집 소스 상태 확인
 npm run housing:sync             # 사용 가능한 모든 소스 수집
-npm run dev                      # http://localhost:3000
+npm run dev                      # http://127.0.0.1:3000 (이 머신에서만 수신)
 ```
 
 DB 마이그레이션은 앱/스크립트 시작 시 자동 적용됩니다(`npm run db:migrate` 로 수동 실행도 가능).
@@ -134,13 +134,13 @@ DB 마이그레이션은 앱/스크립트 시작 시 자동 적용됩니다(`npm
 | `CRAWL_DELAY_MS` / `CRAWL_USER_AGENT` | 크롤러 호스트별 최소 간격(기본 1500) / UA |
 | `CRAWL_IGNORE_ROBOTS_HOSTS` | robots.txt 확인을 건너뛸 호스트(콤마 구분, 기본 비어 있음). 지정한 호스트에만 적용되며 UA 위장 없이 요청 간격은 유지, 실행 시 경고 로그를 남김. 사이트 이용약관 책임은 본인에게 있음 |
 | `APP_ENV` | `dev` · `stage` · `prod`. 개발은 없으면 `dev`. 운영(`NODE_ENV=production`)은 `stage` 또는 `prod` 필수 |
-| `OPERATOR_TOKEN` | 수집 API 헤더 `X-Operator-Token`. 관리자 쿠키(해당 섹션 수집 권한)로도 호출할 수 있다. 운영에서는 **24자 이상**이어야 토큰 경로가 열린다. 개발에서 값이 있으면 일치할 때만 허용 |
+| `OPERATOR_TOKEN` | 수집 API 헤더 `X-Operator-Token`. 관리자 쿠키(해당 섹션 수집 권한)로도 호출할 수 있다. **24자 이상**이어야 하고, 없거나 짧으면 운영에서는 토큰 경로가 꺼지고 개발에서는 거절된다. `npm run dev` 가 없으면 `.env.local` 에 만든다. |
 
 인증 (JWT)
 
 | 변수 | 설명 |
 | --- | --- |
-| `JWT_SECRET` | 토큰 서명 키. **production 에서는 필수이고 32자 이상**이 아니면 서버가 시작하지 않습니다(예: `openssl rand -base64 48`). 개발에서는 없으면 임시 키를 쓰고 경고를 남깁니다. 키를 바꾸면 발급된 토큰이 모두 무효가 되고, 앱은 알아서 새 세션을 받습니다. |
+| `JWT_SECRET` | 토큰 서명 키. **32자 이상**이 아니면 개발·운영 모두 시작하지 않습니다(예: `openssl rand -base64 48`). 저장소에 있던 개발용 키는 쓸 수 없습니다. `npm run dev` 가 없으면 `.env.local` 에 만듭니다. 키를 바꾸면 발급된 토큰이 모두 무효가 되고, 앱은 알아서 새 세션을 받습니다. |
 | `JWT_ISSUER` / `JWT_AUDIENCE` | 발급자/대상 검증값 (기본 `everything-about-youth` / `everything-about-youth-app`) |
 | `JWT_ACCESS_TTL_SEC` / `JWT_REFRESH_TTL_SEC` | 액세스 토큰(기본 900=15분) / 리프레시 토큰(기본 2592000=30일) 유효 시간 |
 

@@ -1,4 +1,4 @@
-import { verifyAdminPassword } from "../../domain/password";
+import { RETIRED_DEV_ADMIN_PASSWORD, verifyAdminPassword } from "../../domain/password";
 import type { AdminRole } from "../../domain/role";
 import { AdminAuthError } from "../admin-errors";
 import type { AdminAccountRepository } from "../ports/admin-account-repository";
@@ -23,7 +23,7 @@ export class LoginAdmin {
 
   async execute(loginId: string, password: string, now: string, nowMs: number): Promise<AdminLoginResult> {
     const trimmed = loginId.trim();
-    if (!trimmed || !password) throw new AdminAuthError("invalid");
+    if (!trimmed || !password || password === RETIRED_DEV_ADMIN_PASSWORD) throw new AdminAuthError("invalid");
 
     const account = await this.accounts.findByLoginId(trimmed);
     if (!account) throw new AdminAuthError("invalid");

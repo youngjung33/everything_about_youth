@@ -12,6 +12,13 @@ export async function register(): Promise<void> {
     throw error;
   }
   try {
+    const { getAdminContainer } = await import("./features/admin/admin-container");
+    await getAdminContainer().ensureBootstrap();
+  } catch (error) {
+    console.error("[admin] 루트 비밀번호를 준비하지 못했습니다.", error);
+    throw error;
+  }
+  try {
     const { startBackgroundJobs } = await import("./background-jobs");
     await startBackgroundJobs();
   } catch (error) {

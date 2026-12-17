@@ -21,9 +21,8 @@ export function tokensMatch(given: string, expected: string): boolean {
 
 /**
  * 운영자용 요청(수집 트리거 등)을 허용할지 판단한다.
- *  - `OPERATOR_TOKEN` 이 있으면: 요청 헤더의 값이 같을 때만 허용 (개발/운영 모두)
- *  - 없으면: 개발에서는 허용(로컬 편의), 운영에서는 기능 자체를 끈다
- * 운영에서 토큰이 너무 짧으면 짐작으로 뚫릴 수 있으므로 끈다.
+ * 토큰이 없거나 너무 짧으면 운영에서는 기능을 끄고, 그 밖에서는 거절한다.
+ * 토큰이 있으면 개발·운영 모두 값이 같을 때만 허용한다.
  */
 export function authorizeOperator(
   givenToken: string | null,
@@ -32,8 +31,7 @@ export function authorizeOperator(
   const expected = env.OPERATOR_TOKEN?.trim();
   const production = env.NODE_ENV === "production";
 
-  if (!expected) return production ? "disabled" : "allowed";
-  if (production && expected.length < MIN_OPERATOR_TOKEN_LENGTH) return "disabled";
+  if (!expected || expected.length < MIN_OPERATOR_TOKEN_LENGTH) return production ? "disabled" : "forbidden";
   if (!givenToken) return "forbidden";
   return tokensMatch(givenToken.trim(), expected) ? "allowed" : "forbidden";
 }

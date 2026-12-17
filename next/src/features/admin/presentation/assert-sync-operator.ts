@@ -4,7 +4,7 @@ import { canTriggerSync, type AdminSyncSection } from "../domain/permissions";
 import { adminJwtConfig, getAdminContainer } from "../admin-container";
 import { getCommonContainer } from "@/common/common-container";
 import { parseAdminSessionCookie, readAdminSessionCookie } from "./admin-session-cookie";
-import { AdminSessionError } from "../application/admin-errors";
+import { isAdminDomainError } from "../application/admin-errors";
 
 /**
  * 수집 트리거: 관리자 쿠키(섹션별 sync_trigger) 또는 기존 X-Operator-Token.
@@ -28,7 +28,7 @@ export async function assertSyncOperator(
         );
         if (canTriggerSync(session.permissions, section)) return;
       } catch (e) {
-        if (!(e instanceof AdminSessionError)) throw e;
+        if (!isAdminDomainError(e, "AdminSessionError", ["missing", "expired", "revoked"])) throw e;
       }
     }
   }
