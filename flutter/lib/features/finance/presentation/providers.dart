@@ -17,13 +17,18 @@ import '../domain/scheme_list_state.dart';
 import '../finance_container.dart';
 
 /// 청년 주거·자금 **유일한 조립 Provider**. data·use case 는 [FinanceContainer] 에만 있다.
-final financeContainerProvider = Provider<FinanceContainer>(
-  (ref) => FinanceContainer.live(
+final financeContainerProvider = Provider<FinanceContainer>((ref) {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  final cipher = ref.watch(fieldCipherProvider);
+  if (ref.watch(localDataModeProvider)) {
+    return FinanceContainer.local(prefs: prefs, cipher: cipher);
+  }
+  return FinanceContainer.live(
     apiClient: ref.watch(apiClientProvider),
-    prefs: ref.watch(sharedPreferencesProvider),
-    cipher: ref.watch(fieldCipherProvider),
-  ),
-);
+    prefs: prefs,
+    cipher: cipher,
+  );
+});
 
 FinanceContainer _container(Ref ref) => ref.watch(financeContainerProvider);
 

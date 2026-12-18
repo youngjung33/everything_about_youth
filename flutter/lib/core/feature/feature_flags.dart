@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../bootstrap/bootstrap_controller.dart';
 import '../network/api_user_message.dart';
+import '../local/local_mode_adapters.dart';
 import '../providers/core_providers.dart';
 import 'feature_config.dart';
 import 'feature_module.dart';
@@ -12,9 +13,10 @@ import 'feature_module.dart';
 final featureModulesProvider = Provider<List<FeatureModule>>((ref) => const []);
 
 /// 서버의 서비스 켜짐/꺼짐 (`GET /api/v1/features`). 테스트에서는 이 값을 override 한다.
-final featureConfigRemoteProvider = Provider<FeatureConfigRemote>(
-  (ref) => ApiFeatureConfigRemote(ref.watch(apiClientProvider)),
-);
+final featureConfigRemoteProvider = Provider<FeatureConfigRemote>((ref) {
+  if (ref.watch(appConfigProvider).isLocal) return LocalFeatureConfigRemote();
+  return ApiFeatureConfigRemote(ref.watch(apiClientProvider));
+});
 
 /// 마지막으로 받은 서버 설정을 기기에 남기는 곳
 final featureConfigCacheProvider = Provider<FeatureConfigCache>(

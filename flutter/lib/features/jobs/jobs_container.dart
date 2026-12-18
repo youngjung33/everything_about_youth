@@ -5,6 +5,7 @@ import '../../../core/recent/recent_views_store.dart';
 import '../../../core/security/field_cipher.dart';
 import '../../../core/tracking/application_tracker_store.dart';
 import 'data/api_jobs_repository.dart';
+import 'data/local/local_jobs_repository.dart';
 import 'data/mapping_jobs_repository.dart';
 import 'data/profile_store.dart';
 import 'data/saved_posting_store.dart';
@@ -72,9 +73,35 @@ class JobsContainer {
     required SharedPreferences prefs,
     required FieldCipher cipher,
   }) {
-    final repository = MappingJobsRepository(ApiJobsRepository(apiClient));
-    final profileLocalStore = ProfileStore(prefs, cipher);
+    return JobsContainer._withRepository(
+      repository: MappingJobsRepository(ApiJobsRepository(apiClient)),
+      prefs: prefs,
+      cipher: cipher,
+    );
+  }
+
+  /// 서버 없이 curated 채용 안내와 고용24 주소를 보여 준다.
+  factory JobsContainer.local({
+    required SharedPreferences prefs,
+    required FieldCipher cipher,
+  }) {
     final savedPostingLocalStore = SavedPostingStore(prefs, cipher);
+    return JobsContainer._withRepository(
+      repository: LocalJobsRepository(saved: savedPostingLocalStore),
+      prefs: prefs,
+      cipher: cipher,
+      savedPostingLocalStore: savedPostingLocalStore,
+    );
+  }
+
+  factory JobsContainer._withRepository({
+    required JobsRepository repository,
+    required SharedPreferences prefs,
+    required FieldCipher cipher,
+    SavedPostingLocalStore? savedPostingLocalStore,
+  }) {
+    final profileLocalStore = ProfileStore(prefs, cipher);
+    savedPostingLocalStore ??= SavedPostingStore(prefs, cipher);
     return JobsContainer.fromStores(
       repository: repository,
       profileLocalStore: profileLocalStore,

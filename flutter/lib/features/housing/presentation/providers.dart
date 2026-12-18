@@ -17,13 +17,18 @@ import '../domain/notice_list_state.dart';
 import '../housing_container.dart';
 
 /// 임대주택 **유일한 조립 Provider**. data·use case 는 [HousingContainer] 에만 있다.
-final housingContainerProvider = Provider<HousingContainer>(
-  (ref) => HousingContainer.live(
+final housingContainerProvider = Provider<HousingContainer>((ref) {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  final cipher = ref.watch(fieldCipherProvider);
+  if (ref.watch(localDataModeProvider)) {
+    return HousingContainer.local(prefs: prefs, cipher: cipher);
+  }
+  return HousingContainer.live(
     apiClient: ref.watch(apiClientProvider),
-    prefs: ref.watch(sharedPreferencesProvider),
-    cipher: ref.watch(fieldCipherProvider),
-  ),
-);
+    prefs: prefs,
+    cipher: cipher,
+  );
+});
 
 HousingContainer _container(Ref ref) => ref.watch(housingContainerProvider);
 

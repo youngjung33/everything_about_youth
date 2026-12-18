@@ -31,8 +31,11 @@ class AccountMenu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(authModeProvider);
+    final local = ref.watch(localDataModeProvider);
 
     if (mode == AuthMode.none) return const SizedBox.shrink();
+
+    if (local) return const SizedBox.shrink();
 
     if (mode == AuthMode.guest) {
       void toLogin() => context.push(loginLocation(from: location));

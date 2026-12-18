@@ -1,0 +1,32 @@
+import 'package:everything_about_youth/features/finance/data/local/local_finance_repository.dart';
+import 'package:everything_about_youth/features/finance/domain/applicant_profile.dart';
+import 'package:everything_about_youth/features/finance/domain/failures.dart';
+import 'package:everything_about_youth/features/finance/domain/finance_filters.dart';
+import 'package:everything_about_youth/features/finance/domain/repositories/saved_scheme_local_store.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _MemorySaved implements SavedSchemeLocalStore {
+  List<String> _ids = [];
+  @override
+  List<String> get current => _ids;
+  @override
+  bool get isLoaded => true;
+  @override
+  Future<List<String>> load() async => _ids;
+  @override
+  Future<void> replace(List<String> ids) async => _ids = [...ids];
+}
+
+void main() {
+  test('없는 제도는 실패한다', () async {
+    final repo = LocalFinanceRepository(saved: _MemorySaved());
+    await expectLater(repo.getScheme('missing', profile: ApplicantProfile.empty), throwsA(isA<FinanceSchemeNotFound>()));
+  });
+
+  test('온통 금융은 네트워크 없이 기관 주소만 보여 준다', () async {
+    final repo = LocalFinanceRepository(saved: _MemorySaved());
+    final page = await repo.searchSchemes(filters: FinanceFilters.initial, profile: ApplicantProfile.empty);
+    expect(page.items.any((item) => item.id == 'local_finance_ontong_portal' && item.url == 'https://www.youthcenter.go.kr'), isTrue);
+    expect(page.items.any((item) => item.id == 'local_finance_hf-youth-jeonse'), isTrue);
+  });
+}

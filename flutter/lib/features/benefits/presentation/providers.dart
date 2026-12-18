@@ -17,13 +17,18 @@ import '../domain/program_list_state.dart';
 import '../benefits_container.dart';
 
 /// 청년 혜택 **유일한 조립 Provider**. data·use case 는 [BenefitsContainer] 에만 있다.
-final benefitsContainerProvider = Provider<BenefitsContainer>(
-  (ref) => BenefitsContainer.live(
+final benefitsContainerProvider = Provider<BenefitsContainer>((ref) {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  final cipher = ref.watch(fieldCipherProvider);
+  if (ref.watch(localDataModeProvider)) {
+    return BenefitsContainer.local(prefs: prefs, cipher: cipher);
+  }
+  return BenefitsContainer.live(
     apiClient: ref.watch(apiClientProvider),
-    prefs: ref.watch(sharedPreferencesProvider),
-    cipher: ref.watch(fieldCipherProvider),
-  ),
-);
+    prefs: prefs,
+    cipher: cipher,
+  );
+});
 
 BenefitsContainer _container(Ref ref) => ref.watch(benefitsContainerProvider);
 

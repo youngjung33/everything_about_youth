@@ -1,10 +1,13 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/local/catalog_cache.dart';
+import '../../../core/local/catalog_fetcher.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/recent/recent_views_store.dart';
 import '../../../core/security/field_cipher.dart';
 import '../../../core/tracking/application_tracker_store.dart';
 import 'data/api_housing_repository.dart';
+import 'data/local/local_housing_repository.dart';
 import 'data/mapping_housing_repository.dart';
 import 'data/profile_store.dart';
 import 'data/saved_notice_store.dart';
@@ -72,9 +75,40 @@ class HousingContainer {
     required SharedPreferences prefs,
     required FieldCipher cipher,
   }) {
-    final repository = MappingHousingRepository(ApiHousingRepository(apiClient));
-    final profileLocalStore = ProfileStore(prefs, cipher);
+    return HousingContainer._assemble(
+      repository: MappingHousingRepository(ApiHousingRepository(apiClient)),
+      prefs: prefs,
+      cipher: cipher,
+    );
+  }
+
+  /// 서버 없이 게시판·기관 주소로 카탈로그를 채운다.
+  factory HousingContainer.local({
+    required SharedPreferences prefs,
+    required FieldCipher cipher,
+    CatalogFetcher? fetcher,
+  }) {
     final savedNoticeLocalStore = SavedNoticeStore(prefs, cipher);
+    return HousingContainer._assemble(
+      repository: LocalHousingRepository(
+        saved: savedNoticeLocalStore,
+        fetcher: fetcher ?? HttpCatalogFetcher(),
+        cache: CatalogCache(prefs, 'eay.local.housing.v1'),
+      ),
+      prefs: prefs,
+      cipher: cipher,
+      savedNoticeLocalStore: savedNoticeLocalStore,
+    );
+  }
+
+  factory HousingContainer._assemble({
+    required HousingRepository repository,
+    required SharedPreferences prefs,
+    required FieldCipher cipher,
+    SavedNoticeLocalStore? savedNoticeLocalStore,
+  }) {
+    final profileLocalStore = ProfileStore(prefs, cipher);
+    savedNoticeLocalStore ??= SavedNoticeStore(prefs, cipher);
     return HousingContainer.fromStores(
       repository: repository,
       profileLocalStore: profileLocalStore,

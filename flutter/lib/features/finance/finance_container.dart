@@ -5,6 +5,7 @@ import '../../../core/recent/recent_views_store.dart';
 import '../../../core/security/field_cipher.dart';
 import '../../../core/tracking/application_tracker_store.dart';
 import 'data/api_finance_repository.dart';
+import 'data/local/local_finance_repository.dart';
 import 'data/mapping_finance_repository.dart';
 import 'data/profile_store.dart';
 import 'data/saved_scheme_store.dart';
@@ -72,9 +73,35 @@ class FinanceContainer {
     required SharedPreferences prefs,
     required FieldCipher cipher,
   }) {
-    final repository = MappingFinanceRepository(ApiFinanceRepository(apiClient));
-    final profileLocalStore = ProfileStore(prefs, cipher);
+    return FinanceContainer._withRepository(
+      repository: MappingFinanceRepository(ApiFinanceRepository(apiClient)),
+      prefs: prefs,
+      cipher: cipher,
+    );
+  }
+
+  /// 서버 없이 curated 제도와 온통 주소를 보여 준다.
+  factory FinanceContainer.local({
+    required SharedPreferences prefs,
+    required FieldCipher cipher,
+  }) {
     final savedSchemeLocalStore = SavedSchemeStore(prefs, cipher);
+    return FinanceContainer._withRepository(
+      repository: LocalFinanceRepository(saved: savedSchemeLocalStore),
+      prefs: prefs,
+      cipher: cipher,
+      savedSchemeLocalStore: savedSchemeLocalStore,
+    );
+  }
+
+  factory FinanceContainer._withRepository({
+    required FinanceRepository repository,
+    required SharedPreferences prefs,
+    required FieldCipher cipher,
+    SavedSchemeLocalStore? savedSchemeLocalStore,
+  }) {
+    final profileLocalStore = ProfileStore(prefs, cipher);
+    savedSchemeLocalStore ??= SavedSchemeStore(prefs, cipher);
     return FinanceContainer.fromStores(
       repository: repository,
       profileLocalStore: profileLocalStore,

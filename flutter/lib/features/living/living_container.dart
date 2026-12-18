@@ -6,6 +6,7 @@ import '../../../core/security/field_cipher.dart';
 import '../../../core/tracking/application_tracker_store.dart';
 import 'data/api_living_repository.dart';
 import 'data/checklist_progress_prefs.dart';
+import 'data/local/local_living_repository.dart';
 import 'data/mapping_living_repository.dart';
 import 'data/profile_store.dart';
 import 'data/saved_guide_store.dart';
@@ -75,9 +76,35 @@ class LivingContainer {
     required SharedPreferences prefs,
     required FieldCipher cipher,
   }) {
-    final repository = MappingLivingRepository(ApiLivingRepository(apiClient));
-    final profileLocalStore = ProfileStore(prefs, cipher);
+    return LivingContainer._withRepository(
+      repository: MappingLivingRepository(ApiLivingRepository(apiClient)),
+      prefs: prefs,
+      cipher: cipher,
+    );
+  }
+
+  /// 서버 없이 curated 안내를 보여 준다.
+  factory LivingContainer.local({
+    required SharedPreferences prefs,
+    required FieldCipher cipher,
+  }) {
     final savedGuideLocalStore = SavedGuideStore(prefs, cipher);
+    return LivingContainer._withRepository(
+      repository: LocalLivingRepository(saved: savedGuideLocalStore),
+      prefs: prefs,
+      cipher: cipher,
+      savedGuideLocalStore: savedGuideLocalStore,
+    );
+  }
+
+  factory LivingContainer._withRepository({
+    required LivingRepository repository,
+    required SharedPreferences prefs,
+    required FieldCipher cipher,
+    SavedGuideLocalStore? savedGuideLocalStore,
+  }) {
+    final profileLocalStore = ProfileStore(prefs, cipher);
+    savedGuideLocalStore ??= SavedGuideStore(prefs, cipher);
     return LivingContainer.fromStores(
       repository: repository,
       profileLocalStore: profileLocalStore,

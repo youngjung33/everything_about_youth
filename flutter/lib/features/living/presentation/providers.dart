@@ -18,13 +18,18 @@ import '../domain/guide_list_state.dart';
 import '../living_container.dart';
 
 /// 이사·생활 **유일한 조립 Provider**. data·use case 는 [LivingContainer] 에만 있다.
-final livingContainerProvider = Provider<LivingContainer>(
-  (ref) => LivingContainer.live(
+final livingContainerProvider = Provider<LivingContainer>((ref) {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  final cipher = ref.watch(fieldCipherProvider);
+  if (ref.watch(localDataModeProvider)) {
+    return LivingContainer.local(prefs: prefs, cipher: cipher);
+  }
+  return LivingContainer.live(
     apiClient: ref.watch(apiClientProvider),
-    prefs: ref.watch(sharedPreferencesProvider),
-    cipher: ref.watch(fieldCipherProvider),
-  ),
-);
+    prefs: prefs,
+    cipher: cipher,
+  );
+});
 
 LivingContainer _container(Ref ref) => ref.watch(livingContainerProvider);
 

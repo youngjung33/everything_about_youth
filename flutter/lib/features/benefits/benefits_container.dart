@@ -5,6 +5,7 @@ import '../../../core/recent/recent_views_store.dart';
 import '../../../core/security/field_cipher.dart';
 import '../../../core/tracking/application_tracker_store.dart';
 import 'data/api_benefits_repository.dart';
+import 'data/local/local_benefits_repository.dart';
 import 'data/mapping_benefits_repository.dart';
 import 'data/profile_store.dart';
 import 'data/saved_program_store.dart';
@@ -72,9 +73,35 @@ class BenefitsContainer {
     required SharedPreferences prefs,
     required FieldCipher cipher,
   }) {
-    final repository = MappingBenefitsRepository(ApiBenefitsRepository(apiClient));
-    final profileLocalStore = ProfileStore(prefs, cipher);
+    return BenefitsContainer._withRepository(
+      repository: MappingBenefitsRepository(ApiBenefitsRepository(apiClient)),
+      prefs: prefs,
+      cipher: cipher,
+    );
+  }
+
+  /// 서버 없이 온통청년 주소만 보여 준다.
+  factory BenefitsContainer.local({
+    required SharedPreferences prefs,
+    required FieldCipher cipher,
+  }) {
     final savedProgramLocalStore = SavedProgramStore(prefs, cipher);
+    return BenefitsContainer._withRepository(
+      repository: LocalBenefitsRepository(saved: savedProgramLocalStore),
+      prefs: prefs,
+      cipher: cipher,
+      savedProgramLocalStore: savedProgramLocalStore,
+    );
+  }
+
+  factory BenefitsContainer._withRepository({
+    required BenefitsRepository repository,
+    required SharedPreferences prefs,
+    required FieldCipher cipher,
+    SavedProgramLocalStore? savedProgramLocalStore,
+  }) {
+    final profileLocalStore = ProfileStore(prefs, cipher);
+    savedProgramLocalStore ??= SavedProgramStore(prefs, cipher);
     return BenefitsContainer.fromStores(
       repository: repository,
       profileLocalStore: profileLocalStore,

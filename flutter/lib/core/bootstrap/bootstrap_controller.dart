@@ -48,20 +48,26 @@ class BootstrapController extends AsyncNotifier<BootstrapResult> {
 
     // 0. 앱 버전을 확인한다. 강제 업데이트면 나머지 작업(서버 호출 포함)을 하지 않는다. 라우터가 업데이트 화면으로 막는다.
     //    서버에 닿지 못하면 막지 않고 계속한다. (진짜 차단은 모든 API 요청에서 서버가 한다)
-    final gate = ref.read(updateGateProvider.notifier);
-    await gate.check(
-      ref.read(appUpdateRemoteProvider),
-      timeout: ref.read(updateCheckTimeoutProvider),
-      store: ref.read(appUpdateInfoProvider.notifier),
-    );
-    if (ref.read(updateGateProvider) != null) {
-      await minWait;
-      return const BootstrapResult();
+    final local = ref.read(appConfigProvider).isLocal;
+    if (!local) {
+      final gate = ref.read(updateGateProvider.notifier);
+      await gate.check(
+        ref.read(appUpdateRemoteProvider),
+        timeout: ref.read(updateCheckTimeoutProvider),
+        store: ref.read(appUpdateInfoProvider.notifier),
+      );
+      if (ref.read(updateGateProvider) != null) {
+        await minWait;
+        return const BootstrapResult();
+      }
     }
 
     // 1. 서버에서 서비스 켜짐 여부를 받아 반영한다. (꺼진 서비스의 작업은 아예 돌리지 않으려고 가장 먼저 한다)
     //    서버에 닿지 못하면 기기에 남은 직전 설정, 그것도 없으면 서비스의 기본값으로 계속한다. 이 단계는 실패하지 않는다.
-    await ref.read(featureFlagsProvider.notifier).syncWithServer();
+    //    로컬 모드는 서버를 부르지 않고 서비스 기본값을 쓴다.
+    if (!local) {
+      await ref.read(featureFlagsProvider.notifier).syncWithServer();
+    }
 
     // 2. 이후에 서비스가 켜지면(서버 값을 다시 받거나 실행 중에 켠 경우) 그때 그 서비스의 작업을 돌린다.
     ref.listen<Set<String>>(featureFlagsProvider, (previous, next) {

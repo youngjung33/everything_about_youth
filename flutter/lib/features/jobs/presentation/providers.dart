@@ -17,13 +17,18 @@ import '../domain/posting_list_state.dart';
 import '../jobs_container.dart';
 
 /// 일자리 **유일한 조립 Provider**. data·use case 는 [JobsContainer] 에만 있다.
-final jobsContainerProvider = Provider<JobsContainer>(
-  (ref) => JobsContainer.live(
+final jobsContainerProvider = Provider<JobsContainer>((ref) {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  final cipher = ref.watch(fieldCipherProvider);
+  if (ref.watch(localDataModeProvider)) {
+    return JobsContainer.local(prefs: prefs, cipher: cipher);
+  }
+  return JobsContainer.live(
     apiClient: ref.watch(apiClientProvider),
-    prefs: ref.watch(sharedPreferencesProvider),
-    cipher: ref.watch(fieldCipherProvider),
-  ),
-);
+    prefs: prefs,
+    cipher: cipher,
+  );
+});
 
 JobsContainer _container(Ref ref) => ref.watch(jobsContainerProvider);
 
