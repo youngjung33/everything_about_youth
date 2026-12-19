@@ -23,6 +23,15 @@ void main() {
     await expectLater(repo.getScheme('missing', profile: ApplicantProfile.empty), throwsA(isA<FinanceSchemeNotFound>()));
   });
 
+  test('전세대출은 무주택만으로 신청 가능이 되지 않는다', () async {
+    final repo = LocalFinanceRepository(saved: _MemorySaved());
+    final detail = await repo.getScheme(
+      'local_finance_hf-youth-jeonse',
+      profile: const ApplicantProfile(isHomeless: true),
+    );
+    expect(detail.summary.eligibility?.verdict.name, isNot('eligible'));
+  });
+
   test('온통 금융은 네트워크 없이 기관 주소만 보여 준다', () async {
     final repo = LocalFinanceRepository(saved: _MemorySaved());
     final page = await repo.searchSchemes(filters: FinanceFilters.initial, profile: ApplicantProfile.empty);

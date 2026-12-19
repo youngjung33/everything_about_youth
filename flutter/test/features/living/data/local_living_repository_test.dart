@@ -23,6 +23,26 @@ void main() {
     await expectLater(repo.getGuide('missing', profile: ApplicantProfile.empty), throwsA(isA<LivingGuideNotFound>()));
   });
 
+  test('주소가 없어도 curated 안내는 기관 페이지 확인으로 떨어지지 않는다', () async {
+    final repo = LocalLivingRepository(saved: _MemorySaved());
+    final page = await repo.searchGuides(
+      filters: LivingFilters.initial,
+      profile: const ApplicantProfile(age: 29, residenceSido: '서울'),
+    );
+    final item = page.items.firstWhere((e) => e.id == 'local_living_utilities-transfer');
+    expect(item.url, isNull);
+    expect(item.eligibility?.reasons, isNot(contains('기관 페이지에서 확인')));
+  });
+
+  test('서울 종량제 안내는 다른 시도 거주이면 신청 불가다', () async {
+    final repo = LocalLivingRepository(saved: _MemorySaved());
+    final detail = await repo.getGuide(
+      'local_living_seoul-waste-guide',
+      profile: const ApplicantProfile(residenceSido: '부산'),
+    );
+    expect(detail.summary.eligibility?.verdict.name, 'ineligible');
+  });
+
   test('주소가 없는 curated 안내도 목록에 남긴다', () async {
     final repo = LocalLivingRepository(saved: _MemorySaved());
     final page = await repo.searchGuides(filters: LivingFilters.initial, profile: ApplicantProfile.empty);

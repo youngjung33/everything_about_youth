@@ -33,7 +33,13 @@ final featureConfigTimeoutProvider = Provider<Duration>((ref) => const Duration(
 /// - 서버에 닿지 못해도(오프라인, 서버 장애) 앱은 직전 설정이나 기본값으로 그대로 동작한다.
 class FeatureFlags extends Notifier<Set<String>> {
   @override
-  Set<String> build() => _disabledFrom(ref.read(featureModulesProvider), ref.read(featureConfigCacheProvider).read());
+  Set<String> build() {
+    // 로컬 모드는 서버 설정도, 기기에 남은 직전 서버 설정도 쓰지 않는다.
+    if (ref.read(appConfigProvider).isLocal) {
+      return _disabledFrom(ref.read(featureModulesProvider), const {});
+    }
+    return _disabledFrom(ref.read(featureModulesProvider), ref.read(featureConfigCacheProvider).read());
+  }
 
   /// 서버에서 서비스 켜짐 여부를 받아 반영한다. 절대 던지지 않는다. 실패하면 지금 값을 그대로 둔다.
   Future<void> syncWithServer() async {

@@ -85,6 +85,11 @@ void main() {
       expect(loginLocation(from: '/'), '/login');
       expect(loginLocation(from: '/housing'), '/login?from=%2Fhousing');
     });
+
+    test('로컬 모드에서는 로그인 화면 대신 원래 가려던 곳으로 보낸다', () {
+      expect(authRedirect(mode: AuthMode.guest, uri: u('/login'), local: true), '/');
+      expect(authRedirect(mode: AuthMode.guest, uri: u('/login?from=%2Fhousing'), local: true), '/housing');
+    });
   });
 
   group('처음 실행', () {

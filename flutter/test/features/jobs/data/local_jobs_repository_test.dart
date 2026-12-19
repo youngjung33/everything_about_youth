@@ -23,6 +23,15 @@ void main() {
     await expectLater(repo.getPosting('missing', profile: ApplicantProfile.empty), throwsA(isA<JobPostingNotFound>()));
   });
 
+  test('공기업 채용은 나이 없이 신청 가능이 되지 않는다', () async {
+    final repo = LocalJobsRepository(saved: _MemorySaved());
+    final detail = await repo.getPosting(
+      'local_jobs_alio-public',
+      profile: const ApplicantProfile(isHomeless: true),
+    );
+    expect(detail.summary.eligibility?.verdict.name, isNot('eligible'));
+  });
+
   test('고용24 API 공고는 네트워크 없이 기관 주소만 보여 준다', () async {
     final repo = LocalJobsRepository(saved: _MemorySaved());
     final page = await repo.searchPostings(filters: JobsFilters.initial, profile: ApplicantProfile.empty);

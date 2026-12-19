@@ -61,12 +61,14 @@ String? bootstrapRedirect({required bool ready, required Uri uri}) {
 /// - 아직 로그인도 비회원 시작도 하지 않았으면: 어디로 오든 로그인 화면으로 보낸다. (원래 주소는 `from` 으로 들고 간다)
 /// - 회원이면: 로그인 화면에 머물 이유가 없으므로 `from`(없으면 홈)으로 보낸다.
 /// - 비회원은 로그인 화면을 열 수 있다. (헤더의 "로그인"으로 회원이 되려는 경우)
-String? authRedirect({required AuthMode mode, required Uri uri}) {
+String? authRedirect({required AuthMode mode, required Uri uri, bool local = false}) {
   final atLogin = uri.path == loginPath;
 
   if (uri.path == LegalPaths.privacy || uri.path == LegalPaths.terms || uri.path == LegalPaths.licenses) {
     return null;
   }
+  // 서버 없는 모드는 로그인 서버가 없으므로 로그인 화면을 열지 않는다.
+  if (local) return atLogin ? (_safeInternalPath(uri.queryParameters['from']) ?? '/') : null;
   if (mode == AuthMode.none) {
     return atLogin ? null : loginLocation(from: uri.toString());
   }
@@ -118,6 +120,7 @@ GoRouter buildRouter({
   required bool Function() isReady,
   required bool Function() isUpdateRequired,
   required AuthMode Function() authMode,
+  bool Function()? isLocal,
   required List<FeatureModule> modules,
   required FeatureAvailability Function(String id) availabilityOf,
   String initialLocation = '/',
@@ -145,7 +148,7 @@ GoRouter buildRouter({
     redirect: (context, state) =>
         updateRedirect(required: isUpdateRequired(), uri: state.uri) ??
         bootstrapRedirect(ready: isReady(), uri: state.uri) ??
-        authRedirect(mode: authMode(), uri: state.uri) ??
+        authRedirect(mode: authMode(), uri: state.uri, local: isLocal?.call() ?? false) ??
         featureRedirect(uri: state.uri, modules: modules, availabilityOf: availabilityOf),
     routes: [
       // 스플래시, 업데이트 안내, 로그인은 헤더·푸터 없이 루트 내비게이터에 쌓인다.

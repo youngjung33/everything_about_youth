@@ -27,6 +27,188 @@ void main() {
     await expectLater(repo.getNotice('missing', profile: ApplicantProfile.empty), throwsA(isA<HousingNoticeNotFound>()));
   });
 
+  test('SH 등록일이 제목에서 멀면 lookback 밖 공고가 남는다', () async {
+    const html = '''
+      <tr>
+        <td class="txtL"><a href="#" onclick="javascript:getDetailView('111');return false;">
+          오래된 행복주택 입주자 모집 공고
+        </a></td>
+        <!-- 제목 -->
+        <!-- 첨부파일 Start -->
+        <!-- 첨부파일 End -->
+        <!-- padding so posted date sits beyond the old 240-char nearby window: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 -->
+        <td>공급부</td>
+        <!-- 부서명 -->
+        <td class="num">
+          2026-01-02
+        </td>
+        <td class="num">12</td>
+      </tr>
+    ''';
+    const detail = '접수기간 : 2026. 01. 03. ~ 2026. 01. 10. 신청자격 : 무주택';
+    final fetcher = MemoryCatalogFetcher({
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=1&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=2&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=3&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=111&multi_itm_seq=1': detail,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=111&multi_itm_seq=2': detail,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=111&multi_itm_seq=3': detail,
+    });
+    final repo = LocalHousingRepository(
+      saved: _MemorySaved(),
+      fetcher: fetcher,
+      now: () => DateTime.utc(2026, 12, 19),
+    );
+    final page = await repo.searchNotices(
+      filters: HousingFilters.initial.copyWith(statuses: {'open', 'upcoming', 'closed'}),
+      profile: ApplicantProfile.empty,
+    );
+    expect(page.items.any((item) => item.id == 'local_sh_111'), isFalse);
+  });
+
+  test('iH 작성일이 제목에서 멀면 lookback 밖 공고가 남는다', () async {
+    const html = '''
+      <p class="title" title="제목">
+        <a href="/main/bbs/bbsMsgDetail.do?msg_seq=222&amp;cate1=general&amp;bcd=notice&amp;pgdiv=general&amp;pgno=1">오래된 행복주택 입주자 모집 공고</a>
+      </p>
+      <div class="writer_info">
+        <ul>
+          <li class="file"><a href="/file.hwp">첨부파일다운로드이름이아주긴공고문서입니다.hwp</a></li>
+          <!-- padding so posted date sits beyond the old 240-char nearby window: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 -->
+          <li class="center" title="공지사항">일반임대</li>
+          <li class="center" title="작성일">2026.01.02</li>
+        </ul>
+      </div>
+    ''';
+    const detail = '작성일 2026.01.02 접수기간 : 2026. 01. 03. ~ 2026. 01. 10. 신청자격 : 무주택';
+    final repo = LocalHousingRepository(
+      saved: _MemorySaved(),
+      fetcher: MemoryCatalogFetcher({
+        HousingBoardFetch.ihList: html,
+        'https://www.ih.co.kr/main/bbs/bbsMsgDetail.do?bcd=notice&cate1=general&msg_seq=222&pgdiv=general': detail,
+      }),
+      now: () => DateTime.utc(2026, 12, 19),
+    );
+    final page = await repo.searchNotices(
+      filters: HousingFilters.initial.copyWith(statuses: {'open', 'upcoming', 'closed'}),
+      profile: ApplicantProfile.empty,
+    );
+    expect(page.items.any((item) => item.id == 'local_ih_222'), isFalse);
+  });
+
+  test('GH 첨부파일 링크는 공고로 넣지 않는다', () async {
+    const html = '''
+      <table class="table board-list-table"><tbody>
+        <tr>
+          <td class="category">주택</td>
+          <td class="title"><div class="b-title-box"><a href="?mode=view&amp;articleNo=65477">행복주택 입주자 모집 공고</a></div></td>
+          <td class="date">26.12.18</td>
+          <td class="attach"><a href="?mode=download&amp;articleNo=65477&amp;attachNo=1">행복주택 모집공고.hwp</a></td>
+        </tr>
+      </tbody></table>
+    ''';
+    const detail = '접수기간 : 2026. 12. 01. ~ 2026. 12. 31. 신청자격 : 무주택';
+    final repo = LocalHousingRepository(
+      saved: _MemorySaved(),
+      fetcher: MemoryCatalogFetcher({
+        'https://www.gh.or.kr/robots.txt': 'User-agent: *\nAllow: /',
+        HousingBoardFetch.ghList: html,
+        'https://www.gh.or.kr/gh/announcement-of-salerental001.do?mode=view&articleNo=65477': detail,
+      }),
+      now: () => DateTime.utc(2026, 12, 19),
+    );
+    final page = await repo.searchNotices(
+      filters: HousingFilters.initial.copyWith(statuses: {'open', 'upcoming', 'closed'}),
+      profile: ApplicantProfile.empty,
+    );
+    expect(page.items.where((item) => item.id.startsWith('local_gh_') && item.id != 'local_gh_portal').length, 1);
+    expect(page.items.any((item) => item.title.contains('.hwp')), isFalse);
+  });
+
+  test('GH 택지 구분 글은 공고로 넣지 않는다', () async {
+    const html = '''
+      <table class="table board-list-table"><tbody>
+        <tr>
+          <td class="category">택지</td>
+          <td class="title"><div class="b-title-box"><a href="?mode=view&amp;articleNo=65250">행복주택 입주자 모집 공고</a></div></td>
+          <td class="date">26.12.18</td>
+        </tr>
+      </tbody></table>
+    ''';
+    const detail = '접수기간 : 2026. 12. 01. ~ 2026. 12. 31. 신청자격 : 무주택';
+    final repo = LocalHousingRepository(
+      saved: _MemorySaved(),
+      fetcher: MemoryCatalogFetcher({
+        'https://www.gh.or.kr/robots.txt': 'User-agent: *\nAllow: /',
+        HousingBoardFetch.ghList: html,
+        'https://www.gh.or.kr/gh/announcement-of-salerental001.do?mode=view&articleNo=65250': detail,
+      }),
+      now: () => DateTime.utc(2026, 12, 19),
+    );
+    final page = await repo.searchNotices(
+      filters: HousingFilters.initial.copyWith(statuses: {'open', 'upcoming', 'closed'}),
+      profile: ApplicantProfile.empty,
+    );
+    expect(page.items.any((item) => item.id == 'local_gh_65250'), isFalse);
+  });
+
+  test('당첨자 발표 글은 모집 공고로 넣지 않는다', () async {
+    const html = '''
+      <a onclick="getDetailView('777')">행복주택 당첨자 발표</a>
+    ''';
+    const detail = '접수기간 : 2026. 10. 01. ~ 2026. 10. 20. 신청자격 : 무주택 청년';
+    final fetcher = MemoryCatalogFetcher({
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=1&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=2&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=3&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=777&multi_itm_seq=1': detail,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=777&multi_itm_seq=2': detail,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=777&multi_itm_seq=3': detail,
+    });
+    final repo = LocalHousingRepository(saved: _MemorySaved(), fetcher: fetcher);
+    final page = await repo.searchNotices(
+      filters: HousingFilters.initial.copyWith(statuses: {'open', 'upcoming', 'closed'}),
+      profile: ApplicantProfile.empty,
+    );
+    expect(page.items.any((item) => item.id == 'local_sh_777'), isFalse);
+  });
+
+  test('iH 사이드바 규정 링크는 공고로 넣지 않는다', () async {
+    const html = '''
+      <a href="/main/bbs/bbsMsgDetail.do?msg_seq=72&bcd=com_regul">내부규정</a>
+      <p class="title"><a href="/main/bbs/bbsMsgDetail.do?msg_seq=4536&amp;cate1=general&amp;bcd=notice&amp;pgdiv=general&amp;pgno=1">행복주택 입주자 모집</a></p>
+    ''';
+    const detail = '접수기간 : 2026. 11. 01. ~ 2026. 11. 10. 신청자격 : 무주택';
+    final fetcher = MemoryCatalogFetcher({
+      HousingBoardFetch.ihList: html,
+      'https://www.ih.co.kr/main/bbs/bbsMsgDetail.do?bcd=notice&cate1=general&msg_seq=4536&pgdiv=general': detail,
+      'https://www.ih.co.kr/main/bbs/bbsMsgDetail.do?bcd=notice&cate1=general&msg_seq=72&pgdiv=general': detail,
+    });
+    final repo = LocalHousingRepository(saved: _MemorySaved(), fetcher: fetcher);
+    final page = await repo.searchNotices(
+      filters: HousingFilters.initial.copyWith(statuses: {'open', 'upcoming', 'closed'}),
+      profile: ApplicantProfile.empty,
+    );
+    expect(page.items.any((item) => item.id == 'local_ih_72'), isFalse);
+  });
+
+  test('상세를 못 가져오면 그 공고는 목록에 넣지 않는다', () async {
+    const html = '''
+      <a onclick="getDetailView('123')">청년안심주택 모집 NEW</a>
+    ''';
+    final fetcher = MemoryCatalogFetcher({
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=1&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=2&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=3&page=1': html,
+    });
+    final repo = LocalHousingRepository(saved: _MemorySaved(), fetcher: fetcher);
+    final page = await repo.searchNotices(
+      filters: HousingFilters.initial.copyWith(statuses: {'open', 'upcoming', 'closed'}),
+      profile: ApplicantProfile.empty,
+    );
+    expect(page.items.any((item) => item.id == 'local_sh_123'), isFalse);
+  });
+
   test('게시판을 못 가져오면 기관 주소만 남긴다', () async {
     final fetcher = MemoryCatalogFetcher({}, failHosts: {'www.i-sh.co.kr', 'www.ih.co.kr', 'www.gh.or.kr'});
     final repo = LocalHousingRepository(saved: _MemorySaved(), fetcher: fetcher);
@@ -57,12 +239,16 @@ void main() {
     const html = '''
       <a onclick="getDetailView('123')">청년안심주택 모집 NEW</a>
     ''';
+    const detail = '접수기간 : 2026. 12. 01. ~ 2026. 12. 31. 신청자격 : 무주택';
     final first = LocalHousingRepository(
       saved: _MemorySaved(),
       fetcher: MemoryCatalogFetcher({
         'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=1&page=1': html,
         'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=2&page=1': html,
         'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=3&page=1': html,
+        'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=1': detail,
+        'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=2': detail,
+        'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=3': detail,
       }),
       cache: cache,
     );
@@ -78,18 +264,154 @@ void main() {
     expect(page.items.any((item) => item.id == 'local_lh_portal'), isTrue);
   });
 
-  test('SH 목록을 가져오면 공고와 주소 항목을 함께 보여 준다', () async {
+  test('동시에 목록과 메타를 불러도 게시판을 한 번만 가져온다', () async {
     const html = '''
       <a onclick="getDetailView('123')">청년안심주택 모집 NEW</a>
     ''';
+    const detail = '접수기간 : 2026. 12. 01. ~ 2026. 12. 31. 신청자격 : 무주택';
     final fetcher = MemoryCatalogFetcher({
       'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=1&page=1': html,
       'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=2&page=1': html,
       'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=3&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=1': detail,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=2': detail,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=3': detail,
     });
-    final repo = LocalHousingRepository(saved: _MemorySaved(), fetcher: fetcher);
+    final repo = LocalHousingRepository(
+      saved: _MemorySaved(),
+      fetcher: fetcher,
+      now: () => DateTime.utc(2026, 12, 10),
+    );
+    await Future.wait([
+      repo.searchNotices(filters: HousingFilters.initial, profile: ApplicantProfile.empty),
+      repo.fetchMeta(),
+    ]);
+    final listCalls = fetcher.requested.where((uri) => uri.path.contains('list.do') && uri.queryParameters['page'] == '1').length;
+    expect(listCalls, 3);
+  });
+
+  test('SH 목록을 가져오면 공고와 주소 항목을 함께 보여 준다', () async {
+    const html = '''
+      <a onclick="getDetailView('123')">청년안심주택 모집 NEW</a>
+    ''';
+    const detail = '접수기간 : 2026. 12. 01. ~ 2026. 12. 31. 신청자격 : 무주택';
+    final fetcher = MemoryCatalogFetcher({
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=1&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=2&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=3&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=1': detail,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=2': detail,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=3': detail,
+    });
+    final repo = LocalHousingRepository(
+      saved: _MemorySaved(),
+      fetcher: fetcher,
+      now: () => DateTime.utc(2026, 12, 10),
+    );
     final page = await repo.searchNotices(filters: HousingFilters.initial, profile: ApplicantProfile.empty);
     expect(page.items.any((item) => item.id == 'local_sh_123'), isTrue);
     expect(page.items.any((item) => item.id == 'local_lh_portal'), isTrue);
+  });
+
+  test('오피스텔 공고는 아파트 필터에서 빠진다', () async {
+    const html = '''
+      <a onclick="getDetailView('321')">행복주택 오피스텔 입주자 모집</a>
+    ''';
+    const detail = '접수기간 : 2026. 12. 01. ~ 2026. 12. 20. 신청자격 : 무주택';
+    final fetcher = MemoryCatalogFetcher({
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=1&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=2&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=3&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=321&multi_itm_seq=1': detail,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=321&multi_itm_seq=2': detail,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=321&multi_itm_seq=3': detail,
+    });
+    final repo = LocalHousingRepository(
+      saved: _MemorySaved(),
+      fetcher: fetcher,
+      now: () => DateTime.utc(2026, 12, 10),
+    );
+    final page = await repo.searchNotices(
+      filters: HousingFilters.initial.copyWith(housingTypes: {'apartment'}),
+      profile: ApplicantProfile.empty,
+    );
+    expect(page.items.any((item) => item.id == 'local_sh_321'), isFalse);
+  });
+
+  test('상세 접수기간이 있으면 마감일과 공고 발췌를 채운다', () async {
+    const html = '''
+      <a onclick="getDetailView('123')">청년안심주택 모집 NEW</a>
+    ''';
+    const detail = '접수기간 : 2026. 12. 01. ~ 2026. 12. 20. 신청자격 : 무주택 청년. 공급 세대수 : 12세대';
+    final fetcher = MemoryCatalogFetcher({
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=1&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=2&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=3&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=1': detail,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=2': detail,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=3': detail,
+    });
+    final repo = LocalHousingRepository(
+      saved: _MemorySaved(),
+      fetcher: fetcher,
+      now: () => DateTime.utc(2026, 12, 10),
+    );
+    final page = await repo.searchNotices(filters: HousingFilters.initial, profile: ApplicantProfile.empty);
+    final item = page.items.firstWhere((e) => e.id == 'local_sh_123');
+    expect(item.applicationEnd, '2026-12-20');
+    expect(item.applicationStart, '2026-12-01');
+    expect(item.eligibilityText, contains('무주택'));
+    final detailPage = await repo.getNotice('local_sh_123', profile: ApplicantProfile.empty);
+    expect(detailPage.eligibilityText, contains('무주택'));
+  });
+
+  test('GH 주택 모집 공고는 목록에 넣는다', () async {
+    const html = '''
+      <table class="table board-list-table"><tbody>
+        <tr>
+          <td class="category">주택</td>
+          <td class="title"><div class="b-title-box"><a href="?mode=view&amp;articleNo=65301">다산 경기행복주택 입주자 모집공고</a></div></td>
+          <td class="date">26.12.18</td>
+        </tr>
+      </tbody></table>
+    ''';
+    const detail = '접수기간 : 2026. 12. 01. ~ 2026. 12. 31. 신청자격 : 무주택';
+    final repo = LocalHousingRepository(
+      saved: _MemorySaved(),
+      fetcher: MemoryCatalogFetcher({
+        'https://www.gh.or.kr/robots.txt': 'User-agent: *\nAllow: /',
+        HousingBoardFetch.ghList: html,
+        'https://www.gh.or.kr/gh/announcement-of-salerental001.do?mode=view&articleNo=65301': detail,
+      }),
+      now: () => DateTime.utc(2026, 12, 19),
+    );
+    final page = await repo.searchNotices(filters: HousingFilters.initial, profile: ApplicantProfile.empty);
+    expect(page.items.any((item) => item.id == 'local_gh_65301'), isTrue);
+  });
+
+  test('행복주택은 무주택만으로 신청 가능이 되지 않는다', () async {
+    const html = '''
+      <a onclick="getDetailView('123')">행복주택 입주자 모집</a>
+    ''';
+    const detail = '접수기간 : 2026. 12. 01. ~ 2026. 12. 20. 신청자격 : 무주택';
+    final fetcher = MemoryCatalogFetcher({
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=1&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=2&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=3&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=1': detail,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=2': detail,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=3': detail,
+    });
+    final repo = LocalHousingRepository(
+      saved: _MemorySaved(),
+      fetcher: fetcher,
+      now: () => DateTime.utc(2026, 12, 10),
+    );
+    final page = await repo.searchNotices(
+      filters: HousingFilters.initial,
+      profile: const ApplicantProfile(isHomeless: true),
+    );
+    final item = page.items.firstWhere((e) => e.id == 'local_sh_123');
+    expect(item.eligibility?.verdict.name, isNot('eligible'));
   });
 }

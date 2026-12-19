@@ -23,6 +23,15 @@ void main() {
     await expectLater(repo.getProgram('missing', profile: ApplicantProfile.empty), throwsA(isA<BenefitsProgramNotFound>()));
   });
 
+  test('분류가 기타인 온통 주소는 주거 분류 필터에서 빠진다', () async {
+    final repo = LocalBenefitsRepository(saved: _MemorySaved());
+    final page = await repo.searchPrograms(
+      filters: BenefitFilters.initial.copyWith(categoryIds: {'housing'}),
+      profile: ApplicantProfile.empty,
+    );
+    expect(page.items, isEmpty);
+  });
+
   test('온통청년은 네트워크 없이 기관 주소만 보여 준다', () async {
     final repo = LocalBenefitsRepository(saved: _MemorySaved());
     final page = await repo.searchPrograms(filters: BenefitFilters.initial, profile: ApplicantProfile.empty);

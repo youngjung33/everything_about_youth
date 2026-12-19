@@ -27,6 +27,7 @@ final housingBootstrapTasks = <BootstrapTask>[
 
   BootstrapTask(
     name: '임대주택 미리 불러오기',
+    timeout: const Duration(seconds: 90),
     run: (ref) async {
       await Future.wait([ref.read(housingMetaProvider.future), ref.read(noticeListProvider.future)]);
     },

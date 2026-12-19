@@ -136,9 +136,13 @@ flutter run -d chrome
 flutter run -d <android-device>
 # iOS 시뮬레이터 (macOS 필요, 서버 기본 주소 http://localhost:3000)
 flutter run -d <ios-device>
+
+# 서버 없이 이 Flutter 앱만으로 실행
+flutter run -d chrome --dart-define=DATA_MODE=local
+flutter run -d windows --dart-define=DATA_MODE=local
 ```
 
-서버 주소를 바꾸려면 `--dart-define=API_BASE_URL=https://api.example.com` 을 붙입니다. 실기기에서는 PC 의 LAN 주소(`http://192.168.x.x:3000`)나 배포한 서버 주소를 써야 합니다.
+기본 `DATA_MODE` 는 `server` 입니다. `local` 이면 API·로그인·강제 업데이트를 쓰지 않고, 키 없이 가져올 수 있는 SH·iH 게시판과 curated 안내를 기기에서 보여 줍니다. 웹은 기관 게시판 CORS 때문에 목록이 기관 주소 항목으로 남을 수 있습니다. 서버 주소를 바꾸려면 `--dart-define=API_BASE_URL=https://api.example.com` 을 붙입니다. 실기기에서는 PC 의 LAN 주소(`http://192.168.x.x:3000`)나 배포한 서버 주소를 써야 합니다.
 
 배포용 빌드:
 

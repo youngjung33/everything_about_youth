@@ -8,10 +8,21 @@ import 'package:everything_about_youth/core/security/field_cipher.dart';
 import 'package:everything_about_youth/core/update/update_requirement.dart';
 import 'package:everything_about_youth/features/housing/data/local/local_housing_repository.dart';
 import 'package:everything_about_youth/features/housing/data/mapping_housing_repository.dart';
+import 'package:everything_about_youth/core/feature/feature_flags.dart';
+import 'package:everything_about_youth/features/benefits/data/local/local_benefits_repository.dart';
+import 'package:everything_about_youth/features/benefits/presentation/providers.dart';
+import 'package:everything_about_youth/features/finance/data/local/local_finance_repository.dart';
+import 'package:everything_about_youth/features/finance/presentation/providers.dart';
 import 'package:everything_about_youth/features/housing/presentation/providers.dart';
+import 'package:everything_about_youth/features/jobs/data/local/local_jobs_repository.dart';
+import 'package:everything_about_youth/features/jobs/presentation/providers.dart';
+import 'package:everything_about_youth/features/living/data/local/local_living_repository.dart';
+import 'package:everything_about_youth/features/living/presentation/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../support/fake_feature.dart';
 
 void main() {
   test('로컬 모드에서 서버 클라이언트를 읽으면 실패한다', () {
@@ -47,6 +58,25 @@ void main() {
     expect(config.isLocal, isFalse);
   });
 
+  test('로컬 모드는 기기에 남은 서버 기능 설정으로 서비스를 끄지 않는다', () async {
+    SharedPreferences.setMockInitialValues({
+      'eay.features.v1': '{"housing":false,"benefits":false}',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      overrides: [
+        appConfigProvider.overrideWithValue(
+          const AppConfig(apiBaseUrl: 'http://localhost:3000', env: AppEnv.dev, dataMode: DataMode.local),
+        ),
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        fieldCipherProvider.overrideWithValue(AesGcmFieldCipher(MemoryCipherKeyStore())),
+        featureModulesProvider.overrideWithValue(const [FakeFeature('housing'), FakeFeature('benefits')]),
+      ],
+    );
+    addTearDown(container.dispose);
+    expect(container.read(featureFlagsProvider), isEmpty);
+  });
+
   test('로컬 모드는 guest 로 시작하고 서버 클라이언트 없이 로컬 저장소를 고른다', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -63,6 +93,10 @@ void main() {
     addTearDown(container.dispose);
     expect(container.read(authModeProvider), AuthMode.guest);
     expect(container.read(housingContainerProvider).repository, isA<LocalHousingRepository>());
+    expect(container.read(livingContainerProvider).repository, isA<LocalLivingRepository>());
+    expect(container.read(financeContainerProvider).repository, isA<LocalFinanceRepository>());
+    expect(container.read(jobsContainerProvider).repository, isA<LocalJobsRepository>());
+    expect(container.read(benefitsContainerProvider).repository, isA<LocalBenefitsRepository>());
     expect(container.exists(apiClientProvider), isFalse);
     expect(container.exists(plainApiClientProvider), isFalse);
   });

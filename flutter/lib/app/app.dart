@@ -42,6 +42,7 @@ class _EveryThingAboutYouthAppState extends ConsumerState<EveryThingAboutYouthAp
       isReady: () => ref.read(bootstrapProvider) is AsyncData,
       isUpdateRequired: () => ref.read(updateGateProvider) != null,
       authMode: () => ref.read(authModeProvider),
+      isLocal: () => ref.read(localDataModeProvider),
       modules: ref.read(featureModulesProvider),
       // 값이 바뀐 직후에 불리므로 파생 provider 가 아니라 원본 상태를 직접 읽는다.
       availabilityOf: (id) => featureAvailabilityOf(
