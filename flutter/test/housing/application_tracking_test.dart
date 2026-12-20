@@ -3,7 +3,6 @@ import 'package:everything_about_youth/core/tracking/application_record.dart';
 import 'package:everything_about_youth/features/housing/domain/notice.dart';
 import 'package:everything_about_youth/features/housing/presentation/providers.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 

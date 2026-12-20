@@ -1,5 +1,7 @@
 # 로컬 전용 — 원격 저장소에 올리지 않음 (에이전트 테스트 원칙·매니페스트)
-local/
+# 루트 local/ 만 무시한다. flutter/**/local 소스까지 가리면 서버리스 앱이 컴파일되지 않는다.
+/local/
+/next/local/
 .cursor/rules/testing-failure-first.mdc
 .cursor/rules/testing-test-files.mdc
 .cursor/rules/code-documentation.mdc
