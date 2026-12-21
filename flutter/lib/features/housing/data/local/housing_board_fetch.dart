@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../../../core/local/board_text.dart';
 import '../../../../core/local/catalog_fetcher.dart';
 import '../../../../core/local/document_text.dart';
@@ -20,6 +22,10 @@ class BoardNotice {
     this.applicationEnd,
     this.eligibilityText,
     this.totalHouseholds,
+    this.minDeposit,
+    this.minMonthlyRent,
+    this.minAreaM2,
+    this.maxAreaM2,
     this.supplyType = 'other',
     this.supplyTypeLabel = '기타',
     this.housingTypes = const [],
@@ -39,6 +45,10 @@ class BoardNotice {
   final String? applicationEnd; // applicationEnd
   final String? eligibilityText; // eligibilityText
   final int? totalHouseholds; // totalHouseholds
+  final int? minDeposit; // minDeposit
+  final int? minMonthlyRent; // minMonthlyRent
+  final double? minAreaM2; // minAreaM2
+  final double? maxAreaM2; // maxAreaM2
   final String supplyType; // supplyType
   final String supplyTypeLabel; // supplyTypeLabel
   final List<String> housingTypes; // housingTypes
@@ -58,6 +68,10 @@ class BoardNotice {
     'applicationEnd': applicationEnd,
     'eligibilityText': eligibilityText,
     'totalHouseholds': totalHouseholds,
+    'minDeposit': minDeposit,
+    'minMonthlyRent': minMonthlyRent,
+    'minAreaM2': minAreaM2,
+    'maxAreaM2': maxAreaM2,
     'supplyType': supplyType,
     'supplyTypeLabel': supplyTypeLabel,
     'housingTypes': housingTypes,
@@ -88,6 +102,10 @@ class BoardNotice {
       applicationEnd: raw['applicationEnd'] is String ? raw['applicationEnd'] as String : null,
       eligibilityText: raw['eligibilityText'] is String ? raw['eligibilityText'] as String : null,
       totalHouseholds: raw['totalHouseholds'] is num ? (raw['totalHouseholds'] as num).toInt() : int.tryParse('${raw['totalHouseholds'] ?? ''}'),
+      minDeposit: raw['minDeposit'] is num ? (raw['minDeposit'] as num).toInt() : int.tryParse('${raw['minDeposit'] ?? ''}'),
+      minMonthlyRent: raw['minMonthlyRent'] is num ? (raw['minMonthlyRent'] as num).toInt() : int.tryParse('${raw['minMonthlyRent'] ?? ''}'),
+      minAreaM2: raw['minAreaM2'] is num ? (raw['minAreaM2'] as num).toDouble() : double.tryParse('${raw['minAreaM2'] ?? ''}'),
+      maxAreaM2: raw['maxAreaM2'] is num ? (raw['maxAreaM2'] as num).toDouble() : double.tryParse('${raw['maxAreaM2'] ?? ''}'),
       supplyType: '${raw['supplyType'] ?? 'other'}',
       supplyTypeLabel: '${raw['supplyTypeLabel'] ?? '기타'}',
       housingTypes: strings(raw['housingTypes']),
@@ -119,6 +137,8 @@ class HousingBoardFetch {
   static const undatedMaxAgeDays = 90;
 
   Future<List<BoardNotice>> load({required String today}) async {
+    // 웹은 기관 게시판 CORS 로 본문을 받을 수 없어 포털 주소만 남긴다.
+    if (kIsWeb) return const [];
     final items = <BoardNotice>[];
     items.addAll(await _loadSh(today));
     items.addAll(await _loadIh(today));
@@ -139,7 +159,7 @@ class HousingBoardFetch {
       organization: '서울주택도시공사',
       sourceLabel: 'SH서울주택도시개발공사',
       idPrefix: 'local_sh_',
-      guess: (title) => guessSigungu(title, seoulGu),
+      guess: guessSeoulSigungu,
       resolveSupply: (title) {
         if (RegExp(r'청년안심주택').hasMatch(title)) return 'public_support_rental';
         if (RegExp(r'미리내집|장기안심').hasMatch(title)) return 'long_term_jeonse';
@@ -232,22 +252,21 @@ class HousingBoardFetch {
     for (final row in rows.values) {
       final html = await _fetcher.getText(Uri.parse(row.detailUrl));
       if (html == null || html.trim().isEmpty) continue;
-      var text = parseDetail(html);
-      var period = extractApplicationPeriod(text);
-      var eligibility = extractEligibilityExcerpt(text);
-      if (period.end == null || eligibility == null) {
-        final attached = await _attachmentText(html, parseAttachments);
-        if (attached != null && attached.isNotEmpty) {
-          text = '$text $attached';
-          period = extractApplicationPeriod(text);
-          eligibility = extractEligibilityExcerpt(text);
-        }
+      final htmlText = parseDetail(html);
+      var text = htmlText;
+      final attached = await _attachmentText(html, parseAttachments);
+      final htmlPeriod = extractApplicationPeriod(text);
+      if (attached != null && attached.isNotEmpty) {
+        text = '$text $attached';
       }
+      final period = htmlPeriod.end != null ? htmlPeriod : extractApplicationPeriod(text);
+      final eligibility = extractEligibilityExcerpt(text);
       if (period.end == null && row.postedDate != null && row.postedDate!.compareTo(undatedCutoff) < 0) continue;
 
       var supply = resolveSupply(row.title) ?? parseSupplyType(row.title);
       if (supply == 'other') supply = parseSupplyType('${row.title} ${text.length > 400 ? text.substring(0, 400) : text}');
       final housing = parseHousingType(row.title);
+      final area = extractAreaRange(text);
       drafts.add(
         BoardNotice(
           id: '$idPrefix${row.externalId}',
@@ -263,6 +282,10 @@ class HousingBoardFetch {
           applicationEnd: period.end,
           eligibilityText: eligibility,
           totalHouseholds: extractHouseholds(text),
+          minDeposit: extractMinDepositWon(text),
+          minMonthlyRent: extractMinMonthlyRentWon(text),
+          minAreaM2: area.min,
+          maxAreaM2: area.max,
           supplyType: supply,
           supplyTypeLabel: supplyTypeLabel(supply),
           housingTypes: housing == 'other' ? const [] : [housing],

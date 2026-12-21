@@ -19,20 +19,17 @@ String? extractPdfText(List<int> bytes) {
     cmaps[object.id] = _parseCmap(cmapStream);
   }
 
-  final fontNames = <String, int>{};
+  final globalFonts = <String, int>{};
   for (final object in objects.values) {
-    for (final block in RegExp(r'/Font\s*<<([^>]*)>>').allMatches(object.dict)) {
-      for (final font in RegExp(r'/(F\w+|TT\w+|C\w+)\s+(\d+)\s+0\s+R').allMatches(block.group(1)!)) {
-        fontNames[font.group(1)!] = int.parse(font.group(2)!);
-      }
-    }
+    globalFonts.addAll(_fontsFromDict(object.dict, objects));
   }
+  final contentFonts = _contentFontMaps(objects);
 
   final parts = <String>[];
   for (final object in objects.values) {
     final stream = object.stream;
     if (stream == null || !_isContentStream(object.dict, stream)) continue;
-    final text = _contentText(stream, fontNames, cmaps);
+    final text = _contentText(stream, contentFonts[object.id] ?? globalFonts, cmaps);
     if (text.trim().isNotEmpty) parts.add(text);
   }
   final joined = parts.join(' ').replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -103,6 +100,80 @@ void _readObjectStream(Uint8List stream, String dict, Map<int, _PdfObject> objec
   }
 }
 
+const _fontName = r'[A-Za-z][A-Za-z0-9._+-]*';
+
+Map<int, Map<String, int>> _contentFontMaps(Map<int, _PdfObject> objects) {
+  final mapped = <int, Map<String, int>>{};
+  for (final object in objects.values) {
+    final dict = object.dict;
+    final isPage = dict.contains('/Type /Page') || dict.contains('/Type/Page');
+    final isForm = dict.contains('/Subtype /Form') || dict.contains('/Subtype/Form');
+    if (!isPage && !isForm) continue;
+    final fonts = _fontsFromDict(dict, objects);
+    if (fonts.isEmpty) continue;
+    if (isForm) mapped[object.id] = fonts;
+    for (final id in _contentIds(dict)) {
+      mapped[id] = fonts;
+    }
+  }
+  return mapped;
+}
+
+List<int> _contentIds(String dict) {
+  final ids = <int>[];
+  final array = RegExp(r'/Contents\s*\[(.*?)\]', dotAll: true).firstMatch(dict);
+  if (array != null) {
+    for (final match in RegExp(r'(\d+)\s+0\s+R').allMatches(array.group(1)!)) {
+      ids.add(int.parse(match.group(1)!));
+    }
+    return ids;
+  }
+  final single = RegExp(r'/Contents\s+(\d+)\s+0\s+R').firstMatch(dict);
+  if (single != null) ids.add(int.parse(single.group(1)!));
+  return ids;
+}
+
+Map<String, int> _fontsFromDict(String dict, Map<int, _PdfObject> objects) {
+  var source = dict;
+  final resourcesRef = RegExp(r'/Resources\s+(\d+)\s+0\s+R').firstMatch(dict);
+  if (resourcesRef != null) {
+    source = objects[int.parse(resourcesRef.group(1)!)]?.dict ?? dict;
+  }
+  final fonts = <String, int>{};
+  final fontBlock = _dictAfter(source, '/Font');
+  if (fontBlock == null) return fonts;
+  var fontSource = fontBlock;
+  final fontRef = RegExp(r'^(\d+)\s+0\s+R').firstMatch(fontBlock.trim());
+  if (fontRef != null) {
+    fontSource = objects[int.parse(fontRef.group(1)!)]?.dict ?? fontBlock;
+  }
+  for (final font in RegExp('/($_fontName)\\s+(\\d+)\\s+0\\s+R').allMatches(fontSource)) {
+    fonts[font.group(1)!] = int.parse(font.group(2)!);
+  }
+  return fonts;
+}
+
+String? _dictAfter(String source, String key) {
+  final at = source.indexOf(key);
+  if (at < 0) return null;
+  final rest = source.substring(at + key.length).trimLeft();
+  if (rest.startsWith('<<')) {
+    var depth = 0;
+    for (var i = 0; i < rest.length - 1; i++) {
+      if (rest[i] == '<' && rest[i + 1] == '<') {
+        depth++;
+        i++;
+      } else if (rest[i] == '>' && rest[i + 1] == '>') {
+        depth--;
+        i++;
+        if (depth == 0) return rest.substring(2, i - 1);
+      }
+    }
+    return rest;
+  }
+  return rest;
+}
+
 bool _isContentStream(String dict, Uint8List stream) {
   if (dict.contains('/ObjStm') || dict.contains('/Image') || dict.contains('/Length1')) return false;
   final text = latin1.decode(stream, allowInvalid: true);
@@ -137,7 +208,7 @@ String _contentText(Uint8List stream, Map<String, int> fontNames, Map<int, Map<i
   final text = latin1.decode(stream, allowInvalid: true);
   final out = StringBuffer();
   Map<int, String> current = const {};
-  final token = RegExp(r'/([A-Za-z][A-Za-z0-9]*)\s+[\d.]+\s+Tf|\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f\s]+>|\[(?:[^\]]*)\]\s*TJ');
+  final token = RegExp('/($_fontName)\\s+[\\d.]+\\s+Tf|\\((?:\\\\.|[^\\\\)])*\\)|<[0-9A-Fa-f\\s]+>|\\[(?:[^\\]]*)\\]\\s*TJ');
   for (final match in token.allMatches(text)) {
     final value = match.group(0)!;
     if (value.startsWith('/')) {

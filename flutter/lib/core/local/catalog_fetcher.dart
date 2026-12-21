@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 /// 기관 공개 페이지를 가져온다. 실패하면 null. 키·토큰은 붙이지 않는다.
@@ -11,17 +12,23 @@ abstract interface class CatalogFetcher {
 
 /// HTTP GET. 시간 초과·비정상 상태·CORS 실패는 null 이다.
 class HttpCatalogFetcher implements CatalogFetcher {
-  HttpCatalogFetcher({http.Client? client, this.timeout = const Duration(seconds: 8)})
-    : _client = client ?? http.Client();
+  HttpCatalogFetcher({
+    http.Client? client,
+    Duration? timeout,
+    int? attempts,
+  }) : _client = client ?? http.Client(),
+       timeout = timeout ?? (kIsWeb ? const Duration(seconds: 8) : const Duration(seconds: 20)),
+       attempts = attempts ?? (kIsWeb ? 1 : 3);
 
   final http.Client _client; // _client
   final Duration timeout; // timeout
+  final int attempts; // attempts
 
   static const maxAttachmentBytes = 8 * 1024 * 1024; // maxAttachmentBytes
 
   @override
-  Future<String?> getText(Uri uri) async {
-    try {
+  Future<String?> getText(Uri uri) {
+    return _retry(() async {
       final response = await _client
           .get(
             uri,
@@ -33,29 +40,42 @@ class HttpCatalogFetcher implements CatalogFetcher {
           .timeout(timeout);
       if (response.statusCode < 200 || response.statusCode >= 300) return null;
       return response.body;
-    } on Object {
-      return null;
-    }
+    });
   }
 
   @override
   Future<List<int>?> getBytes(Uri uri) async {
-    try {
-      final response = await _client
-          .get(
-            uri,
-            headers: const {
-              'Accept': '*/*',
-              'User-Agent': 'everything-about-youth-local/0.1',
-            },
-          )
-          .timeout(const Duration(seconds: 20));
-      if (response.statusCode < 200 || response.statusCode >= 300) return null;
-      if (response.bodyBytes.length > maxAttachmentBytes) return null;
-      return response.bodyBytes;
-    } on Object {
-      return null;
+    for (var i = 0; i < attempts; i++) {
+      try {
+        final response = await _client
+            .get(
+              uri,
+              headers: const {
+                'Accept': '*/*',
+                'User-Agent': 'everything-about-youth-local/0.1',
+              },
+            )
+            .timeout(timeout);
+        if (response.statusCode < 200 || response.statusCode >= 300) continue;
+        if (response.bodyBytes.length > maxAttachmentBytes) return null;
+        return response.bodyBytes;
+      } on Object {
+        // 다음 시도에서 다시 받는다.
+      }
     }
+    return null;
+  }
+
+  Future<T?> _retry<T>(Future<T?> Function() run) async {
+    for (var i = 0; i < attempts; i++) {
+      try {
+        final value = await run();
+        if (value != null) return value;
+      } on Object {
+        // 다음 시도에서 다시 받는다.
+      }
+    }
+    return null;
   }
 }
 

@@ -68,6 +68,7 @@ void main() {
     expect(service.permissionCalls, 0);
     expect(service.lastScope, isNull);
     expect(service.lastTargets, isEmpty);
+    expect(service.cancelledScopes, isNot(contains('cancelAll')));
   });
 
   test('권한을 거절하면 스위치를 끄고 그 섹션 알림을 지운다', () async {

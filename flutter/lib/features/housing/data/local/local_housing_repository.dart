@@ -30,9 +30,9 @@ class LocalHousingRepository implements HousingRepository {
   final CatalogCache? _cache; // _cache
   final DateTime Function() _now; // _now
 
-  List<_LocalNotice>? _items;
+  List<_LocalNotice>? _items; // 한 번 모은 공고
   Future<List<_LocalNotice>>? _loading; // 동시에 들어온 목록·메타 요청이 게시판을 두 번 긁지 않게 한다
-  String? _updatedAt;
+  String? _updatedAt; // 마지막 수집·캐시 시각
 
   static const _addressSources = [
     (
@@ -105,14 +105,17 @@ class LocalHousingRepository implements HousingRepository {
   Future<List<_LocalNotice>> _readBoards() async {
     final today = _today;
     var fetched = await _boards.load(today: today);
+    final cached = _readCache();
+    final merged = _mergeMissingSources(fetched, cached.items);
     if (fetched.isNotEmpty) {
-      _updatedAt = _now().toUtc().toIso8601String();
+      final usedCache = merged.length > fetched.length;
+      _updatedAt = usedCache && cached.savedAt != null ? cached.savedAt : _now().toUtc().toIso8601String();
+      fetched = merged;
       await _cache?.write(jsonEncode({
         'savedAt': _updatedAt,
         'items': [for (final row in fetched) row.toJson()],
       }));
     } else {
-      final cached = _readCache();
       fetched = cached.items;
       _updatedAt = cached.savedAt;
     }
@@ -144,6 +147,16 @@ class LocalHousingRepository implements HousingRepository {
     } on FormatException {
       return (items: const [], savedAt: null);
     }
+  }
+
+  List<BoardNotice> _mergeMissingSources(List<BoardNotice> fetched, List<BoardNotice> cached) {
+    if (cached.isEmpty) return fetched;
+    final out = [...fetched];
+    for (final prefix in const ['local_sh_', 'local_ih_']) {
+      if (fetched.any((row) => row.id.startsWith(prefix))) continue;
+      out.addAll(cached.where((row) => row.id.startsWith(prefix)));
+    }
+    return out;
   }
 
   String get _today => LocalCatalog.today(_now());
@@ -209,7 +222,7 @@ class LocalHousingRepository implements HousingRepository {
       final summary = item.summary(profile, today);
       return NoticeDetail(
         summary: summary,
-        complexes: const [],
+        complexes: item.complexes,
         sources: [
           NoticeSource(
             sourceLabel: item.sourceLabel,
@@ -355,10 +368,10 @@ class _LocalNotice {
     totalHouseholds: row.totalHouseholds,
     housingTypes: row.housingTypes,
     housingTypeLabels: row.housingTypeLabels,
-    minDeposit: null,
-    minMonthlyRent: null,
-    minAreaM2: null,
-    maxAreaM2: null,
+    minDeposit: row.minDeposit,
+    minMonthlyRent: row.minMonthlyRent,
+    minAreaM2: row.minAreaM2,
+    maxAreaM2: row.maxAreaM2,
   );
 
   factory _LocalNotice.portal(({String id, String title, String organization, String sourceLabel, String url}) portal) =>
@@ -373,27 +386,49 @@ class _LocalNotice {
         addressOnly: true,
       );
 
-  final String id;
-  final String title;
-  final String organization;
-  final String sourceLabel;
-  final String supplyType;
-  final String supplyTypeLabel;
-  final String url;
-  final bool addressOnly;
-  final String? sido;
-  final String? sigungu;
-  final String? announcementDate;
-  final String? applicationStart;
-  final String? applicationEnd;
-  final String? eligibilityText;
-  final int? totalHouseholds;
-  final List<String> housingTypes;
-  final List<String> housingTypeLabels;
-  final int? minDeposit;
-  final int? minMonthlyRent;
-  final double? minAreaM2;
-  final double? maxAreaM2;
+  final String id; // id
+  final String title; // title
+  final String organization; // organization
+  final String sourceLabel; // sourceLabel
+  final String supplyType; // supplyType
+  final String supplyTypeLabel; // supplyTypeLabel
+  final String url; // url
+  final bool addressOnly; // 기관 주소만 있는 포털 행
+  final String? sido; // sido
+  final String? sigungu; // sigungu
+  final String? announcementDate; // announcementDate
+  final String? applicationStart; // applicationStart
+  final String? applicationEnd; // applicationEnd
+  final String? eligibilityText; // eligibilityText
+  final int? totalHouseholds; // totalHouseholds
+  final List<String> housingTypes; // housingTypes
+  final List<String> housingTypeLabels; // housingTypeLabels
+  final int? minDeposit; // minDeposit
+  final int? minMonthlyRent; // minMonthlyRent
+  final double? minAreaM2; // minAreaM2
+  final double? maxAreaM2; // maxAreaM2
+
+  List<Complex> get complexes {
+    if (minDeposit == null && minMonthlyRent == null && minAreaM2 == null && totalHouseholds == null) {
+      return const [];
+    }
+    return [
+      Complex(
+        name: title,
+        housingTypeLabel: housingTypeLabels.isEmpty ? supplyTypeLabel : housingTypeLabels.first,
+        households: totalHouseholds,
+        region: sido == null ? null : Region(sido: sido!, sigungu: sigungu),
+        units: [
+          UnitType(
+            exclusiveAreaM2: minAreaM2,
+            households: totalHouseholds,
+            deposit: minDeposit,
+            monthlyRent: minMonthlyRent,
+          ),
+        ],
+      ),
+    ];
+  }
 
   NoticeSummary summary(ApplicantProfile profile, String today) {
     final status = LocalCatalog.statusOf(start: applicationStart, end: applicationEnd, today: today);

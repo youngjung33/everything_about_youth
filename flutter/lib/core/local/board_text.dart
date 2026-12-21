@@ -5,16 +5,49 @@ final _shortYearDate = RegExp(r'(?<!\d)(\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/�
 final _partialDate = RegExp(r'(\d{1,2})\s*[.월/]\s*(\d{1,2})');
 final _dayOnly = RegExp(r'(\d{1,2})\s*일');
 
-const _periodLabels = ['접수기간', '신청기간', '접수 기간', '신청 기간', '청약접수', '접수일정', '접수 일정', '모집기간', '모집일정', '서류접수', '접수일'];
+const _periodLabels = [
+  '청약신청 일정',
+  '청약신청일정',
+  '인터넷 청약',
+  '인터넷청약',
+  '신청일정',
+  '접수기간',
+  '신청기간',
+  '접수 기간',
+  '신청 기간',
+  '청약접수',
+  '접수일정',
+  '접수 일정',
+  '모집기간',
+  '모집일정',
+  '서류접수',
+  '접수일',
+];
 
 /// HTML 엔티티를 글자로 되돌린다.
-String decodeHtml(String text) => text
-    .replaceAll('&amp;', '&')
-    .replaceAll('&lt;', '<')
-    .replaceAll('&gt;', '>')
-    .replaceAll('&quot;', '"')
-    .replaceAll('&#39;', "'")
-    .replaceAll('&nbsp;', ' ');
+String decodeHtml(String text) {
+  var out = text
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll('&middot;', '·')
+      .replaceAll('&rarr;', '→')
+      .replaceAll('&ndash;', '-')
+      .replaceAll('&mdash;', '-');
+  out = out.replaceAllMapped(RegExp(r'&#(\d+);'), (match) {
+    final code = int.tryParse(match.group(1)!);
+    if (code == null || code <= 0) return match.group(0)!;
+    return String.fromCharCode(code);
+  });
+  return out.replaceAllMapped(RegExp(r'&#x([0-9A-Fa-f]+);'), (match) {
+    final code = int.tryParse(match.group(1)!, radix: 16);
+    if (code == null || code <= 0) return match.group(0)!;
+    return String.fromCharCode(code);
+  });
+}
 
 /// 연속 공백을 한 칸으로 줄인다.
 String compactText(String text) => text.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -28,53 +61,113 @@ String htmlToPlain(String html) => compactText(
 
 /// 본문에서 접수 기간을 추출한다.
 ({String? start, String? end}) extractApplicationPeriod(String text) {
-  final body = compactText(text);
+  final body = compactText(decodeHtml(text));
   for (final label in _periodLabels) {
-    final idx = body.indexOf(label);
-    if (idx < 0) continue;
-    final endAt = (idx + label.length + 220).clamp(0, body.length);
-    final segment = body.substring(idx + label.length, endAt);
-    final fullMatch = _fullDate.firstMatch(segment);
-    final shortMatch = fullMatch == null ? _shortYearDate.firstMatch(segment) : null;
-    final m1 = fullMatch ?? shortMatch;
-    final maxStart = (label == '모집일정' || label == '서류접수') ? 180 : 40;
-    if (m1 == null || m1.start > maxStart) continue;
-    final start = fullMatch != null
-        ? parseIsoDate(m1.group(0))
-        : parseIsoDate('20${m1.group(1)}-${m1.group(2)}-${m1.group(3)}');
-    if (start == null) continue;
-
-    final rest = segment.substring(m1.end);
-    final sep = rest.substring(0, rest.length.clamp(0, 40)).indexOf(RegExp(r'[~∼～]'));
-    if (sep < 0) return (start: start, end: start);
-
-    final afterSep = rest.substring(sep + 1, (sep + 81).clamp(0, rest.length));
-    final full = _fullDate.firstMatch(afterSep);
-    if (full != null && full.start < 20) {
-      return orderDateRange(start, parseIsoDate(full.group(0)) ?? start);
+    var from = 0;
+    while (true) {
+      final idx = body.indexOf(label, from);
+      if (idx < 0) break;
+      from = idx + label.length;
+      final afterLabel = body.substring(from, (from + 8).clamp(0, body.length)).trimLeft();
+      if (afterLabel.contains('결과')) continue;
+      if (RegExp(r'^(이|가)\s*(끝난|종료)').hasMatch(afterLabel)) continue;
+      final parsed = _periodAfterLabel(body, idx, label);
+      if (parsed.start != null) return parsed;
     }
-    final short = _shortYearDate.firstMatch(afterSep);
-    if (short != null && short.start < 20) {
-      return orderDateRange(start, parseIsoDate('20${short.group(1)}-${short.group(2)}-${short.group(3)}') ?? start);
-    }
-
-    final parts = start.split('-').map(int.parse).toList();
-    final sy = parts[0];
-    final sm = parts[1];
-    final partial = _partialDate.firstMatch(afterSep);
-    if (partial != null && partial.start < 12) {
-      final month = int.parse(partial.group(1)!);
-      final day = int.parse(partial.group(2)!);
-      final year = month < sm ? sy + 1 : sy;
-      return orderDateRange(start, parseIsoDate('$year-$month-$day') ?? start);
-    }
-    final dayOnly = _dayOnly.firstMatch(afterSep);
-    if (dayOnly != null && dayOnly.start < 8) {
-      return orderDateRange(start, parseIsoDate('$sy-$sm-${dayOnly.group(1)}') ?? start);
-    }
-    return (start: start, end: start);
   }
   return (start: null, end: null);
+}
+
+({String? start, String? end}) _periodAfterLabel(String body, int idx, String label) {
+  final schedule = label.contains('일정') || label.contains('청약신청') || label.contains('청약');
+  final window = schedule ? 420 : 220;
+  final endAt = (idx + label.length + window).clamp(0, body.length);
+  final segment = body.substring(idx + label.length, endAt);
+  final m1 = _firstPeriodDate(segment);
+  final maxStart = (schedule || label == '모집일정' || label == '서류접수') ? 180 : 40;
+  if (m1 == null || m1.start > maxStart) return (start: null, end: null);
+  final start = m1.iso;
+  if (start == null) return (start: null, end: null);
+
+  final rest = segment.substring(m1.end);
+  final sep = rest.substring(0, rest.length.clamp(0, 40)).indexOf(RegExp(r'[~∼～]'));
+  String? end = start;
+  if (sep >= 0) {
+    final afterSep = rest.substring(sep + 1, (sep + 81).clamp(0, rest.length));
+    final full = _fullDate.firstMatch(afterSep);
+    if (full != null && full.start < 20 && !_dateIsSince(afterSep, full.end)) {
+      end = parseIsoDate(full.group(0)) ?? start;
+    } else {
+      final short = _shortYearDate.firstMatch(afterSep);
+      if (short != null && short.start < 20 && !_dateIsSince(afterSep, short.end)) {
+        end = parseIsoDate('20${short.group(1)}-${short.group(2)}-${short.group(3)}') ?? start;
+      } else {
+        final parts = start.split('-').map(int.parse).toList();
+        final sy = parts[0];
+        final sm = parts[1];
+        final partial = _partialDate.firstMatch(afterSep);
+        if (partial != null && partial.start < 12) {
+          final month = int.parse(partial.group(1)!);
+          final day = int.parse(partial.group(2)!);
+          final year = month < sm ? sy + 1 : sy;
+          end = parseIsoDate('$year-$month-$day') ?? start;
+        } else {
+          final dayOnly = _dayOnly.firstMatch(afterSep);
+          if (dayOnly != null && dayOnly.start < 8) {
+            end = parseIsoDate('$sy-$sm-${dayOnly.group(1)}') ?? start;
+          }
+        }
+      }
+    }
+  }
+  final ordered = orderDateRange(start, end);
+  if (!schedule) return ordered;
+  return _extendScheduleEnd(body, idx, ordered);
+}
+
+({String? start, String? end}) _extendScheduleEnd(String body, int idx, ({String? start, String? end}) period) {
+  final stop = RegExp(r'서류심사|당첨자|합격자발표|서류접수\s*결과').firstMatch(body.substring(idx));
+  final endAt = stop == null ? (idx + 420).clamp(0, body.length) : (idx + stop.start).clamp(0, body.length);
+  final window = body.substring(idx, endAt);
+  var latest = period.end ?? period.start;
+  for (final match in _fullDate.allMatches(window)) {
+    if (_dateIsSince(window, match.end)) continue;
+    final date = parseIsoDate(match.group(0));
+    if (date == null) continue;
+    if (latest == null || date.compareTo(latest) > 0) latest = date;
+  }
+  return orderDateRange(period.start, latest);
+}
+
+class _PeriodDate {
+  const _PeriodDate({required this.start, required this.end, required this.iso});
+  final int start; // start
+  final int end; // end
+  final String? iso; // iso
+}
+
+_PeriodDate? _firstPeriodDate(String segment) {
+  final full = _fullDate.firstMatch(segment);
+  final short = _shortYearDate.firstMatch(segment);
+  final useShort = full == null || (short != null && short.start < full.start);
+  final match = useShort ? short : full;
+  if (match == null) return null;
+  if (_dateIsSince(segment, match.end)) {
+    final rest = segment.substring(match.end);
+    final next = _firstPeriodDate(rest);
+    if (next == null) return null;
+    return _PeriodDate(start: match.end + next.start, end: match.end + next.end, iso: next.iso);
+  }
+  final iso = useShort
+      ? parseIsoDate('20${match.group(1)}-${match.group(2)}-${match.group(3)}')
+      : parseIsoDate(match.group(0));
+  return _PeriodDate(start: match.start, end: match.end, iso: iso);
+}
+
+bool _dateIsSince(String text, int end) {
+  var rest = text.substring(end).trimLeft();
+  if (rest.startsWith('일')) rest = rest.substring(1).trimLeft();
+  return rest.startsWith('이후');
 }
 
 /// 본문에서 공고일을 추출한다.
@@ -87,10 +180,59 @@ String? extractAnnouncementDate(String text) {
 
 /// 공급 세대수를 추출한다.
 int? extractHouseholds(String text) {
-  final match = RegExp(r'공급\s*(?:호수|세대수?|규모|물량)\s*[:：]?\s*(\d[\d,]*)\s*(?:세대|호)').firstMatch(compactText(text));
-  if (match == null) return null;
-  final n = int.tryParse(match.group(1)!.replaceAll(',', ''));
-  return n != null && n > 0 ? n : null;
+  final body = compactText(text);
+  final patterns = [
+    RegExp(r'공급\s*호수\s*[:：]?\s*(?:총\s*)?(?:\d[\d,]*\s*개소\s*)?(\d[\d,]*)\s*(?:세대|호)'),
+    RegExp(r'(?:공급|총)\s*(?:세대수|규모|물량)\s*[:：]?\s*(\d[\d,]*)\s*(?:세대|호)'),
+    RegExp(r'모집\s*호수\s*[:：]?\s*(\d[\d,]*)\s*(?:세대|호)?'),
+    RegExp(r'(\d[\d,]*)\s*(?:세대|호)\s*(?:모집|공급)'),
+    RegExp(r'총\s*(\d[\d,]*)\s*세대'),
+  ];
+  for (final pattern in patterns) {
+    final match = pattern.firstMatch(body);
+    if (match == null) continue;
+    final n = int.tryParse(match.group(1)!.replaceAll(',', ''));
+    if (n != null && n > 0) return n;
+  }
+  return null;
+}
+
+/// 본문에서 최소 보증금(원)을 읽는다. 만 원 단위면 원으로 바꾼다.
+int? extractMinDepositWon(String text) => _minWon(text, RegExp(r'(?:임대)?보증금\s*[:：]?\s*([\d,]+)\s*(만\s*원|만원|원)?'));
+
+/// 본문에서 최소 월임대료(원)를 읽는다.
+int? extractMinMonthlyRentWon(String text) =>
+    _minWon(text, RegExp(r'(?:월\s*)?(?:임대료|월세)\s*[:：]?\s*([\d,]+)\s*(만\s*원|만원|원)?'));
+
+/// 본문에서 전용면적 최소·최대(㎡)를 읽는다.
+({double? min, double? max}) extractAreaRange(String text) {
+  final values = <double>[];
+  final body = compactText(text);
+  for (final match in RegExp(r'(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2|제곱미터)').allMatches(body)) {
+    final n = double.tryParse(match.group(1)!);
+    if (n == null || n <= 5 || n >= 180) continue;
+    final before = body.substring((match.start - 8).clamp(0, body.length), match.start);
+    if (before.contains('계약')) continue;
+    final after = body.substring(match.end).trimLeft();
+    if (after.startsWith('이하') || after.startsWith('초과') || after.startsWith('미만')) continue;
+    values.add(n);
+  }
+  if (values.isEmpty) return (min: null, max: null);
+  values.sort();
+  return (min: values.first, max: values.last);
+}
+
+int? _minWon(String text, RegExp pattern) {
+  int? min;
+  for (final match in pattern.allMatches(compactText(text))) {
+    final raw = int.tryParse(match.group(1)!.replaceAll(',', ''));
+    if (raw == null || raw <= 0) continue;
+    final unit = match.group(2) ?? '';
+    final won = unit.contains('만') ? raw * 10000 : raw;
+    if (won < 10000) continue;
+    if (min == null || won < min) min = won;
+  }
+  return min;
 }
 
 /// 신청자격 등 공고 발췌.
@@ -150,6 +292,31 @@ String? guessSigungu(String title, List<String> candidates) {
   final sorted = [...candidates]..sort((a, b) => b.length.compareTo(a.length));
   for (final candidate in sorted) {
     if (title.contains(candidate)) return candidate;
+  }
+  return null;
+}
+
+const _seoulAliases = [
+  ('신내', '중랑구'),
+  ('마곡', '강서구'),
+  ('상계', '노원구'),
+  ('가양', '강서구'),
+  ('등촌', '강서구'),
+  ('수서', '강남구'),
+  ('세곡', '강남구'),
+  ('천왕', '구로구'),
+  ('항동', '구로구'),
+  ('창동', '도봉구'),
+  ('쌍문', '도봉구'),
+];
+
+/// 서울 공고 제목에서 구 이름 또는 대표 단지명을 찾는다.
+String? guessSeoulSigungu(String title) {
+  final named = guessSigungu(title, seoulGu);
+  if (named != null) return named;
+  final sorted = [..._seoulAliases]..sort((a, b) => b.$1.length.compareTo(a.$1.length));
+  for (final alias in sorted) {
+    if (title.contains(alias.$1)) return alias.$2;
   }
   return null;
 }

@@ -316,6 +316,40 @@ void main() {
     expect(page.items.any((item) => item.id == 'local_ih_72'), isFalse);
   });
 
+  test('iH 수집이 실패하면 캐시의 iH 공고를 남긴다', () async {
+    SharedPreferences.setMockInitialValues({
+      'eay.local.housing.v1':
+          '{"savedAt":"2026-12-20T00:00:00.000Z","items":[{"id":"local_ih_4468","title":"영구임대 예비입주자 모집 공고","organization":"인천도시공사","sourceLabel":"iH인천도시공사","sido":"인천","url":"https://www.ih.co.kr","supplyType":"permanent_rental","supplyTypeLabel":"영구임대","applicationEnd":"2026-11-13"}]}',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    const html = '''
+      <a onclick="getDetailView('123')">청년안심주택 모집 NEW</a>
+    ''';
+    const detail = '접수기간 : 2026. 12. 01. ~ 2026. 12. 31. 신청자격 : 무주택';
+    final repo = LocalHousingRepository(
+      saved: _MemorySaved(),
+      fetcher: MemoryCatalogFetcher(
+        {
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=1&page=1': html,
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=2&page=1': html,
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=3&page=1': html,
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=1': detail,
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=2': detail,
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=3': detail,
+        },
+        failHosts: {'www.ih.co.kr'},
+      ),
+      cache: CatalogCache(prefs, 'eay.local.housing.v1'),
+      now: () => DateTime.utc(2026, 12, 21),
+    );
+    final page = await repo.searchNotices(
+      filters: HousingFilters.initial.copyWith(statuses: {'open', 'upcoming', 'closed'}),
+      profile: ApplicantProfile.empty,
+    );
+    expect(page.items.any((item) => item.id == 'local_sh_123'), isTrue);
+    expect(page.items.any((item) => item.id == 'local_ih_4468'), isTrue);
+  });
+
   test('상세를 못 가져오면 그 공고는 목록에 넣지 않는다', () async {
     const html = '''
       <a onclick="getDetailView('123')">청년안심주택 모집 NEW</a>
@@ -544,6 +578,37 @@ void main() {
     expect(item.applicationStart, '2026-12-01');
     expect(item.applicationEnd, '2026-12-31');
     expect(item.eligibilityText, contains('무주택'));
+  });
+
+  test('청약신청 일정이 본문에 있으면 마감일을 채운다', () async {
+    const html = '''
+      <a onclick="getDetailView('315155')">제52차 장기전세주택 입주자 모집공고</a>
+    ''';
+    const detail = '''
+      <table><tr><td>등록일</td><td>2026-12-21</td></tr>
+      <tr><td>신청자격</td><td>서울특별시에 거주하는 무주택세대구성원</td></tr>
+      <tr><td>청약신청 일정</td><td>[1순위] 2027. 1. 14. ~ 2027. 1. 15. [2순위] 2027. 1. 18. [3·4순위] 2027. 1. 19.</td></tr>
+      </table>
+    ''';
+    final repo = LocalHousingRepository(
+      saved: _MemorySaved(),
+      fetcher: MemoryCatalogFetcher({
+        'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=1&page=1': html,
+        'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=2&page=1': html,
+        'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=3&page=1': html,
+        'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=315155&multi_itm_seq=1': detail,
+        'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=315155&multi_itm_seq=2': detail,
+        'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=315155&multi_itm_seq=3': detail,
+      }),
+      now: () => DateTime.utc(2026, 12, 21),
+    );
+    final page = await repo.searchNotices(
+      filters: HousingFilters.initial.copyWith(statuses: {'open', 'upcoming', 'closed'}),
+      profile: ApplicantProfile.empty,
+    );
+    final item = page.items.firstWhere((e) => e.id == 'local_sh_315155');
+    expect(item.applicationStart, '2027-01-14');
+    expect(item.applicationEnd, '2027-01-19');
   });
 
   test('행복주택은 무주택만으로 신청 가능이 되지 않는다', () async {

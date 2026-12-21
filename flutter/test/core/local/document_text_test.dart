@@ -21,6 +21,10 @@ void main() {
     expect(extractDocumentText(const [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]), isNull);
   });
 
+  test('밑줄 글꼴 이름만 있고 ToUnicode 가 없으면 한글을 만들지 않는다', () {
+    expect(extractDocumentText(_cidPdf('접수기간', withCmap: false)), isNull);
+  });
+
   test('암호화된 HWP 는 텍스트를 비운다', () {
     expect(extractDocumentText(_minimalHwp('접수기간 : 2026. 12. 01. ~ 2026. 12. 31.', encrypted: true)), isNull);
   });
@@ -36,6 +40,58 @@ void main() {
     expect(text, contains('접수기간'));
     expect(text, contains('2026. 12. 31.'));
   });
+
+  test('밑줄이 있는 CID 글꼴 PDF 에서 한글 접수기간을 읽는다', () {
+    final text = extractDocumentText(_cidPdf('접수기간 : 2026. 12. 01. ~ 2026. 12. 31.'));
+    expect(text, contains('접수기간'));
+    expect(text, contains('2026. 12. 31.'));
+  });
+}
+
+List<int> _cidPdf(String text, {bool withCmap = true}) {
+  final chars = <int>[];
+  for (final unit in text.codeUnits) {
+    if (!chars.contains(unit)) chars.add(unit);
+  }
+  final cmap = StringBuffer('begincmap\n1 beginbfchar\n');
+  // 실제 개수는 아래에서 다시 쓴다.
+  final pairs = StringBuffer();
+  for (var i = 0; i < chars.length; i++) {
+    final cid = (i + 1).toRadixString(16).padLeft(4, '0').toUpperCase();
+    final uni = chars[i].toRadixString(16).padLeft(4, '0').toUpperCase();
+    pairs.write('<$cid> <$uni>\n');
+  }
+  final cmapBody = 'begincmap\n${chars.length} beginbfchar\n$pairs${chars.length} endbfchar\nendcmap\n';
+  cmap.write(cmapBody);
+  final hex = StringBuffer();
+  for (final unit in text.codeUnits) {
+    hex.write((chars.indexOf(unit) + 1).toRadixString(16).padLeft(4, '0').toUpperCase());
+  }
+  final stream = 'BT /C0_0 12 Tf 10 700 Td <$hex> Tj ET';
+  final toUnicode = withCmap ? '/ToUnicode 6 0 R' : '';
+  final objects = <String>[
+    '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+    '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+    '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /C0_0 5 0 R >> >> >>\nendobj\n',
+    '4 0 obj\n<< /Length ${stream.length} >>\nstream\n$stream\nendstream\nendobj\n',
+    '5 0 obj\n<< /Type /Font /Subtype /Type0 /BaseFont /CIDFont /Encoding /Identity-H $toUnicode >>\nendobj\n',
+    if (withCmap) '6 0 obj\n<< /Length ${cmapBody.length} >>\nstream\n$cmapBody\nendstream\nendobj\n',
+  ];
+  final buffer = StringBuffer('%PDF-1.4\n');
+  final offsets = <int>[0];
+  for (final object in objects) {
+    offsets.add(utf8.encode(buffer.toString()).length);
+    buffer.write(object);
+  }
+  final count = objects.length;
+  final xrefAt = utf8.encode(buffer.toString()).length;
+  buffer.write('xref\n0 ${count + 1}\n');
+  buffer.write('0000000000 65535 f \n');
+  for (var i = 1; i <= count; i++) {
+    buffer.write('${offsets[i].toString().padLeft(10, '0')} 00000 n \n');
+  }
+  buffer.write('trailer\n<< /Size ${count + 1} /Root 1 0 R >>\nstartxref\n$xrefAt\n%%EOF\n');
+  return utf8.encode(buffer.toString());
 }
 
 List<int> _minimalPdf(String text) {
