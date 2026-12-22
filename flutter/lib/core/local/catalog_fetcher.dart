@@ -24,7 +24,7 @@ class HttpCatalogFetcher implements CatalogFetcher {
   final Duration timeout; // timeout
   final int attempts; // attempts
 
-  static const maxAttachmentBytes = 8 * 1024 * 1024; // maxAttachmentBytes
+  static const maxAttachmentBytes = 16 * 1024 * 1024; // maxAttachmentBytes
 
   @override
   Future<String?> getText(Uri uri) {

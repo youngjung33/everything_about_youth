@@ -3,6 +3,12 @@ import 'package:everything_about_youth/core/local/iso_date.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('신청접수 라벨의 기간을 못 읽으면 실패한다', () {
+    final period = extractApplicationPeriod('❍ 신청접수 : 2026. 10.07(수) ~ 10.08(목)');
+    expect(period.start, '2026-10-07');
+    expect(period.end, '2026-10-08');
+  });
+
   test('잘못된 날짜는 파싱하지 않는다', () {
     expect(parseIsoDate('2026-13-01'), isNull);
     expect(parseIsoDate('2026-02-31'), isNull);
@@ -14,8 +20,36 @@ void main() {
     expect(isRecruitmentTitle('상가 입주자 모집'), isFalse);
   });
 
+  test('토지 분양 제목은 모집 공고가 아니다', () {
+    expect(isRecruitmentTitle('서울 토지 분양 입주자 모집 공고'), isFalse);
+  });
+
+  test('당첨선 공개 제목은 모집 공고가 아니다', () {
+    expect(isRecruitmentTitle('광교 A17블록 공공분양주택 일반공급 청약 당첨선 공개'), isFalse);
+  });
+
+  test('공급일정 변경 안내는 모집 공고가 아니다', () {
+    expect(isRecruitmentTitle('2025년 1차 미리내집 예비자 공급일정 변경 안내'), isFalse);
+  });
+
+  test('산업시설 임대 제목은 모집 공고가 아니다', () {
+    expect(isRecruitmentTitle('판교 산업시설 및 창고 임대 입주 모집 공고'), isFalse);
+  });
+
   test('경쟁률 공지는 모집 공고가 아니다', () {
     expect(isRecruitmentTitle('행복주택 청약 경쟁률 공지'), isFalse);
+  });
+
+  test('분양가격 공개 제목은 모집 공고가 아니다', () {
+    expect(isRecruitmentTitle('고덕강일 3단지 토지임대부 분양주택 평균 건물분양가격 공개'), isFalse);
+  });
+
+  test('대출 출시 안내는 모집 공고가 아니다', () {
+    expect(isRecruitmentTitle('뉴홈 전용 디딤돌대출(토지임대부 분양주택) 출시 안내'), isFalse);
+  });
+
+  test('모집호수에 숫자가 없으면 세대수를 비운다', () {
+    expect(extractHouseholds('모집호수: 총 호'), isNull);
   });
 
   test('두 자리 연도 기간이 잘못되면 날짜를 비운다', () {
@@ -30,8 +64,21 @@ void main() {
     expect(period.end, isNull);
   });
 
+  test('한지붕 모집일정 뒤 입주가능일은 접수 마감으로 보지 않는다', () {
+    const text =
+        'Ⅰ. 모집일정 모집공고 ⇨ 서류접수 ⇨ 자격심사 ⇨ 주택개방 ⇨ 대상자발표 ⇨ 계약체결 26.12.14 26.12.14~ 26.12.15 26.12.16 ~ 개별안내 개별안내 개별안내 ※ 입주가능일 : 2027 년 02 월 10 일';
+    final period = extractApplicationPeriod(text);
+    expect(period.end, isNot('2027-02-10'));
+  });
+
   test('접수기간이 없으면 날짜를 비운다', () {
     final period = extractApplicationPeriod('신청자격 : 무주택');
+    expect(period.start, isNull);
+    expect(period.end, isNull);
+  });
+
+  test('접수처 운영기간에 날짜가 없으면 기간을 비운다', () {
+    final period = extractApplicationPeriod('접수처 운영기간 안내 소재지 지도보기');
     expect(period.start, isNull);
     expect(period.end, isNull);
   });
@@ -74,6 +121,11 @@ void main() {
     expect(extractHouseholds('공급호수 : 2개소'), isNull);
   });
 
+  test('동호수 호 공급대상은 세대수로 보지 않는다', () {
+    expect(extractHouseholds('공급주택 : 대명파크힐 501 호 공급대상 방개수 면적'), isNot(501));
+    expect(extractHouseholds('공급주택 : 대명파크힐 501 호 공급대상 방개수 면적'), isNull);
+  });
+
   test('단지명도 구 이름도 없으면 서울 시군구를 비운다', () {
     expect(guessSeoulSigungu('장기전세주택 입주자 모집공고'), isNull);
   });
@@ -96,6 +148,16 @@ void main() {
 
   test('모집 제목은 공고로 본다', () {
     expect(isRecruitmentTitle('청년안심주택 모집'), isTrue);
+  });
+
+  test('토지임대부 사회주택 모집 제목은 공고로 본다', () {
+    expect(isRecruitmentTitle('[토지임대부 사회주택] 옥류서원 입주자 모집 공고문'), isTrue);
+  });
+
+  test('접수처 운영기간에서 시작과 마감을 읽는다', () {
+    final period = extractApplicationPeriod('접수처 운영기간 2026.11.13~2026.12.10 안내사항');
+    expect(period.start, '2026-11-13');
+    expect(period.end, '2026-12-10');
   });
 
   test('접수기간에서 시작과 마감을 읽는다', () {
@@ -132,12 +194,24 @@ void main() {
     expect(period.end, '2027-01-03');
   });
 
+  test('한지붕 서류접수에서 시작과 마감을 읽는다', () {
+    const text =
+        'Ⅰ. 모집일정 모집공고 ⇨ 서류접수 ⇨ 자격심사 ⇨ 주택개방 ⇨ 대상자발표 ⇨ 계약체결 26.12.14 26.12.14~ 26.12.15 26.12.16 ~ 개별안내 개별안내 개별안내 ※ 입주가능일 : 2027 년 02 월 10 일';
+    final period = extractApplicationPeriod(text);
+    expect(period.start, '2026-12-14');
+    expect(period.end, '2026-12-15');
+  });
+
   test('청약신청 일정에서 순위별 시작과 마지막 마감을 읽는다', () {
     final period = extractApplicationPeriod(
       '■ 청약신청 일정 ( 인터넷 및 방문 ) ○ [1 순위 ] 2027. 1. 14.( 목 ) 10:00 ~ 2027. 1. 15.( 금 ) 17:00 ○ [2 순위 ] 2027. 1. 18.( 월 ) 10:00 ~ 17:00 ○ [3·4 순위 ] 2027. 1. 19.( 화 ) 10:00 ~ 17:00 ■ 서류심사대상자 발표 : 2027. 2. 17.',
     );
     expect(period.start, '2027-01-14');
     expect(period.end, '2027-01-19');
+  });
+
+  test('모집호수 총 호에서 공급 호수를 읽는다', () {
+    expect(extractHouseholds('모집호수: 총 2호'), 2);
   });
 
   test('모집 호수에서 세대수를 읽는다', () {
@@ -150,6 +224,13 @@ void main() {
 
   test('공급호수 개소 뒤 세대를 읽는다', () {
     expect(extractHouseholds('공급호수 : 2개소 4세대'), 4);
+  });
+
+  test('모집호수 표에서 공급 호수를 읽는다', () {
+    expect(
+      extractHouseholds('모집호수 계 전용 공용 보증금 임대료 501 호 0 34.29 25.83 8.46 55,000,000 511,000 1 호 ※ 입주가능일 : 2027 년 02 월 10 일'),
+      1,
+    );
   });
 
   test('전용 제곱미터에서 면적 범위를 읽는다', () {

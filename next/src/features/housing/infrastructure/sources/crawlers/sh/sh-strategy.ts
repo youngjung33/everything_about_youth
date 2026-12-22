@@ -2,6 +2,7 @@ import * as cheerio from "cheerio";
 import { parseIsoDate } from "@/common/domain/date";
 import type { SupplyType } from "@/features/housing/domain/enums";
 import type { BoardDetail, BoardRow, BoardStrategy } from "../board-crawler";
+import { parseShAttachments } from "../board-attachments";
 import { guessSigungu, SEOUL_GU } from "../board-text";
 
 const BASE = "https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/";
@@ -47,6 +48,8 @@ export const shStrategy: BoardStrategy = {
     const text = (table.length ? table : $("body")).text();
     return { text };
   },
+
+  parseAttachments: (html) => parseShAttachments(html),
 
   guessSigungu: (title) => guessSigungu(title, SEOUL_GU),
 

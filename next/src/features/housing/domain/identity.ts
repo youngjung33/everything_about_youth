@@ -1,4 +1,4 @@
-import { withOrderedDates } from "@/common/domain/date";
+import { parseIsoDate, withOrderedDates, type IsoDate } from "@/common/domain/date";
 import { uniqueRegions } from "@/common/domain/region";
 import { normalizeAnnouncementDate, normalizeEligibilityText } from "@/features/housing/domain/catalog-text";
 import type { HousingType } from "./enums";
@@ -78,10 +78,40 @@ export function createNotice(draft: NoticeDraft): Notice {
   return withNormalizedCatalogFields({ ...draft, mergeKey, id: buildNoticeId(mergeKey) });
 }
 
-/** 같은 공고인지 판정: 병합키가 같거나, 같은 소스의 같은 외부 ID를 공유하면 같은 공고. */
+/** 제목에서 단지·블록 식별자를 뽑는다. 블록 표기가 없으면 null. */
+export function housingBlockKey(title: string): string | null {
+  const compact = normalizeTitle(title)
+    .replace(/지구/g, "")
+    .replace(/본청약/g, "")
+    .replace(/입주자모집공고/g, "")
+    .replace(/입주자모집/g, "");
+  const m = compact.match(/(.+?)([a-z]?\d+)(?:블록|bl)/);
+  if (!m?.[1] || !m[2] || m[1].length < 2) return null;
+  return `${m[1]}|${m[2]}`;
+}
+
+/** 같은 기관·마감·블록이면 LH 목록과 청약홈 제목이 달라도 같은 공급으로 본다. */
+function isSameHousingBlockNotice(a: Notice, b: Notice): boolean {
+  if (!a.applicationEnd || a.applicationEnd !== b.applicationEnd) return false;
+  if (normalizeOrganization(a.organization) !== normalizeOrganization(b.organization)) return false;
+  if (a.supplyType !== "other" && b.supplyType !== "other" && a.supplyType !== b.supplyType) return false;
+  const left = housingBlockKey(a.title);
+  const right = housingBlockKey(b.title);
+  return left !== null && left === right;
+}
+
+/** 같은 기관·제목·공고일이면 정정으로 마감일이 달라져도 같은 모집으로 본다. */
+function isSameAnnouncementRound(a: Notice, b: Notice): boolean {
+  if (!a.announcementDate || a.announcementDate !== b.announcementDate) return false;
+  if (normalizeOrganization(a.organization) !== normalizeOrganization(b.organization)) return false;
+  return normalizeTitle(a.title) === normalizeTitle(b.title);
+}
+
+/** 같은 공고인지 판정: 병합키, 같은 소스 외부 ID, 같은 블록·마감, 또는 같은 제목·공고일. */
 export function isSameNotice(a: Notice, b: Notice): boolean {
   if (a.mergeKey === b.mergeKey) return true;
-  return a.sources.some((sa) => b.sources.some((sb) => sa.source === sb.source && sa.externalId === sb.externalId));
+  if (a.sources.some((sa) => b.sources.some((sb) => sa.source === sb.source && sa.externalId === sb.externalId))) return true;
+  return isSameHousingBlockNotice(a, b) || isSameAnnouncementRound(a, b);
 }
 
 /** 두 출처 목록을 합친다. */
@@ -105,9 +135,78 @@ function pickComplexes(existing: Complex[], incoming: Complex[]): Complex[] {
   return unitCount(existing) > unitCount(incoming) ? existing : incoming;
 }
 
+/** LH·청약홈·게시판처럼 마이홈보다 접수 상태를 우선하는 출처인지 본다. */
+function sourceAuthority(notice: Notice): number {
+  if (notice.sources.some((source) => source.source !== "myhome" && source.source !== "demo")) return 2;
+  if (notice.sources.some((source) => source.source === "myhome")) return 1;
+  return 0;
+}
+
+/** 권한이 높은 출처의 날짜를 쓰고, 비어 있으면 다른 쪽으로 채운다. */
+function pickMergedDate(
+  existing: Notice,
+  incoming: Notice,
+  key: "applicationStart" | "applicationEnd",
+): Notice["applicationStart"] {
+  const existingRank = sourceAuthority(existing);
+  const incomingRank = sourceAuthority(incoming);
+  if (incomingRank > existingRank) return incoming[key] ?? existing[key];
+  if (existingRank > incomingRank) return existing[key] ?? incoming[key];
+  return incoming[key] ?? existing[key];
+}
+
+/** LH 원본 공고상태를 읽는다. */
+function lhPanStatus(source: NoticeSourceRef): string | null {
+  if (source.source !== "lh" || !source.raw || typeof source.raw !== "object") return null;
+  const status = (source.raw as { PAN_SS?: unknown }).PAN_SS;
+  return typeof status === "string" && status.trim() ? status : null;
+}
+
+/** LH 원본 상태가 마감·발표이면 true. */
+function isLhPanClosed(status: string): boolean {
+  return /마감|발표/.test(status);
+}
+
+/** 아직 공고중·접수중인 LH 회차의 마감일. */
+function lhOpenClsgDates(sources: NoticeSourceRef[]): IsoDate[] {
+  const ends: IsoDate[] = [];
+  for (const source of sources) {
+    const status = lhPanStatus(source);
+    if (!status || isLhPanClosed(status)) continue;
+    const raw = source.raw as { CLSG_DT?: unknown };
+    const end = parseIsoDate(typeof raw.CLSG_DT === "string" || typeof raw.CLSG_DT === "number" ? raw.CLSG_DT : null);
+    if (end) ends.push(end);
+  }
+  return ends;
+}
+
+/** 병합된 LH 회차 중 마감·발표 상태가 하나라도 있으면 true. */
+function lhAnyPanClosed(sources: NoticeSourceRef[]): boolean {
+  return sources.some((source) => {
+    const status = lhPanStatus(source);
+    return status !== null && isLhPanClosed(status);
+  });
+}
+
+/** 더 늦은 날짜를 고른다. */
+function laterDate(a: IsoDate | null, b: IsoDate | null): IsoDate | null {
+  if (!a) return b;
+  if (!b) return a;
+  return a >= b ? a : b;
+}
+
 /** 기존 공고(existing)에 새로 수집한 공고(incoming)를 병합한다. id는 기존 것을 유지한다. */
 export function mergeNotice(existing: Notice, incoming: Notice): Notice {
   const housingTypes = [...new Set<HousingType>([...existing.housingTypes, ...incoming.housingTypes])];
+  const sources = unionSources(existing.sources, incoming.sources);
+  let applicationEnd = pickMergedDate(existing, incoming, "applicationEnd");
+  const openEnds = lhOpenClsgDates(sources);
+  if (openEnds.length > 0) {
+    applicationEnd = laterDate(applicationEnd, openEnds.sort().at(-1) ?? null);
+  } else if (lhAnyPanClosed(sources)) {
+    const ends = [existing.applicationEnd, incoming.applicationEnd].filter((date): date is string => Boolean(date)).sort();
+    applicationEnd = ends[0] ?? applicationEnd;
+  }
   return withNormalizedCatalogFields({
     id: existing.id,
     mergeKey: incoming.mergeKey,
@@ -116,14 +215,14 @@ export function mergeNotice(existing: Notice, incoming: Notice): Notice {
     supplyType: existing.supplyType !== "other" ? existing.supplyType : incoming.supplyType,
     housingTypes,
     regions: uniqueRegions([...existing.regions, ...incoming.regions]),
-    applicationStart: incoming.applicationStart ?? existing.applicationStart,
-    applicationEnd: incoming.applicationEnd ?? existing.applicationEnd,
+    applicationStart: pickMergedDate(existing, incoming, "applicationStart"),
+    applicationEnd,
     announcementDate: incoming.announcementDate ?? existing.announcementDate,
     winnerAnnouncementDate: incoming.winnerAnnouncementDate ?? existing.winnerAnnouncementDate,
     totalHouseholds: incoming.totalHouseholds ?? existing.totalHouseholds,
     eligibilityText: incoming.eligibilityText ?? existing.eligibilityText,
     url: existing.url ?? incoming.url,
     complexes: pickComplexes(existing.complexes, incoming.complexes),
-    sources: unionSources(existing.sources, incoming.sources),
+    sources,
   });
 }

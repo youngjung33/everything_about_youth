@@ -1,7 +1,7 @@
 import { parseIsoDate, type IsoDate } from "@/common/domain/date";
 import { parseHousingType, parseSupplyType, type HousingType } from "@/features/housing/domain/enums";
 import type { NoticeDraft } from "@/features/housing/domain/notice";
-import { parseSido } from "@/common/domain/region";
+import { parseSidos } from "@/common/domain/region";
 import { str, type Json } from "@/common/infrastructure/http/mapping";
 
 /** LH 응답을 공고로 바꿀 때 쓰는 값. */
@@ -82,7 +82,7 @@ export function mapLhItem(item: Json, ctx: LhMapContext): NoticeDraft | null {
   const housing = parseHousingType(`${typeName} ${title}`);
   const housingTypes: HousingType[] = housing === "other" ? [] : [housing];
 
-  const sido = parseSido(str(item, "CNP_CD_NM"));
+  const sidos = parseSidos(str(item, "CNP_CD_NM"));
   let end = parseIsoDate(str(item, "CLSG_DT"));
 
   // 상태가 이미 마감/당첨자발표인데 마감일이 미래로 남아 있는 경우 보정
@@ -95,7 +95,7 @@ export function mapLhItem(item: Json, ctx: LhMapContext): NoticeDraft | null {
     organization: "한국토지주택공사",
     supplyType,
     housingTypes,
-    regions: sido ? [{ sido, sigungu: null }] : [],
+    regions: sidos.map((sido) => ({ sido, sigungu: null })),
     applicationStart: null,
     applicationEnd: end,
     announcementDate: posted,

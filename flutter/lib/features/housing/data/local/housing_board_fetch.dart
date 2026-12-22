@@ -115,11 +115,22 @@ class BoardNotice {
 }
 
 class _BoardRow {
-  const _BoardRow({required this.externalId, required this.title, required this.detailUrl, this.postedDate});
+  const _BoardRow({
+    required this.externalId,
+    required this.title,
+    required this.detailUrl,
+    this.postedDate,
+    this.applicationEnd,
+    this.closed = false,
+    this.sigungu,
+  });
   final String externalId; // externalId
   final String title; // title
   final String detailUrl; // detailUrl
   final String? postedDate; // postedDate
+  final String? applicationEnd; // applicationEnd
+  final bool closed; // closed
+  final String? sigungu; // sigungu
 }
 
 /// 키 없이 가져올 수 있는 SH·iH·GH 게시판. 실패하거나 robots 가 막으면 빈 목록.
@@ -130,8 +141,8 @@ class HousingBoardFetch {
 
   static const shListBase = 'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241';
   static const ihList = 'https://www.ih.co.kr/main/bbs/bbsMsgList.do?bcd=notice&cate1=general&pgdiv=general&pgno=1';
-  static const ghList =
-      'https://www.gh.or.kr/gh/announcement-of-salerental001.do?mode=list&articleLimit=10&article.offset=0';
+  static const ghList = 'https://apply.gh.or.kr/sb/sr/sr7150/selectPbancRentHouseList.do?pageIndex=1';
+  static const ghPurchaseList = 'https://apply.gh.or.kr/sb/sr/sr7155/selectPbancRentHouseList.do?pageIndex=1';
 
   static const lookbackDays = 120;
   static const undatedMaxAgeDays = 90;
@@ -143,6 +154,39 @@ class HousingBoardFetch {
     items.addAll(await _loadSh(today));
     items.addAll(await _loadIh(today));
     items.addAll(await _loadGh(today));
+    items.addAll(await _loadApplyhome(today));
+    return items;
+  }
+
+  Future<List<BoardNotice>> _loadApplyhome(String today) async {
+    final cutoff = shiftIsoDate(today, -lookbackDays);
+    final items = <BoardNotice>[];
+    final seen = <String>{};
+    const lists = [
+      (kind: 'apt', url: 'https://www.applyhome.co.kr/ai/aia/selectAPTLttotPblancListView.do'),
+      (kind: 'remndr', url: 'https://www.applyhome.co.kr/ai/aia/selectAPTRemndrLttotPblancListView.do'),
+      (kind: 'other', url: 'https://www.applyhome.co.kr/ai/aia/selectOtherLttotPblancListView.do'),
+    ];
+    for (final list in lists) {
+      for (var page = 1; page <= 20; page++) {
+        final html = await _fetcher.getText(Uri.parse('${list.url}?pageIndex=$page'));
+        if (html == null || html.trim().isEmpty) break;
+        final rows = _parseApplyhomeList(html, list.kind);
+        if (rows.isEmpty) break;
+        var reachedCutoff = false;
+        for (final row in rows) {
+          if (row.postedDate != null && row.postedDate!.compareTo(cutoff) < 0) {
+            reachedCutoff = true;
+            continue;
+          }
+          if (row.applicationEnd == null) continue;
+          if (!seen.add(row.id)) continue;
+          items.add(row);
+        }
+        final last = rows.last;
+        if (reachedCutoff || (last.postedDate != null && last.postedDate!.compareTo(cutoff) < 0)) break;
+      }
+    }
     return items;
   }
 
@@ -191,26 +235,27 @@ class HousingBoardFetch {
   }
 
   Future<List<BoardNotice>> _loadGh(String today) async {
-    final robots = await _fetcher.getText(Uri.parse('https://www.gh.or.kr/robots.txt'));
+    final robots = await _fetcher.getText(Uri.parse('https://apply.gh.or.kr/robots.txt'));
     if (robots != null && robotsAllowGh(robots) == false) return const [];
     return _collect(
       today: today,
       lists: [
-        (
-          maxPages: 8,
-          url: (page) =>
-              'https://www.gh.or.kr/gh/announcement-of-salerental001.do?mode=list&articleLimit=10&article.offset=${(page - 1) * 10}',
-        ),
+        (maxPages: 12, url: (page) => 'https://apply.gh.or.kr/sb/sr/sr7150/selectPbancRentHouseList.do?pageIndex=$page'),
+        (maxPages: 8, url: (page) => 'https://apply.gh.or.kr/sb/sr/sr7155/selectPbancRentHouseList.do?pageIndex=$page'),
       ],
-      parseList: (html, _) => _parseGhList(html),
+      parseList: (html, listUrl) => _parseGhApplyList(html, listUrl),
       parseDetail: _parseGhDetail,
-      parseAttachments: (html) => parseGhAttachments(html, 'https://www.gh.or.kr/gh/announcement-of-salerental001.do'),
+      parseAttachments: (html) => parseGhAttachments(html, 'https://apply.gh.or.kr/'),
       sido: '경기',
       organization: '경기주택도시공사',
       sourceLabel: 'GH경기주택도시공사',
       idPrefix: 'local_gh_',
       guess: guessGhSigungu,
-      resolveSupply: (title) => RegExp(r'경기\s*행복주택').hasMatch(title) ? 'happy_housing' : null,
+      resolveSupply: (title) {
+        if (RegExp(r'경기\s*행복주택').hasMatch(title)) return 'happy_housing';
+        if (RegExp(r'장기전세').hasMatch(title)) return 'long_term_jeonse';
+        return null;
+      },
     );
   }
 
@@ -259,7 +304,13 @@ class HousingBoardFetch {
       if (attached != null && attached.isNotEmpty) {
         text = '$text $attached';
       }
-      final period = htmlPeriod.end != null ? htmlPeriod : extractApplicationPeriod(text);
+      var period = htmlPeriod.end != null ? htmlPeriod : extractApplicationPeriod(text);
+      if (period.end == null && row.applicationEnd != null) {
+        period = (start: period.start, end: row.applicationEnd);
+      }
+      if (row.closed && (period.end == null || period.end!.compareTo(today) >= 0)) {
+        period = (start: period.start, end: shiftIsoDate(today, -1));
+      }
       final eligibility = extractEligibilityExcerpt(text);
       if (period.end == null && row.postedDate != null && row.postedDate!.compareTo(undatedCutoff) < 0) continue;
 
@@ -274,7 +325,7 @@ class HousingBoardFetch {
           organization: organization,
           sourceLabel: sourceLabel,
           sido: sido,
-          sigungu: guess(row.title),
+          sigungu: row.sigungu ?? guess(row.title),
           url: row.detailUrl,
           postedDate: row.postedDate,
           announcementDate: extractAnnouncementDate(text) ?? row.postedDate,
@@ -387,36 +438,47 @@ List<_BoardRow> _parseIhList(String html) {
   return rows;
 }
 
-const _ghNonHousingCategories = {'산업단지', '택지', '상가'};
-
-List<_BoardRow> _parseGhList(String html) {
+List<_BoardRow> _parseGhApplyList(String html, String listUrl) {
   final rows = <_BoardRow>[];
+  final board = listUrl.contains('sr7155') ? 'sr7155' : 'sr7150';
   final rowPattern = RegExp(r'<tr[^>]*>[\s\S]*?</tr>', caseSensitive: false);
-  final categoryPattern = RegExp(r'''<td[^>]*class=["'][^"']*category[^"']*["'][^>]*>([\s\S]*?)</td>''', caseSensitive: false);
-  final titlePattern = RegExp(
-    r'''<td[^>]*class=["'][^"']*title[^"']*["'][^>]*>[\s\S]*?<a[^>]*articleNo=(\d+)[^>]*>([\s\S]*?)</a>''',
+  final linkPattern = RegExp(
+    r'''<a[^>]*data-pbancNo=["'](\d+)["'][^>]*>([\s\S]*?)</a>''',
     caseSensitive: false,
   );
-  final datePattern = RegExp(r'''<td[^>]*class=["'][^"']*date[^"']*["'][^>]*>([\s\S]*?)</td>''', caseSensitive: false);
+  final kndPattern = RegExp(r'''data-pbancKndCd=["']([^"']+)["']''', caseSensitive: false);
   for (final rowMatch in rowPattern.allMatches(html)) {
     final rowHtml = rowMatch.group(0)!;
-    final category = htmlToPlain(categoryPattern.firstMatch(rowHtml)?.group(1) ?? '');
-    if (_ghNonHousingCategories.contains(category)) continue;
-    final titleMatch = titlePattern.firstMatch(rowHtml);
-    if (titleMatch == null) continue;
-    final seq = titleMatch.group(1)!;
-    final title = htmlToPlain(titleMatch.group(2) ?? '');
+    final link = linkPattern.firstMatch(rowHtml);
+    if (link == null) continue;
+    final cells = _ghCells(rowHtml);
+    if (cells.length < 8) continue;
+    final pbancNo = link.group(1)!;
+    final title = htmlToPlain(link.group(2) ?? '');
     if (title.isEmpty) continue;
+    final knd = kndPattern.firstMatch(rowHtml)?.group(1) ?? '01';
+    final region = cells[3];
     rows.add(
       _BoardRow(
-        externalId: seq,
+        externalId: '$board-$pbancNo',
         title: title,
-        postedDate: parseGhDate(htmlToPlain(datePattern.firstMatch(rowHtml)?.group(1) ?? '')),
-        detailUrl: 'https://www.gh.or.kr/gh/announcement-of-salerental001.do?mode=view&articleNo=$seq',
+        postedDate: parseIsoDate(cells[5]) ?? parseGhDate(cells[5]),
+        applicationEnd: parseIsoDate(cells[6]),
+        closed: cells[7].contains('마감') || cells[7].contains('종료'),
+        sigungu: region.endsWith('시') || region.endsWith('군') || region.endsWith('구') ? region : guessGhSigungu('$region $title'),
+        detailUrl: 'https://apply.gh.or.kr/sb/sr/$board/selectPbancDetailView.do?pbancKndCd=$knd&pbancNo=$pbancNo',
       ),
     );
   }
   return rows;
+}
+
+List<String> _ghCells(String rowHtml) {
+  final starts = RegExp(r'<td\b[^>]*>', caseSensitive: false).allMatches(rowHtml).toList();
+  return [
+    for (var i = 0; i < starts.length; i++)
+      htmlToPlain(rowHtml.substring(starts[i].end, i + 1 < starts.length ? starts[i + 1].start : rowHtml.length)),
+  ];
 }
 
 String _rowSlice(String html, int from) {
@@ -494,4 +556,95 @@ String? parseGhDate(String text) {
   final match = RegExp(r'(\d{2})\.(\d{1,2})\.(\d{1,2})').firstMatch(text.trim());
   if (match == null) return null;
   return parseIsoDate('20${match.group(1)}-${match.group(2)}-${match.group(3)}');
+}
+
+List<BoardNotice> _parseApplyhomeList(String html, String list) {
+  final rows = <BoardNotice>[];
+  final pattern = RegExp(
+    r'''<tr([^>]*data-hmno=["'](\d+)["'][^>]*)>([\s\S]*?)</tr>''',
+    caseSensitive: false,
+  );
+  for (final match in pattern.allMatches(html)) {
+    final attrs = match.group(1) ?? '';
+    final manageNo = match.group(2)!;
+    final body = match.group(3) ?? '';
+    final honm = RegExp(r'''data-honm=["']([^"']+)["']''', caseSensitive: false).firstMatch(attrs)?.group(1);
+    final pbno = RegExp(r'''data-pbno=["'](\d+)["']''', caseSensitive: false).firstMatch(attrs)?.group(1) ?? manageNo;
+    final hsecd = RegExp(r'''data-hsecd=["']([^"']+)["']''', caseSensitive: false).firstMatch(attrs)?.group(1);
+    final cells = [
+      for (final cell in RegExp(r'<td[^>]*>([\s\S]*?)</td>', caseSensitive: false).allMatches(body))
+        compactText(htmlToPlain(cell.group(1) ?? '')),
+    ];
+    final title = compactText(decodeHtml(honm ?? (cells.length > 3 ? cells[list == 'apt' ? 3 : 2] : '')));
+    if (title.isEmpty) continue;
+    late final String sido;
+    late final String category;
+    late final String organization;
+    late final String? announcement;
+    late final String periodText;
+    if (list == 'apt' && cells.length >= 8) {
+      sido = cells[0];
+      category = cells[1];
+      organization = cells[4];
+      announcement = parseIsoDate(cells[6]);
+      periodText = cells[7];
+    } else if (list == 'remndr' && cells.length >= 6) {
+      sido = cells[0];
+      category = cells[1];
+      organization = cells[3];
+      announcement = parseIsoDate(cells[4]);
+      periodText = cells[5];
+    } else if (list == 'other' && cells.length >= 7) {
+      sido = cells[0];
+      category = cells[1];
+      organization = cells[3];
+      announcement = parseIsoDate(cells[5]);
+      periodText = cells[6];
+    } else {
+      continue;
+    }
+    final periodParts = periodText.split('~');
+    final start = parseIsoDate(periodParts.first);
+    final end = parseIsoDate(periodParts.length > 1 ? periodParts[1] : periodParts.first);
+    final kind = list == 'apt'
+        ? 'apt'
+        : list == 'remndr'
+        ? (category.contains('임의공급') ? 'opt' : 'remndr')
+        : (category.contains('공공지원') ? 'pblPvtRent' : 'urbty');
+    var supply = 'private_sale';
+    if (category.contains('공공지원')) {
+      supply = 'public_support_rental';
+    } else if (category.contains('국민')) {
+      supply = 'public_sale';
+    } else if (category.contains('임대') || category.contains('민간임대')) {
+      supply = 'private_rental';
+    }
+    var housing = parseHousingType('$category $title');
+    if (housing == 'other') housing = kind == 'urbty' ? 'officetel' : 'apartment';
+    final detail = kind == 'apt'
+        ? 'https://www.applyhome.co.kr/ai/aia/selectAPTLttotPblancDetail.do?houseManageNo=$manageNo&pblancNo=$pbno'
+        : (kind == 'remndr' || kind == 'opt')
+        ? 'https://www.applyhome.co.kr/ai/aia/selectAPTRemndrLttotPblancDetailView.do?houseManageNo=$manageNo&pblancNo=$pbno'
+        : 'https://www.applyhome.co.kr/ai/aia/selectPRMOLttotPblancDetailView.do?houseManageNo=$manageNo&pblancNo=$pbno${hsecd == null ? '' : '&houseSecd=$hsecd'}';
+    rows.add(
+      BoardNotice(
+        id: 'local_applyhome_${kind}_$manageNo',
+        title: title,
+        organization: organization.isEmpty ? '청약홈' : organization,
+        sourceLabel: '청약홈',
+        sido: sido,
+        url: detail,
+        postedDate: announcement,
+        announcementDate: announcement,
+        applicationStart: start,
+        applicationEnd: end,
+        eligibilityText: start != null && end != null ? '접수: $start ~ $end' : null,
+        supplyType: supply,
+        supplyTypeLabel: supplyTypeLabel(supply),
+        housingTypes: housing == 'other' ? const [] : [housing],
+        housingTypeLabels: housing == 'other' ? const [] : [housingTypeLabel(housing)],
+      ),
+    );
+  }
+  return rows;
 }

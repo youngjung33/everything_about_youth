@@ -16,11 +16,15 @@ const _periodLabels = [
   '접수 기간',
   '신청 기간',
   '청약접수',
+  '신청접수',
   '접수일정',
   '접수 일정',
   '모집기간',
-  '모집일정',
   '서류접수',
+  '모집일정',
+  '온라인접수기간',
+  '접수처 운영기간',
+  '접수처운영기간',
   '접수일',
 ];
 
@@ -126,7 +130,7 @@ String htmlToPlain(String html) => compactText(
 }
 
 ({String? start, String? end}) _extendScheduleEnd(String body, int idx, ({String? start, String? end}) period) {
-  final stop = RegExp(r'서류심사|당첨자|합격자발표|서류접수\s*결과').firstMatch(body.substring(idx));
+  final stop = RegExp(r'서류심사|자격심사|당첨자|합격자발표|대상자발표|입주자\s*발표|입주가능일|주택개방|서류접수\s*결과').firstMatch(body.substring(idx));
   final endAt = stop == null ? (idx + 420).clamp(0, body.length) : (idx + stop.start).clamp(0, body.length);
   final window = body.substring(idx, endAt);
   var latest = period.end ?? period.start;
@@ -184,8 +188,10 @@ int? extractHouseholds(String text) {
   final patterns = [
     RegExp(r'공급\s*호수\s*[:：]?\s*(?:총\s*)?(?:\d[\d,]*\s*개소\s*)?(\d[\d,]*)\s*(?:세대|호)'),
     RegExp(r'(?:공급|총)\s*(?:세대수|규모|물량)\s*[:：]?\s*(\d[\d,]*)\s*(?:세대|호)'),
-    RegExp(r'모집\s*호수\s*[:：]?\s*(\d[\d,]*)\s*(?:세대|호)?'),
-    RegExp(r'(\d[\d,]*)\s*(?:세대|호)\s*(?:모집|공급)'),
+    RegExp(r'모집\s*호수\s*[:：]?\s*(?:총\s*)?(\d[\d,]*)\s*(?:세대|호)?'),
+    RegExp(r'모집\s*호수.{0,220}?(\d{1,4})\s*호\s*[※*]'),
+    RegExp(r'(\d[\d,]*)\s*세대\s*(?:모집|공급)'),
+    RegExp(r'(\d[\d,]*)\s*호\s*모집'),
     RegExp(r'총\s*(\d[\d,]*)\s*세대'),
   ];
   for (final pattern in patterns) {
@@ -243,8 +249,10 @@ String? extractEligibilityExcerpt(String text, {int maxLength = 300}) {
   return excerpt.length < match.group(1)!.length ? '$excerpt…' : excerpt;
 }
 
-final _excludeTitle = RegExp(r'(당첨자|당첨결과|추첨결과|선정결과|합격자|결과\s*(?:발표|안내)?|발표|경쟁률|계약\s*체결|계약안내|서류\s*(?:제출|심사)|심사대상|재계약|입주\s*(?:안내|예정)|동호수|접수\s*마감\s*안내|설명회|점검|견학|개최|질의)');
-final _excludeNonHousing = RegExp(r'(상가|토지|점포|근린생활|주차장|공장|용지|현상설계|입찰|공사\s*계약)');
+final _excludeTitle = RegExp(
+  r'(당첨자|당첨선|당첨결과|추첨결과|선정결과|합격자|결과\s*(?:발표|안내)?|발표|경쟁률|계약\s*체결|계약안내|서류\s*(?:제출|심사)|심사대상|재계약|입주\s*(?:안내|예정)|동호수|접수\s*마감\s*안내|설명회|점검|견학|개최|질의|공급\s*일정\s*변경|일정\s*변경|분양\s*가격|가격\s*공개|출시)',
+);
+final _excludeNonHousing = RegExp(r'(상가|토지(?!임대부)|점포|근린생활|주차장|공장|용지|산업시설|지식산업|창고|현상설계|입찰|공사\s*계약)');
 final _includeTitle = RegExp(r'(모집|공급|분양|청약|신청\s*접수)');
 
 /// 게시판 글 중 입주자 모집·분양·청약 공고만 남긴다.

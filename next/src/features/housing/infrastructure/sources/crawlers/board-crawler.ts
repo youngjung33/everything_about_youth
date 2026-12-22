@@ -10,7 +10,9 @@ import {
   extractHouseholds,
   isRecruitmentTitle,
 } from "./board-text";
-import { RobotsDisallowedError, type FetchText } from "@/common/infrastructure/crawler/crawl-fetcher";
+import { extractDocumentText } from "@/common/infrastructure/crawler/pdf-text";
+import { RobotsDisallowedError, type FetchBytes, type FetchText } from "@/common/infrastructure/crawler/crawl-fetcher";
+import type { BoardAttachment } from "./board-attachments";
 
 /** 게시판 목록 한 행. */
 export interface BoardRow {
@@ -18,6 +20,10 @@ export interface BoardRow {
   title: string; // 게시글 제목
   postedDate: IsoDate | null; // 게시일
   detailUrl: string; // 상세 URL
+  applicationStart?: IsoDate | null; // 목록에 있는 접수 시작일
+  applicationEnd?: IsoDate | null; // 목록에 있는 접수 마감일
+  closed?: boolean; // 목록 상태가 접수마감이면 true
+  sigungu?: string | null; // 목록에 있는 시·군·구
 }
 
 /** 게시판 상세. */
@@ -36,6 +42,7 @@ export interface BoardStrategy {
   lists: Array<{ maxPages: number; url: (page: number) => string }>; // 게시판 목록 URL 생성기들 (카테고리별)
   parseList(html: string, listUrl: string): BoardRow[]; // 목록 HTML 에서 행을 읽는다
   parseDetail(html: string): BoardDetail; // 상세 HTML 에서 본문을 읽는다
+  parseAttachments?(html: string, detailUrl: string): BoardAttachment[]; // 상세 HTML 에서 공개 첨부를 읽는다
   guessSigungu?(title: string): string | null; // 제목으로 시·군·구를 추정한다
   /** 제목 기반 공급유형 보정 (공사별 고유 명칭) */
   resolveSupplyType?(title: string): SupplyType | null; // 제목 기반 공급유형 보정 (공사별 고유 명칭)
@@ -44,6 +51,7 @@ export interface BoardStrategy {
 /** 게시판 크롤러 옵션. */
 export interface BoardCrawlerOptions {
   fetchText: FetchText; // 본문 텍스트 조회
+  fetchBytes?: FetchBytes; // 첨부 바이트 조회
   /** 오늘로부터 며칠 전 게시글까지 볼지 */
   lookbackDays?: number; // 오늘로부터 며칠 전 게시글까지 볼지
   /** 접수기간을 알 수 없는 글을 유효한 것으로 볼 최대 경과일 */
@@ -108,8 +116,10 @@ export class BoardCrawlerSource implements NoticeSourcePort {
     const drafts: NoticeDraft[] = [];
     for (const row of rows.values()) {
       try {
-        const detail = strategy.parseDetail(await options.fetchText(row.detailUrl));
-        const draft = this.toDraft(row, detail, ctx.fetchedAt, undatedCutoff);
+        const html = await options.fetchText(row.detailUrl);
+        const detail = strategy.parseDetail(html);
+        const text = await this.withAttachments(strategy, html, row.detailUrl, detail.text);
+        const draft = this.toDraft(row, { text }, ctx.fetchedAt, today, undatedCutoff);
         if (draft) drafts.push(draft);
       } catch (e) {
         // 상세 한 건의 실패가 전체 수집을 막지 않는다.
@@ -119,9 +129,36 @@ export class BoardCrawlerSource implements NoticeSourcePort {
     return drafts;
   }
 
-  private toDraft(row: BoardRow, detail: BoardDetail, fetchedAt: string, undatedCutoff: IsoDate): NoticeDraft | null {
+  private async withAttachments(
+    strategy: BoardStrategy,
+    html: string,
+    detailUrl: string,
+    text: string,
+  ): Promise<string> {
+    const fetchBytes = this.options.fetchBytes ?? this.options.fetchText.bytes;
+    if (!fetchBytes || !strategy.parseAttachments) return text;
+    if (extractApplicationPeriod(text).end) return text;
+    const parts = [text];
+    for (const file of strategy.parseAttachments(html, detailUrl)) {
+      try {
+        const bytes = await fetchBytes(file.url);
+        const extracted = extractDocumentText(bytes, file.filename);
+        if (!extracted) continue;
+        parts.push(extracted);
+        if (extractApplicationPeriod(extracted).end) break;
+      } catch (e) {
+        this.options.onWarn?.(`[${strategy.id}] 첨부 조회 실패 ${file.url}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    return parts.join(" ");
+  }
+
+  private toDraft(row: BoardRow, detail: BoardDetail, fetchedAt: string, today: IsoDate, undatedCutoff: IsoDate): NoticeDraft | null {
     const { strategy } = this;
-    const { start, end } = extractApplicationPeriod(detail.text);
+    const parsed = extractApplicationPeriod(detail.text);
+    const start = parsed.start ?? row.applicationStart ?? null;
+    let end = parsed.end ?? row.applicationEnd ?? null;
+    if (row.closed && (!end || end >= today)) end = shiftDays(today, -1);
 
     // 접수기간을 알 수 없는 글은 오래되었으면 이미 끝난 것으로 보고 버린다.
     if (!end && row.postedDate && row.postedDate < undatedCutoff) return null;
@@ -130,7 +167,7 @@ export class BoardCrawlerSource implements NoticeSourcePort {
     if (supplyType === "other") supplyType = parseSupplyType(`${row.title} ${detail.text.slice(0, 400)}`);
 
     const housing = parseHousingType(row.title);
-    const sigungu = strategy.guessSigungu?.(row.title) ?? null;
+    const sigungu = row.sigungu ?? strategy.guessSigungu?.(row.title) ?? null;
     const region: Region = { sido: strategy.sido, sigungu };
 
     return {

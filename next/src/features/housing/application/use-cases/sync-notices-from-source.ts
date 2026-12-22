@@ -5,6 +5,7 @@ import type { NoticeRepository } from "../ports/notice-repository";
 import { SourceSkippedError, type NoticeSourcePort } from "../ports/notice-source";
 import type { SyncRunRepository, SyncRunStatus } from "../ports/sync-run-repository";
 import type { Clock, Logger } from "@/common/application/system";
+import { todayInKst } from "@/common/domain/date";
 
 /** 소스별 수집 실행 결과 요약 */
 export interface SourceSyncResult {
@@ -35,6 +36,7 @@ export class SyncNoticesFromSource {
     private readonly runs: SyncRunRepository,
     private readonly clock: Clock,
     private readonly logger: Logger,
+    private readonly refreshLhStatus?: (today: string) => Promise<void>,
   ) {}
 
   /** sourceIds 를 생략하면 등록된 모든 소스를 순차 실행한다. 한 소스의 실패는 다른 소스에 영향을 주지 않는다. */
@@ -43,6 +45,12 @@ export class SyncNoticesFromSource {
     const results: SourceSyncResult[] = [];
     for (const source of targets) {
       results.push(await this.syncOne(source));
+    }
+    if (
+      this.refreshLhStatus &&
+      results.some((result) => (result.source === "lh" || result.source === "myhome") && result.status === "success")
+    ) {
+      await this.refreshLhStatus(todayInKst(this.clock.now()));
     }
     return results;
   }
@@ -70,11 +78,34 @@ export class SyncNoticesFromSource {
       const drafts = await source.fetchNotices({ fetchedAt: startedAt });
       const incoming = dedupeBatch(drafts.map(createNotice));
       const existing = await this.repo.findExistingFor(incoming);
+      const absorbed = new Set<string>();
       const merged = incoming.map((notice) => {
-        const match = existing.find((e) => isSameNotice(e, notice));
-        return match ? mergeNotice(match, notice) : notice;
+        const matches = existing.filter((e) => isSameNotice(e, notice));
+        if (matches.length === 0) return notice;
+        const base = matches.find((m) => m.applicationStart) ?? matches[0]!;
+        let acc = base;
+        for (const match of matches) {
+          if (match.id !== acc.id) acc = mergeNotice(acc, match);
+        }
+        acc = mergeNotice(acc, notice);
+        for (const match of matches) {
+          if (match.id !== acc.id) absorbed.add(match.id);
+        }
+        return acc;
       });
-      const { inserted, updated } = await this.repo.upsertMany(dedupeBatch(merged));
+      const saved = dedupeBatch(merged);
+      const { inserted, updated } = await this.repo.upsertMany(saved);
+      const stale = [...absorbed].filter((id) => !saved.some((notice) => notice.id === id));
+      if (stale.length > 0) await this.repo.deleteByIds?.(stale);
+      if ((source.id === "sh" || source.id === "ih" || source.id === "gh") && drafts.length > 0) {
+        const keep = drafts.flatMap((draft) => draft.sources.filter((s) => s.source === source.id).map((s) => s.externalId));
+        await this.repo.closeUndatedMissing?.(source.id, keep, todayInKst(this.clock.now()));
+      }
+      if (source.id === "lh" && drafts.length > 0) {
+        const keep = drafts.flatMap((draft) => draft.sources.filter((s) => s.source === "lh").map((s) => s.externalId));
+        await this.repo.closeSupersededMissing?.("lh", keep, todayInKst(this.clock.now()));
+        await this.repo.backfillLhRegions?.();
+      }
 
       await this.runs.finish(runId, {
         status: "success",

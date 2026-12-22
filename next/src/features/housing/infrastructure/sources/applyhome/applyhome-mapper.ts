@@ -5,13 +5,15 @@ import { parseRegionFromAddress, parseSido, type Region } from "@/common/domain/
 import { manwonToWon, num, str, toNumber, type Json } from "@/common/infrastructure/http/mapping";
 
 /** 청약홈 API 주택군 구분 */
-export type ApplyhomeKind = "apt" | "urbty" | "remndr" | "pblPvtRent";
+export type ApplyhomeKind = "apt" | "urbty" | "remndr" | "pblPvtRent" | "opt";
 
 /** 상세·모델 API 경로 쌍 */
 export interface ApplyhomeEndpoint {
   kind: ApplyhomeKind; // 청약홈 주택군
   detail: string; // 분양 상세 조회 오퍼레이션
   model: string; // 주택형 조회 오퍼레이션
+  /** 공공지원민간임대·임의공급은 모집공고일 필터가 YYYYMMDD 이다. */
+  compactDate?: boolean; // 모집공고일 필터를 YYYYMMDD 로 보낼지
 }
 
 /** 청약홈 분양정보 조회 서비스(ApplyhomeInfoDetailSvc) 의 상세/주택형 오퍼레이션 쌍 */
@@ -19,7 +21,8 @@ export const APPLYHOME_ENDPOINTS: ApplyhomeEndpoint[] = [
   { kind: "apt", detail: "getAPTLttotPblancDetail", model: "getAPTLttotPblancMdl" },
   { kind: "urbty", detail: "getUrbtyOfctlLttotPblancDetail", model: "getUrbtyOfctlLttotPblancMdl" },
   { kind: "remndr", detail: "getRemndrLttotPblancDetail", model: "getRemndrLttotPblancMdl" },
-  { kind: "pblPvtRent", detail: "getPblPvtRentLttotPblancDetail", model: "getPblPvtRentLttotPblancMdl" },
+  { kind: "pblPvtRent", detail: "getPblPvtRentLttotPblancDetail", model: "getPblPvtRentLttotPblancMdl", compactDate: true },
+  { kind: "opt", detail: "getOPTLttotPblancDetail", model: "getOPTLttotPblancMdl", compactDate: true },
 ];
 
 /** 매핑 시 공통 메타 */
@@ -100,7 +103,7 @@ export function mapApplyhomeDetail(item: Json, kind: ApplyhomeKind, ctx: Applyho
 
   const typeText = `${str(item, "HOUSE_SECD_NM") ?? ""} ${str(item, "HOUSE_DTL_SECD_NM") ?? ""}`;
   let housingType: HousingType = parseHousingType(typeText);
-  if (housingType === "other" && (kind === "apt" || kind === "remndr" || kind === "pblPvtRent")) housingType = "apartment";
+  if (housingType === "other" && (kind === "apt" || kind === "remndr" || kind === "pblPvtRent" || kind === "opt")) housingType = "apartment";
 
   const { start, end } = pickApplicationPeriod(item);
   const url = str(item, "PBLANC_URL", "HMPG_ADRES");

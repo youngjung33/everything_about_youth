@@ -1,5 +1,5 @@
 import type { IsoDate } from "@/common/domain/date";
-import type { HousingType, NoticeStatus, SupplyType } from "@/features/housing/domain/enums";
+import type { HousingType, NoticeStatus, SourceId, SupplyType } from "@/features/housing/domain/enums";
 import type { Notice } from "@/features/housing/domain/notice";
 import type { Sido } from "@/common/domain/region";
 
@@ -48,7 +48,23 @@ export interface NoticeRepository {
   findById(id: string): Promise<Notice | null>; // id로 단건 조회
   /** 여러 id 를 한 번에 조회한다. 없는 id 는 빠진다. */
   findByIds(ids: string[]): Promise<Notice[]>; // 여러 id 를 한 번에 조회한다
-  /** incoming 과 병합키 또는 소스 외부ID가 같은 기존 공고들을 반환한다. */
-  findExistingFor(incoming: Notice[]): Promise<Notice[]>; // incoming 과 병합키 또는 소스 외부ID가 같은 기존 공고들을 반환한다
+  /** incoming 과 병합키·소스 외부ID·같은 블록 마감이 같은 기존 공고들을 반환한다. */
+  findExistingFor(incoming: Notice[]): Promise<Notice[]>; // incoming 과 병합키·소스 외부ID·같은 블록 마감이 같은 기존 공고들을 반환한다
   upsertMany(notices: Notice[]): Promise<UpsertResult>; // 대량 upsert
+  /** 병합으로 흡수된 중복 공고를 지운다. */
+  deleteByIds?(ids: string[]): Promise<void>; // 병합으로 흡수된 중복 공고를 지운다
+  /** 이번 수집에 없는 게시판 공고 중 마감일이 비어 있는 건을 종료로 닫는다. */
+  closeUndatedMissing?(source: SourceId, keepExternalIds: readonly string[], today: IsoDate): Promise<number>; // 이번 수집에 없는 게시판 공고 중 마감일이 비어 있는 건을 종료로 닫는다
+  /** 저장된 LH 원본 지역명으로 비어 있는 공고 지역을 채운다. */
+  backfillLhRegions?(): Promise<number>; // 저장된 LH 원본 지역명으로 비어 있는 공고 지역을 채운다
+  /** 같은 제목의 새 공고가 수집됐는데 이전 외부 ID 가 빠진 건을 어제 마감으로 닫는다. */
+  closeSupersededMissing?(source: SourceId, keepExternalIds: readonly string[], today: IsoDate): Promise<number>; // 같은 제목의 새 공고가 수집됐는데 이전 외부 ID 가 빠진 건을 어제 마감으로 닫는다
+  /** 아직 접수·예정으로 보이는 LH 공고의 상세 주소를 반환한다. */
+  listLhStatusTargets?(today: IsoDate): Promise<Array<{ id: string; urls: string[] }>>; // 아직 접수·예정으로 보이는 LH 공고의 상세 주소
+  /** 마이홈만 있고 공식 원문 주소가 있는 열린 공고를 반환한다. */
+  listOfficialPeriodTargets?(today: IsoDate): Promise<Array<{ id: string; title: string; urls: string[] }>>; // 마이홈만 있고 공식 원문 주소가 있는 열린 공고
+  /** 공식 원문에서 읽은 접수 기간으로 날짜를 고친다. */
+  applyOfficialPeriod?(id: string, start: IsoDate | null, end: IsoDate | null): Promise<void>; // 공식 원문에서 읽은 접수 기간으로 날짜를 고친다
+  /** 지정한 공고를 어제 마감으로 닫는다. */
+  closeNoticeIds?(ids: readonly string[], today: IsoDate): Promise<number>; // 지정한 공고를 어제 마감으로 닫는다
 }

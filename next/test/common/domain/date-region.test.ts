@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseDateRange, parseIsoDate, todayInKst } from "@/common/domain/date";
-import { parseRegionFromAddress, parseSido, sidoFromCode } from "@/common/domain/region";
+import { parseRegionFromAddress, parseSido, parseSidos, sidoFromCode } from "@/common/domain/region";
 
 describe("date", () => {
   it("다양한 날짜 형식을 정규화한다", () => {
@@ -21,10 +21,19 @@ describe("date", () => {
 });
 
 describe("region", () => {
+  it("알 수 없는 지역명은 시도를 비운다", () => {
+    expect(parseSido("")).toBeNull();
+    expect(parseSido("없는지역")).toBeNull();
+    expect(parseSidos("전국")).toEqual([]);
+    expect(parseSidos(null)).toEqual([]);
+  });
+
   it("시도를 파싱한다", () => {
     expect(parseSido("서울특별시")).toBe("서울");
     expect(parseSido("경기도 수원시 영통구")).toBe("경기");
     expect(sidoFromCode("11110")).toBe("서울");
     expect(parseRegionFromAddress("충청남도 천안시 서북구 불당동")).toEqual({ sido: "충남", sigungu: "천안시" });
+    expect(parseSidos("전남광주통합특별시")).toEqual(["광주", "전남"]);
+    expect(parseSidos("경기도")).toEqual(["경기"]);
   });
 });

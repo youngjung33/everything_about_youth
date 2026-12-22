@@ -63,7 +63,7 @@ List<HousingAttachment> parseIhAttachments(String html) {
 List<HousingAttachment> parseGhAttachments(String html, String detailUrl) {
   final items = <HousingAttachment>[];
   final pattern = RegExp(
-    r'''href=["']([^"']*mode=download[^"']*)["'][^>]*>([\s\S]*?)</a>''',
+    r'''href=["']([^"']*(?:mode=download|selectFileDown\.do)[^"']*)["'][^>]*>([\s\S]*?)</a>''',
     caseSensitive: false,
   );
   for (final match in pattern.allMatches(html)) {

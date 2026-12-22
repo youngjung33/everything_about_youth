@@ -10,6 +10,7 @@ import {
   mapApplyhomeModels,
   type ApplyhomeEndpoint,
 } from "./applyhome-mapper";
+import { fetchApplyhomeHtmlDrafts } from "./applyhome-html";
 
 const BASE = "https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1";
 const PER_PAGE = 100;
@@ -19,6 +20,8 @@ const MAX_PAGES = 20;
 export interface ApplyhomeSourceOptions {
   serviceKey?: string; // 서비스 키
   getText?: (url: string) => Promise<string>; // 텍스트 조회
+  /** 공식 목록 HTML. API 가 비거나 당일 공고가 늦을 때 보강한다. */
+  getHtml?: (url: string) => Promise<string>; // 공식 목록 HTML 조회
   delayMs?: number; // 대기(ms)
   /** 모집공고일 조회 시작: 오늘로부터 며칠 전 */
   lookbackDays?: number; // 모집공고일 조회 시작: 오늘로부터 며칠 전
@@ -80,6 +83,23 @@ export class ApplyhomeSource implements NoticeSourcePort {
         drafts.push(draft);
       }
     }
+
+    if (this.options.getHtml) {
+      const seen = new Set(drafts.map((draft) => draft.sources[0]?.externalId).filter(Boolean));
+      const extras = await fetchApplyhomeHtmlDrafts({
+        getHtml: this.options.getHtml,
+        sinceIso,
+        fetchedAt: ctx.fetchedAt,
+        delayMs: delay,
+        onWarn: this.options.onWarn,
+      });
+      for (const extra of extras) {
+        const id = extra.sources[0]?.externalId;
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        drafts.push(extra);
+      }
+    }
     return drafts;
   }
 
@@ -96,7 +116,7 @@ export class ApplyhomeSource implements NoticeSourcePort {
         serviceKey: key,
         page,
         perPage: PER_PAGE,
-        "cond[RCRIT_PBLANC_DE::GTE]": sinceIso,
+        "cond[RCRIT_PBLANC_DE::GTE]": endpoint.compactDate ? sinceIso.replaceAll("-", "") : sinceIso,
       });
       const body = parseDataGoKrBody(await getText(url));
       const items = findRecords(body, "data");

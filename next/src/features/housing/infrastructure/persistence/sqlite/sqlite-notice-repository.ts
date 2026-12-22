@@ -1,5 +1,7 @@
 import { and, asc, eq, exists, gte, inArray, isNull, lte, notExists, or, sql, type SQL } from "drizzle-orm";
-import { orderDateRange } from "@/common/domain/date";
+import { orderDateRange, type IsoDate } from "@/common/domain/date";
+import { parseSidos, type Sido } from "@/common/domain/region";
+import { isRecord, str } from "@/common/infrastructure/http/mapping";
 import { catalogStatusConds, deadlineOrderBy } from "@/common/infrastructure/persistence/sqlite/catalog-dates";
 import type {
   NoticeRepository,
@@ -8,8 +10,8 @@ import type {
   UpsertResult,
 } from "@/features/housing/application/ports/notice-repository";
 import type { HousingType, SourceId, SupplyType } from "@/features/housing/domain/enums";
+import { isSameNotice, normalizeOrganization, normalizeTitle } from "@/features/housing/domain/identity";
 import { summarizeUnits, type Complex, type Notice, type NoticeSourceRef } from "@/features/housing/domain/notice";
-import type { Sido } from "@/common/domain/region";
 import type { SqliteDb } from "@/common/infrastructure/persistence/sqlite/client";
 import { complexes, noticeHousingTypes, noticeRegions, noticeSources, notices, unitTypes } from "./schema";
 
@@ -163,7 +165,30 @@ export class SqliteNoticeRepository implements NoticeRepository {
         }
       }
     }
-    return this.hydrate([...ids]);
+    const ends = [...new Set(incoming.map((n) => n.applicationEnd).filter((end): end is string => Boolean(end)))];
+    for (const endsChunk of chunk(ends)) {
+      for (const r of this.db.select({ id: notices.id }).from(notices).where(inArray(notices.applicationEnd, endsChunk)).all()) {
+        ids.add(r.id);
+      }
+    }
+    const announcements = [...new Set(incoming.map((n) => n.announcementDate).filter((date): date is string => Boolean(date)))];
+    for (const datesChunk of chunk(announcements)) {
+      for (const r of this.db.select({ id: notices.id }).from(notices).where(inArray(notices.announcementDate, datesChunk)).all()) {
+        ids.add(r.id);
+      }
+    }
+    return this.hydrate([...ids]).filter((existing) => incoming.some((notice) => isSameNotice(existing, notice)));
+  }
+
+  /** 병합으로 남은 중복 공고를 지운다. */
+  async deleteByIds(ids: string[]): Promise<void> {
+    const unique = [...new Set(ids.filter(Boolean))];
+    if (unique.length === 0) return;
+    this.db.transaction((tx) => {
+      for (const idChunk of chunk(unique)) {
+        tx.delete(notices).where(inArray(notices.id, idChunk)).run();
+      }
+    });
   }
 
   // ---------------------------------------------------------------- hydrate
@@ -367,6 +392,206 @@ export class SqliteNoticeRepository implements NoticeRepository {
 
     return { inserted, updated };
   }
+
+  /** 이번 수집에 없는 게시판 공고 중 마감일이 비어 있는 건을 어제 날짜로 닫는다. */
+  async closeUndatedMissing(source: SourceId, keepExternalIds: readonly string[], today: IsoDate): Promise<number> {
+    const keep = new Set(keepExternalIds);
+    const rows = this.db
+      .select({
+        id: notices.id,
+        applicationEnd: notices.applicationEnd,
+        externalId: noticeSources.externalId,
+      })
+      .from(notices)
+      .innerJoin(noticeSources, eq(noticeSources.noticeId, notices.id))
+      .where(and(eq(noticeSources.source, source), isNull(notices.applicationEnd)))
+      .all();
+    const staleIds = [...new Set(rows.filter((row) => !keep.has(row.externalId)).map((row) => row.id))];
+    if (staleIds.length === 0) return 0;
+    const end = previousDay(today);
+    const nowIso = new Date().toISOString();
+    this.db.transaction((tx) => {
+      for (const id of staleIds) {
+        tx.update(notices).set({ applicationEnd: end, updatedAt: nowIso }).where(eq(notices.id, id)).run();
+      }
+    });
+    return staleIds.length;
+  }
+
+  /** 지역이 비어 있는 LH 공고에 저장된 CNP_CD_NM 을 표준 시·도로 채운다. */
+  async backfillLhRegions(): Promise<number> {
+    const rows = this.db
+      .select({
+        id: notices.id,
+        rawPayload: noticeSources.rawPayload,
+      })
+      .from(notices)
+      .innerJoin(noticeSources, eq(noticeSources.noticeId, notices.id))
+      .where(
+        and(
+          eq(noticeSources.source, "lh"),
+          notExists(this.db.select({ one: sql`1` }).from(noticeRegions).where(eq(noticeRegions.noticeId, notices.id))),
+        ),
+      )
+      .all();
+    const filled = new Map<string, Array<{ sido: string; sigungu: string }>>();
+    for (const row of rows) {
+      const raw = row.rawPayload ? safeParse(row.rawPayload) : null;
+      if (!isRecord(raw)) continue;
+      const sidos = parseSidos(str(raw, "CNP_CD_NM"));
+      if (sidos.length === 0) continue;
+      filled.set(
+        row.id,
+        sidos.map((sido) => ({ sido, sigungu: "" })),
+      );
+    }
+    if (filled.size === 0) return 0;
+    this.db.transaction((tx) => {
+      for (const [noticeId, regions] of filled) {
+        tx.insert(noticeRegions)
+          .values(regions.map((region) => ({ noticeId, sido: region.sido, sigungu: region.sigungu })))
+          .run();
+      }
+    });
+    return filled.size;
+  }
+
+  /** 이번 수집에 없고, 같은 제목의 새 공고가 있으면 이전 공고를 어제 마감으로 닫는다. */
+  async closeSupersededMissing(source: SourceId, keepExternalIds: readonly string[], today: IsoDate): Promise<number> {
+    const keep = new Set(keepExternalIds);
+    const rows = this.db
+      .select({
+        id: notices.id,
+        title: notices.title,
+        organization: notices.organization,
+        applicationEnd: notices.applicationEnd,
+        externalId: noticeSources.externalId,
+      })
+      .from(notices)
+      .innerJoin(noticeSources, eq(noticeSources.noticeId, notices.id))
+      .where(eq(noticeSources.source, source))
+      .all();
+    const keptTitles = new Set(
+      rows.filter((row) => keep.has(row.externalId)).map((row) => `${normalizeTitle(row.title)}|${normalizeOrganization(row.organization)}`),
+    );
+    const keptNoticeIds = new Set(rows.filter((row) => keep.has(row.externalId)).map((row) => row.id));
+    const staleIds = [
+      ...new Set(
+        rows
+          .filter((row) => !keep.has(row.externalId))
+          .filter((row) => !keptNoticeIds.has(row.id))
+          .filter((row) => !row.applicationEnd || row.applicationEnd >= today)
+          .filter((row) => keptTitles.has(`${normalizeTitle(row.title)}|${normalizeOrganization(row.organization)}`))
+          .map((row) => row.id),
+      ),
+    ];
+    if (staleIds.length === 0) return 0;
+    const end = previousDay(today);
+    const nowIso = new Date().toISOString();
+    this.db.transaction((tx) => {
+      for (const id of staleIds) {
+        tx.update(notices).set({ applicationEnd: end, updatedAt: nowIso }).where(eq(notices.id, id)).run();
+      }
+    });
+    return staleIds.length;
+  }
+
+  /** 아직 접수·예정으로 보이는 LH 상세 주소를 반환한다. 마이홈만 있는 LH 원문도 포함한다. */
+  async listLhStatusTargets(today: IsoDate): Promise<Array<{ id: string; urls: string[] }>> {
+    const rows = this.db
+      .select({
+        id: notices.id,
+        url: notices.url,
+        sourceUrl: noticeSources.url,
+      })
+      .from(notices)
+      .innerJoin(noticeSources, eq(noticeSources.noticeId, notices.id))
+      .where(or(isNull(notices.applicationEnd), gte(notices.applicationEnd, today)))
+      .all();
+    const byId = new Map<string, Set<string>>();
+    for (const row of rows) {
+      for (const url of [row.sourceUrl, row.url]) {
+        if (!url || !url.includes("apply.lh.or.kr")) continue;
+        const urls = byId.get(row.id) ?? new Set<string>();
+        urls.add(url);
+        byId.set(row.id, urls);
+      }
+    }
+    return [...byId.entries()].map(([id, urls]) => ({ id, urls: [...urls] }));
+  }
+
+  /** 마이홈 날짜를 공식 원문으로 보정할 열린 공고를 반환한다. */
+  async listOfficialPeriodTargets(today: IsoDate): Promise<Array<{ id: string; title: string; urls: string[] }>> {
+    const rows = this.db
+      .select({
+        id: notices.id,
+        title: notices.title,
+        url: notices.url,
+        source: noticeSources.source,
+        sourceUrl: noticeSources.url,
+        rawPayload: noticeSources.rawPayload,
+      })
+      .from(notices)
+      .innerJoin(noticeSources, eq(noticeSources.noticeId, notices.id))
+      .where(or(isNull(notices.applicationEnd), gte(notices.applicationEnd, today)))
+      .all();
+    const grouped = new Map<string, { title: string; urls: Set<string>; hasMyhome: boolean; hasLhUrl: boolean }>();
+    for (const row of rows) {
+      const current = grouped.get(row.id) ?? { title: row.title, urls: new Set<string>(), hasMyhome: false, hasLhUrl: false };
+      if (row.source === "myhome") current.hasMyhome = true;
+      for (const url of [row.url, row.sourceUrl, pcUrlFromRaw(row.rawPayload)]) {
+        if (!url) continue;
+        current.urls.add(url);
+        if (url.includes("apply.lh.or.kr")) current.hasLhUrl = true;
+      }
+      grouped.set(row.id, current);
+    }
+    return [...grouped.entries()]
+      .filter(([, value]) => value.hasMyhome && !value.hasLhUrl && value.urls.size > 0)
+      .map(([id, value]) => ({ id, title: value.title, urls: [...value.urls] }));
+  }
+
+  /** 공식 원문 접수 기간으로 저장된 날짜를 고친다. */
+  async applyOfficialPeriod(id: string, start: IsoDate | null, end: IsoDate | null): Promise<void> {
+    const ordered = orderDateRange(start, end);
+    this.db
+      .update(notices)
+      .set({
+        applicationStart: ordered.start,
+        applicationEnd: ordered.end,
+        updatedAt: new Date().toISOString(),
+      })
+      .where(eq(notices.id, id))
+      .run();
+  }
+
+  /** 지정한 공고를 어제 마감으로 닫는다. */
+  async closeNoticeIds(ids: readonly string[], today: IsoDate): Promise<number> {
+    const unique = [...new Set(ids.filter(Boolean))];
+    if (unique.length === 0) return 0;
+    const end = previousDay(today);
+    const nowIso = new Date().toISOString();
+    this.db.transaction((tx) => {
+      for (const id of unique) {
+        tx.update(notices).set({ applicationEnd: end, updatedAt: nowIso }).where(eq(notices.id, id)).run();
+      }
+    });
+    return unique.length;
+  }
+}
+
+function previousDay(date: IsoDate): IsoDate {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+function pcUrlFromRaw(rawPayload: string | null): string | null {
+  if (!rawPayload) return null;
+  const raw = safeParse(rawPayload);
+  const item = Array.isArray(raw) ? raw[0] : raw;
+  if (!isRecord(item)) return null;
+  return str(item, "pcUrl", "mobileUrl");
 }
 
 /** raw JSON 파싱 실패 시 원문 문자열을 반환 */

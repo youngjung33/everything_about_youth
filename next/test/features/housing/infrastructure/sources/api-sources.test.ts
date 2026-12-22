@@ -69,6 +69,11 @@ describe("LH", () => {
     expect(mapLhItem({ PAN_NM: "x" }, ctx)).toBeNull();
   });
 
+  it("전남광주통합특별시 지역을 비우면 실패한다", () => {
+    const d = mapLhItem({ ...item, CNP_CD_NM: "전남광주통합특별시", PAN_NM: "광주첨단 H-1BL 행복주택 예비입주자 모집" }, ctx)!;
+    expect(d.regions.map((r) => r.sido).sort()).toEqual(["광주", "전남"]);
+  });
+
   it("10년/50년 공공임대는 공공임대로 분류한다", () => {
     expect(mapLhItem({ ...item, AIS_TP_CD_NM: "공공임대", PAN_NM: "음성금왕1 50년공공임대주택 예비입주자 모집" }, ctx)!.supplyType).toBe(
       "public_rental",
@@ -112,7 +117,7 @@ describe("LH", () => {
     const drafts = await source.fetchNotices({ fetchedAt: FETCHED_AT });
     expect(drafts).toHaveLength(102);
     expect(new URL(urls[0]!).searchParams.get("serviceKey")).toBe("k+");
-    expect(new URL(urls[0]!).searchParams.get("PAN_NT_ST_DT")).toBe("2026.06.14");
+    expect(new URL(urls[0]!).searchParams.get("PAN_NT_ST_DT")).toBe("2025.10.12");
   });
 
   it("서비스키가 없으면 사용 불가", () => {
@@ -492,6 +497,22 @@ describe("마이홈", () => {
 });
 
 describe("청약홈", () => {
+  it("임의공급 오퍼레이션을 빼먹으면 실패한다", async () => {
+    const calls: string[] = [];
+    const source = new ApplyhomeSource({
+      serviceKey: "key",
+      delayMs: 0,
+      getText: async (url) => {
+        calls.push(url);
+        return JSON.stringify({ data: [] });
+      },
+    });
+    await source.fetchNotices({ fetchedAt: "2026-10-13T00:00:00.000Z" });
+    expect(calls.some((url) => url.includes("getOPTLttotPblancDetail"))).toBe(true);
+    expect(calls.some((url) => url.includes("getOPTLttotPblancDetail") && url.includes("20260715"))).toBe(true);
+    expect(calls.some((url) => url.includes("getPblPvtRentLttotPblancDetail") && url.includes("20260715"))).toBe(true);
+  });
+
   const apt = {
     HOUSE_MANAGE_NO: "2026000090",
     PBLANC_NO: "2026000090",
@@ -562,6 +583,30 @@ describe("청약홈", () => {
     const rent = mapApplyhomeDetail({ ...apt, HOUSE_SECD_NM: "민간임대", HOUSE_DTL_SECD_NM: "" }, "urbty", { fetchedAt: FETCHED_AT })!;
     expect(rent.supplyType).toBe("private_rental");
     expect(mapApplyhomeDetail(apt, "pblPvtRent", { fetchedAt: FETCHED_AT })!.supplyType).toBe("public_support_rental");
+    const optional = mapApplyhomeDetail(
+      {
+        HOUSE_MANAGE_NO: "2026910999",
+        PBLANC_NO: "2026910999",
+        HOUSE_NM: "고촌센트럴자이(15차)",
+        SUBSCRPT_AREA_CODE_NM: "경기",
+        HSSPLY_ADRES: "경기도 김포시 고촌읍",
+        RCRIT_PBLANC_DE: "20261221",
+        SUBSCRPT_RCEPT_BGNDE: "20261223",
+        SUBSCRPT_RCEPT_ENDDE: "20261223",
+        TOT_SUPLY_HSHLDCO: "3",
+        BSNS_MBY_NM: "(주)일레븐건설",
+      },
+      "opt",
+      { fetchedAt: FETCHED_AT },
+    )!;
+    expect(optional).toMatchObject({
+      title: "고촌센트럴자이(15차)",
+      applicationStart: "2026-12-23",
+      applicationEnd: "2026-12-23",
+      announcementDate: "2026-12-21",
+      regions: [{ sido: "경기", sigungu: "김포시" }],
+    });
+    expect(optional.sources[0]!.externalId).toBe("opt:2026910999:2026910999");
   });
 
   it("주택형 정보를 세대유형(원 단위)으로 변환", () => {

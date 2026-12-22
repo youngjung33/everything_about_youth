@@ -1,4 +1,4 @@
-import { httpGetText, sleep } from "../http/http";
+import { httpGetBytes, httpGetText, sleep } from "../http/http";
 import { ALLOW_ALL, parseRobots, type RobotsPolicy } from "./robots";
 
 /** robots.txt 에 의해 크롤이 금지된 URL. */
@@ -10,7 +10,12 @@ export class RobotsDisallowedError extends Error {
 }
 
 /** 크롤러가 가져온 텍스트(HTML·JSON). */
-export type FetchText = (url: string) => Promise<string>;
+export type FetchText = ((url: string) => Promise<string>) & {
+  bytes?: FetchBytes; // 첨부 바이트 조회
+};
+
+/** 크롤러가 가져온 첨부 바이트. */
+export type FetchBytes = (url: string) => Promise<Uint8Array>;
 
 /** 크롤 fetcher 지연·User-Agent. */
 export interface CrawlFetcherOptions {
@@ -19,6 +24,8 @@ export interface CrawlFetcherOptions {
   delayMs: number; // 같은 호스트에 대한 요청 간 최소 간격(ms)
   /** 테스트용 저수준 GET 대체 */
   rawGet?: (url: string, headers: Record<string, string>) => Promise<string>; // 테스트용 저수준 GET 대체
+  /** 테스트용 저수준 바이트 GET 대체 */
+  rawGetBytes?: (url: string, headers: Record<string, string>) => Promise<Uint8Array>; // 테스트용 저수준 바이트 GET 대체
   encoding?: string; // 문자 인코딩
   signal?: AbortSignal; // 중단 신호
   /**
@@ -37,14 +44,19 @@ export interface CrawlFetcherOptions {
  */
 export function createCrawlFetcher(options: CrawlFetcherOptions): FetchText {
   const cache = new Map<string, string>();
+  const byteCache = new Map<string, Uint8Array>();
   const robotsByOrigin = new Map<string, Promise<RobotsPolicy>>();
   const lastRequestAt = new Map<string, number>();
   const headers = { "User-Agent": options.userAgent, Accept: "text/html,application/xhtml+xml" };
+  const byteHeaders = { "User-Agent": options.userAgent, Accept: "*/*" };
 
   const rawGet =
     options.rawGet ??
     ((url: string, h: Record<string, string>) =>
       httpGetText(url, { headers: h, encoding: options.encoding, signal: options.signal, retries: 1 })); // httpGetText
+  const rawGetBytes =
+    options.rawGetBytes ??
+    ((url: string, h: Record<string, string>) => httpGetBytes(url, { headers: h, signal: options.signal, retries: 1 })); // httpGetBytes
 
   async function throttle(host: string): Promise<void> {
     const last = lastRequestAt.get(host) ?? 0;
@@ -71,10 +83,7 @@ export function createCrawlFetcher(options: CrawlFetcherOptions): FetchText {
     }
   }
 
-  return async (url: string) => {
-    const cached = cache.get(url);
-    if (cached !== undefined) return cached;
-
+  async function ensureAllowed(url: string): Promise<void> {
     const u = new URL(url);
     let policy = robotsByOrigin.get(u.origin);
     if (!policy) {
@@ -82,12 +91,26 @@ export function createCrawlFetcher(options: CrawlFetcherOptions): FetchText {
       robotsByOrigin.set(u.origin, policy);
     }
     if (!(await policy).isAllowed(`${u.pathname}${u.search}`)) throw new RobotsDisallowedError(url);
-
     await throttle(u.host);
+  }
+
+  const fetchText: FetchText = async (url: string) => {
+    const cached = cache.get(url);
+    if (cached !== undefined) return cached;
+    await ensureAllowed(url);
     const text = await rawGet(url, headers);
     cache.set(url, text);
     return text;
   };
+
+  fetchText.bytes = async (url: string) => {
+    const cached = byteCache.get(url);
+    if (cached !== undefined) return cached;
+    await ensureAllowed(url);
+    const bytes = await rawGetBytes(url, byteHeaders);
+    byteCache.set(url, bytes);
+    return bytes;
+  };
+
+  return fetchText;
 }
-
-

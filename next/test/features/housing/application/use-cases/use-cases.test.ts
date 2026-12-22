@@ -61,6 +61,9 @@ class FakeRepo implements NoticeRepository {
     }
     return { inserted, updated };
   }
+  async deleteByIds(ids: string[]) {
+    for (const id of ids) this.store.delete(id);
+  }
 }
 
 class FakeRuns implements SyncRunRepository {
@@ -107,6 +110,104 @@ describe("dedupeBatch", () => {
 });
 
 describe("SyncNoticesFromSource", () => {
+  it("마이홈만 수집해도 공식 접수기간 보정이 빠지면 실패한다", async () => {
+    const repo = new FakeRepo();
+    let refreshed = false;
+    const myhomeSource: NoticeSourcePort = {
+      id: "myhome",
+      label: "myhome",
+      checkAvailability: () => ({ available: true }),
+      fetchNotices: async () => [
+        draft({
+          title: "안양시 청년임대주택 모집공고",
+          organization: "안양도시공사",
+          applicationEnd: "2027-03-31",
+          sources: [{ source: "myhome", externalId: "21629", url: "https://auchome.auc.or.kr", raw: {}, fetchedAt: "" }],
+        }),
+      ],
+    };
+    await new SyncNoticesFromSource([myhomeSource], repo, new FakeRuns(), clock, silentLogger, async () => {
+      refreshed = true;
+    }).execute();
+    expect(refreshed).toBe(true);
+  });
+
+  it("공식 상세가 접수마감인데 목록에 접수로 남으면 실패한다", async () => {
+    const repo = new FakeRepo();
+    await new SyncNoticesFromSource(
+      [source("lh", [draft({ applicationEnd: "2026-10-20" })])],
+      repo,
+      new FakeRuns(),
+      clock,
+      silentLogger,
+      async () => {
+        const open = [...repo.store.values()][0]!;
+        repo.store.set(open.id, { ...open, applicationEnd: "2026-10-11" });
+      },
+    ).execute();
+    expect([...repo.store.values()][0]!.applicationEnd).toBe("2026-10-11");
+  });
+
+  it("공식 마감 LH 공고가 마이홈 병합 뒤에도 접수로 남으면 실패한다", async () => {
+    const repo = new FakeRepo();
+    const lh = draft({
+      title: "[경기남부] 집주인 임대주택 예비입주자 모집공고",
+      organization: "한국토지주택공사",
+      applicationStart: null,
+      applicationEnd: "2026-10-11",
+      announcementDate: "2026-10-01",
+    });
+    const myhome = draft({
+      title: "[경기남부] 집주인 임대주택 예비입주자 모집공고",
+      organization: "한국토지주택공사",
+      applicationStart: "2026-10-08",
+      applicationEnd: "2026-10-12",
+      announcementDate: "2026-10-01",
+      sources: [{ source: "myhome", externalId: "mh-1", url: null, raw: {}, fetchedAt: "" }],
+    });
+    const myhomeSource: NoticeSourcePort = {
+      id: "myhome",
+      label: "myhome",
+      checkAvailability: () => ({ available: true }),
+      fetchNotices: async () => [myhome],
+    };
+    await new SyncNoticesFromSource([source("lh", [lh]), myhomeSource], repo, new FakeRuns(), clock, silentLogger).execute();
+    expect(repo.store.size).toBe(1);
+    expect([...repo.store.values()][0]!.applicationEnd).toBe("2026-10-11");
+  });
+
+  it("같은 블록의 LH·청약홈 중복이 목록에 남으면 실패한다", async () => {
+    const repo = new FakeRepo();
+    const lh = draft({
+      title: "시흥거모 A-10블록 공공분양주택 입주자모집공고",
+      organization: "한국토지주택공사",
+      supplyType: "public_sale",
+      applicationStart: null,
+      applicationEnd: "2027-01-05",
+    });
+    const applyhome = draft({
+      title: "시흥거모지구 A-10블록 공공분양주택(본청약)",
+      organization: "한국토지주택공사 경기남부지역본부",
+      supplyType: "public_sale",
+      applicationStart: "2026-12-21",
+      applicationEnd: "2027-01-05",
+      sources: [{ source: "applyhome", externalId: "apt:a10", url: null, raw: {}, fetchedAt: "" }],
+    });
+    await new SyncNoticesFromSource([source("lh", [lh])], repo, new FakeRuns(), clock, silentLogger).execute();
+    expect(repo.store.size).toBe(1);
+    const applyhomeSource: NoticeSourcePort = {
+      id: "applyhome",
+      label: "applyhome",
+      checkAvailability: () => ({ available: true }),
+      fetchNotices: async () => [applyhome],
+    };
+    await new SyncNoticesFromSource([applyhomeSource], repo, new FakeRuns(), clock, silentLogger).execute();
+    expect(repo.store.size).toBe(1);
+    const only = [...repo.store.values()][0]!;
+    expect(only.applicationStart).toBe("2026-12-21");
+    expect(only.sources.map((s) => s.source).sort()).toEqual(["applyhome", "lh"]);
+  });
+
   it("수집/저장하고 실행 이력을 남긴다", async () => {
     const repo = new FakeRepo();
     const runs = new FakeRuns();

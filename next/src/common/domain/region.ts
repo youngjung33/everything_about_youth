@@ -79,19 +79,25 @@ export function sidoFromCode(code: string | null | undefined): Sido | null {
 
 /** "서울특별시", "경기도 수원시", "충청남도" 등에서 시도를 추출한다. */
 export function parseSido(text: string | null | undefined): Sido | null {
+  return parseSidos(text)[0] ?? null;
+}
+
+/** LH `전남광주통합특별시`처럼 여러 시·도에 걸친 지역명을 표준 시·도 목록으로 바꾼다. */
+export function parseSidos(text: string | null | undefined): Sido[] {
   const t = (text ?? "").trim();
-  if (!t) return null;
+  if (!t) return [];
+  if (/전남\s*광주\s*통합\s*특별시/.test(t)) return ["광주", "전남"];
   const head = t.split(/\s+/)[0] ?? "";
   for (const [sido, aliases] of SIDO_ALIASES) {
-    if (aliases.includes(head)) return sido;
+    if (aliases.includes(head)) return [sido];
   }
   // 주소 중간에 포함된 경우(앞 단어가 아닐 때)를 위한 보조 매칭: 긴 이름 우선
   for (const [sido, aliases] of SIDO_ALIASES) {
     for (const alias of [...aliases].sort((a, b) => b.length - a.length)) {
-      if (alias.length >= 3 && t.includes(alias)) return sido;
+      if (alias.length >= 3 && t.includes(alias)) return [sido];
     }
   }
-  return null;
+  return [];
 }
 
 /** 주소 전체 문자열에서 시도/시군구를 추출한다. */

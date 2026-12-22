@@ -18,8 +18,64 @@ import { shStrategy } from "@/features/housing/infrastructure/sources/crawlers/s
 const FETCHED_AT = "2026-10-12T03:00:00.000Z";
 
 describe("board text 추출", () => {
+  it("신청접수 라벨의 기간을 못 읽으면 실패한다", () => {
+    expect(extractApplicationPeriod("❍ 신청접수 : 2026. 10.07(수) ~ 10.08(목)")).toEqual({
+      start: "2026-10-07",
+      end: "2026-10-08",
+    });
+  });
+
+  it("HTML 엔티티가 남은 신청접수 기간을 못 읽으면 실패한다", () => {
+    expect(extractApplicationPeriod("❍ 신청접수 : 2026.&nbsp;10.07(수) ~ 10.08(목)")).toEqual({
+      start: "2026-10-07",
+      end: "2026-10-08",
+    });
+  });
+
+  it("토지 분양 제목은 모집 공고가 아니다", () => {
+    expect(isRecruitmentTitle("서울 토지 분양 입주자 모집 공고")).toBe(false);
+  });
+
+  it("당첨선 공개 제목은 모집 공고가 아니다", () => {
+    expect(isRecruitmentTitle("광교 A17블록 공공분양주택 일반공급 청약 당첨선 공개")).toBe(false);
+  });
+
+  it("분양가격 공개 제목은 모집 공고가 아니다", () => {
+    expect(isRecruitmentTitle("고덕강일 3단지 토지임대부 분양주택 평균 건물분양가격 공개")).toBe(false);
+  });
+
+  it("대출 출시 안내는 모집 공고가 아니다", () => {
+    expect(isRecruitmentTitle("뉴홈 전용 디딤돌대출(토지임대부 분양주택) 출시 안내")).toBe(false);
+  });
+
+  it("모집호수에 숫자가 없으면 세대수를 비운다", () => {
+    expect(extractHouseholds("모집호수: 총 호")).toBeNull();
+  });
+
+  it("접수처 운영기간에 날짜가 없으면 기간을 비운다", () => {
+    expect(extractApplicationPeriod("접수처 운영기간 안내 소재지 지도보기")).toEqual({ start: null, end: null });
+  });
+
+  it("한지붕 모집일정 뒤 입주가능일은 접수 마감으로 보지 않는다", () => {
+    const period = extractApplicationPeriod(
+      "Ⅰ. 모집일정 모집공고 ⇨ 서류접수 ⇨ 자격심사 ⇨ 주택개방 ⇨ 대상자발표 ⇨ 계약체결 26.12.14 26.12.14~ 26.12.15 26.12.16 ~ 개별안내 ※ 입주가능일 : 2027 년 02 월 10 일",
+    );
+    expect(period.end).not.toBe("2027-02-10");
+  });
+
+  it("동호수 호 공급대상은 세대수로 보지 않는다", () => {
+    expect(extractHouseholds("공급주택 : 대명파크힐 501 호 공급대상 방개수 면적")).not.toBe(501);
+  });
+
   it("시작이 끝보다 뒤인 접수기간은 날짜를 바꾼다", () => {
     expect(extractApplicationPeriod("접수기간 : 2026.11.30 ~ 2025.12.04")).toEqual({ start: "2025-12-04", end: "2026-11-30" });
+  });
+
+  it("접수처 운영기간에서 시작과 마감을 읽는다", () => {
+    expect(extractApplicationPeriod("접수처 운영기간 2026.11.13~2026.12.10 안내사항")).toEqual({
+      start: "2026-11-13",
+      end: "2026-12-10",
+    });
   });
 
   it("접수기간(전체 날짜 / 연도 생략 / 단일일)", () => {
@@ -32,6 +88,7 @@ describe("board text 추출", () => {
     expect(extractAnnouncementDate("■ 모집공고일 : 2026.10.12.(월)")).toBe("2026-10-12");
     expect(extractHouseholds("■ 공급호수 : 1,234세대")).toBe(1234);
     expect(extractHouseholds("■ 공급호수 : 2세대")).toBe(2);
+    expect(extractHouseholds("모집호수: 총 2호")).toBe(2);
   });
   it("모집 공고만 통과시킨다", () => {
     expect(isRecruitmentTitle("은평구 홀몸어르신 은빛주택(수요자맞춤형) 잔여세대 모집 공고")).toBe(true);
@@ -41,6 +98,15 @@ describe("board text 추출", () => {
     expect(isRecruitmentTitle("장기안심주택 2027년 3월 재계약 대상자 입주자격 심사서류 제출 안내")).toBe(false);
     expect(isRecruitmentTitle("2026년 임대아파트 단지 내 상가 입점자 모집 공고(청학)")).toBe(false);
     expect(isRecruitmentTitle("2026년 3차 우리집(만석, 만석3) 예비자 동호수 추첨결과 발표")).toBe(false);
+    expect(isRecruitmentTitle("[토지임대부 사회주택] 옥류서원 입주자 모집 공고문")).toBe(true);
+  });
+
+  it("한지붕 서류접수에서 시작과 마감을 읽는다", () => {
+    expect(
+      extractApplicationPeriod(
+        "Ⅰ. 모집일정 모집공고 ⇨ 서류접수 ⇨ 자격심사 ⇨ 주택개방 ⇨ 대상자발표 ⇨ 계약체결 26.12.14 26.12.14~ 26.12.15 26.12.16 ~ 개별안내 ※ 입주가능일 : 2027 년 02 월 10 일",
+      ),
+    ).toEqual({ start: "2026-12-14", end: "2026-12-15" });
   });
   it("시군구 추정은 긴 이름 우선", () => {
     expect(guessSigungu("동대문구 청년주택 모집", SEOUL_GU)).toBe("동대문구");
@@ -125,6 +191,22 @@ describe("SH 크롤러", () => {
     // 서류안내 글과 오래된 글의 상세 페이지는 요청하지 않는다
     expect(requested.filter((u) => u.includes("view.do"))).toHaveLength(1);
   });
+
+  it("본문에 기간이 없으면 첨부 PDF 기간을 읽는다", async () => {
+    const hex = ["FEFF", ..."접수기간 : 2026. 12. 14. ~ 2026. 12. 15.".split("").map((ch) => ch.charCodeAt(0).toString(16).padStart(4, "0").toUpperCase())].join("");
+    const stream = `BT /F1 12 Tf 10 700 Td <${hex}> Tj ET`;
+    const pdf = new TextEncoder().encode(`%PDF-1.4\n1 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n%%EOF\n`);
+    const list = shListHtml([{ seq: "314674", title: "특화형 매입임대주택 입주자 모집 공고", date: "2026-12-14" }]);
+    const detail = `<html><body><table><tr><td>등록일 : 2026-12-14 모집 안내</td></tr></table>
+      <script>initParam.downList = [{"brdId":"GS0401","seq":"314674","fileSeq":"1","oriFileNm":"모집공고.pdf","fileTp":"A"}];</script></body></html>`;
+    const source = new BoardCrawlerSource(shStrategy, {
+      fetchText: async (url) => (url.includes("list.do") ? (url.includes("page=1") && url.includes("multi_itm_seq=2") ? list : shListHtml([])) : detail),
+      fetchBytes: async () => pdf,
+    });
+    const drafts = await source.fetchNotices({ fetchedAt: "2026-12-22T03:00:00.000Z" });
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]).toMatchObject({ applicationStart: "2026-12-14", applicationEnd: "2026-12-15" });
+  });
 });
 
 // ---- iH 실제 마크업 구조 축약
@@ -163,47 +245,71 @@ describe("iH 크롤러", () => {
   });
 });
 
-// ---- GH 실제 마크업 구조(2026-10 관찰)를 축약한 fixture
-const ghRow = (no: string, category: string, title: string, date: string) => `
-<tr class=""><td class="number">1</td><td class="category"> ${category} </td>
-<td class="title"><div class="b-title-box"><a href="?mode=view&amp;articleNo=${no}&amp;article.offset=0&amp;articleLimit=10" title="${title} 자세히 보기"> ${title} </a></div></td>
-<td class="department">부서</td><td class="date"> ${date} </td><td class="hit "> 10 </td><td class="attach"></td></tr>`;
+const ghApplyRow = (no: string, title: string, region: string, posted: string, end: string, status: string) => `
+<tr>
+  <td>1</td><td>행복주택</td>
+  <td><a href="#a" data-pbancNo="${no}" data-pbancKndCd="01">${title}</a></td>
+  <td>${region}</td><td></td><td>${posted}</td><td>${end}</td><td>${status}</td><td></td><td>10</td>
+</tr>`;
 
-const ghListHtml = `<table class="board-list-table"><thead><tr><th>번호</th></tr></thead><tbody>
-${ghRow("65267", "산업단지", "평택 포승(BIX)일반산업단지 산업용지 매각 공고", "26.10.08")}
-${ghRow("65250", "택지", "경기고양 방송영상밸리 주상복합용지 공급공고", "26.09.30")}
-${ghRow("65166", "상가", "다산지금A5 경기행복주택 임대상가 임차인 모집 안내", "26.10.05")}
-${ghRow("65301", "주택", "다산 경기행복주택 입주자 모집공고", "26.10.06")}
-${ghRow("65152", "주택", "다산 센트럴파크6단지 영구임대주택 예비입주자 발표", "26.10.01")}
-${ghRow("65038", "기타", "2026년 기존주택 전세임대 입주자 상시모집 공고", "26.10.02")}
+const ghListHtml = `<table class="board_tbl"><tbody>
+${ghApplyRow("301", "다산 경기행복주택 입주자 모집공고", "남양주시", "2026-10-06", "2026-10-21", "접수중")}
+${ghApplyRow("152", "다산 센트럴파크6단지 영구임대주택 예비입주자 발표", "남양주시", "2026-10-01", "2026-10-10", "접수마감")}
+${ghApplyRow("038", "2026년 기존주택 전세임대 입주자 상시모집 공고", "경기도", "2026-10-02", "-", "-")}
 </tbody></table>`;
 
 const ghDetailHtml = `<html><body><script>var a=1;</script><div>메뉴</div>
-<div class="sub-page-cont-wrap board-view sale_rental_announcement"><h4>[주택] 다산 경기행복주택 입주자 모집공고</h4>
-작성부서 : 주거복지부 작성일 : 26.10.06 조회수 : 12
-■ 모집공고일 : 2026.10.06.(화)
-■ 접수기간 : 2026.10.19.(월) ~ 2026.10.21.(수)
-■ 신청자격 : 무주택 미혼 청년(만 19세~39세)으로서 소득·자산 기준을 충족하는 자</div>
-<div>이전글 다음글</div></body></html>`;
+<div>다산 경기행복주택 입주자 모집공고
+공고상태 접수중 유형 행복주택 공고일 2026.10.06
+온라인접수기간 : 2026.10.19 10:00 ~ 2026.10.21 16:00
+신청자격 : 무주택 미혼 청년(만 19세~39세)으로서 소득·자산 기준을 충족하는 자</div>
+</body></html>`;
 
 describe("GH 크롤러", () => {
   it("날짜(YY.MM.DD)를 정규화한다", () => {
     expect(parseGhDate(" 26.10.08 ")).toBe("2026-10-08");
     expect(parseGhDate("26.1.5")).toBe("2026-01-05");
-    expect(parseGhDate("2026-10-08")).toBeNull();
+    expect(parseGhDate("2026-10-08")).toBe("2026-10-08");
   });
 
-  it("목록 파싱: 산업단지/택지/상가 구분은 제외하고 주택 관련만 추출", () => {
-    const rows = ghStrategy.parseList(ghListHtml, "https://www.gh.or.kr/gh/announcement-of-salerental001.do");
-    expect(rows.map((r) => r.externalId)).toEqual(["65301", "65152", "65038"]);
+  it("공고 번호가 없는 청약 목록은 비운다", () => {
+    expect(ghStrategy.parseList("<table class='board_tbl'><tbody><tr><td>1</td></tr></tbody></table>", "https://apply.gh.or.kr/sb/sr/sr7150/selectPbancRentHouseList.do?pageIndex=1")).toEqual([]);
+  });
+
+  it("칸이 닫히지 않은 청약 목록도 마감일과 상태를 읽는다", () => {
+    const html = `<table class="board_tbl"><tbody>
+<tr>
+  <td>1</td>
+  <td>장기전세</td>
+  <td><a href="#a" data-pbancNo="931" data-pbancKndCd="01">안산 장기전세주택 예비입주자 모집</a></td>
+  <td>안산시
+  <td></td>
+  <td>2026-12-11</td>
+  <td>2026-12-21
+  <td>접수마감
+  <td>확인</td>
+  <td>10</td>
+</tr>
+</tbody></table>`;
+    const rows = ghStrategy.parseList(html, "https://apply.gh.or.kr/sb/sr/sr7150/selectPbancRentHouseList.do?pageIndex=1");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ externalId: "sr7150-931", applicationEnd: "2026-12-21", closed: true, postedDate: "2026-12-11" });
+  });
+
+  it("목록 파싱: 청약 목록의 공고만 추출", () => {
+    const rows = ghStrategy.parseList(ghListHtml, "https://apply.gh.or.kr/sb/sr/sr7150/selectPbancRentHouseList.do?pageIndex=1");
+    expect(rows.map((r) => r.externalId)).toEqual(["sr7150-301", "sr7150-152", "sr7150-038"]);
     expect(rows[0]).toMatchObject({
       postedDate: "2026-10-06",
-      detailUrl: "https://www.gh.or.kr/gh/announcement-of-salerental001.do?mode=view&articleNo=65301",
+      applicationEnd: "2026-10-21",
+      closed: false,
+      sigungu: "남양주시",
+      detailUrl: "https://apply.gh.or.kr/sb/sr/sr7150/selectPbancDetailView.do?pbancKndCd=01&pbancNo=301",
     });
   });
 
-  it("목록 페이지네이션은 article.offset 으로 이동한다", () => {
-    expect(ghStrategy.lists[0]!.url(3)).toContain("article.offset=20");
+  it("목록 페이지네이션은 pageIndex 로 이동한다", () => {
+    expect(ghStrategy.lists[0]!.url(3)).toContain("pageIndex=3");
   });
 
   it("시군 추정: 지구 별칭, 긴 이름 우선", () => {
@@ -213,13 +319,68 @@ describe("GH 크롤러", () => {
     expect(guessGhSigungu("전세임대 상시모집")).toBeNull();
   });
 
-  it("공고 초안 생성: 결과 발표 글은 제외, 모집 공고만 수집", async () => {
+  it("목록 마감일이 없고 본문 운영기간도 없으면 기간을 비운다", async () => {
+    const undated = `<table class="board_tbl"><tbody>
+${ghApplyRow("852", "경기도형 창업특화주택 입주자 추가 모집 공고", "경기도", "2026-11-13", "-", "-")}
+</tbody></table>`;
     const source = new BoardCrawlerSource(ghStrategy, {
-      fetchText: async (url) => (url.includes("mode=list") ? (url.includes("offset=0") ? ghListHtml : "<table class='board-list-table'><tbody></tbody></table>") : ghDetailHtml),
+      fetchText: async (url) =>
+        url.includes("selectPbancRentHouseList")
+          ? url.includes("sr7155") && url.includes("pageIndex=1")
+            ? undated
+            : "<table class='board_tbl'><tbody></tbody></table>"
+          : "<html><body>접수처 운영기간 안내</body></html>",
+    });
+    const drafts = await source.fetchNotices({ fetchedAt: "2026-12-22T03:00:00.000Z" });
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]!.applicationEnd).toBeNull();
+  });
+
+  it("접수마감이고 마감일이 남아 있으면 어제 마감으로 본다", async () => {
+    const closedList = `<table class="board_tbl"><tbody>
+${ghApplyRow("931", "안산 장기전세주택 예비입주자 모집", "안산시", "2026-10-06", "2026-10-20", "접수마감")}
+</tbody></table>`;
+    const source = new BoardCrawlerSource(ghStrategy, {
+      fetchText: async (url) =>
+        url.includes("selectPbancRentHouseList")
+          ? url.includes("sr7150") && url.includes("pageIndex=1")
+            ? closedList
+            : "<table class='board_tbl'><tbody></tbody></table>"
+          : "<html><body>온라인접수기간 : 2026.10.12 10:00 ~ 2026.10.20 16:00</body></html>",
     });
     const drafts = await source.fetchNotices({ fetchedAt: FETCHED_AT });
-    expect(drafts.map((d) => d.sources[0]!.externalId).sort()).toEqual(["65038", "65301"]);
-    const happy = drafts.find((d) => d.sources[0]!.externalId === "65301")!;
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]!.applicationEnd).toBe("2026-10-11");
+  });
+
+  it("목록 마감일이 없으면 상세 접수처 운영기간을 읽는다", async () => {
+    const undated = `<table class="board_tbl"><tbody>
+${ghApplyRow("852", "경기도형 창업특화주택 입주자 추가 모집 공고", "경기도", "2026-11-13", "-", "-")}
+</tbody></table>`;
+    const source = new BoardCrawlerSource(ghStrategy, {
+      fetchText: async (url) =>
+        url.includes("selectPbancRentHouseList")
+          ? url.includes("sr7155") && url.includes("pageIndex=1")
+            ? undated
+            : "<table class='board_tbl'><tbody></tbody></table>"
+          : "<html><body>접수처 운영기간 2026.11.13~2026.12.10 안내사항</body></html>",
+    });
+    const drafts = await source.fetchNotices({ fetchedAt: "2026-12-22T03:00:00.000Z" });
+    expect(drafts[0]).toMatchObject({ applicationStart: "2026-11-13", applicationEnd: "2026-12-10" });
+  });
+
+  it("공고 초안 생성: 결과 발표 글은 제외, 모집 공고만 수집", async () => {
+    const source = new BoardCrawlerSource(ghStrategy, {
+      fetchText: async (url) =>
+        url.includes("selectPbancRentHouseList")
+          ? url.includes("pageIndex=1") && url.includes("sr7150")
+            ? ghListHtml
+            : "<table class='board_tbl'><tbody></tbody></table>"
+          : ghDetailHtml,
+    });
+    const drafts = await source.fetchNotices({ fetchedAt: FETCHED_AT });
+    expect(drafts.map((d) => d.sources[0]!.externalId).sort()).toEqual(["sr7150-038", "sr7150-301"]);
+    const happy = drafts.find((d) => d.sources[0]!.externalId === "sr7150-301")!;
     expect(happy).toMatchObject({
       organization: "경기주택도시공사",
       supplyType: "happy_housing",

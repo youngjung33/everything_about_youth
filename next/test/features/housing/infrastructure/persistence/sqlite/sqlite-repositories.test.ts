@@ -56,6 +56,219 @@ describe("SqliteNoticeRepository", () => {
     expect(await repo.findByIds([])).toEqual([]);
   });
 
+  it("공고일이 같은데 마감만 다른 정정 공고를 findExistingFor 가 못 찾으면 실패한다", async () => {
+    const closed = make({
+      title: "[정정공고]2026 하남시 장기전세 예비입주자 모집공고",
+      organization: "한국토지주택공사",
+      announcementDate: "2026-12-10",
+      applicationStart: null,
+      applicationEnd: "2026-12-21",
+      sources: [{ source: "lh", externalId: "1224", url: null, raw: {}, fetchedAt: "2026-10-12T00:00:00Z" }],
+    });
+    await repo.upsertMany([closed]);
+    const stale = make({
+      title: "[정정공고]2026 하남시 장기전세 예비입주자 모집공고",
+      organization: "한국토지주택공사",
+      announcementDate: "2026-12-10",
+      applicationStart: "2026-12-21",
+      applicationEnd: "2026-12-23",
+      sources: [{ source: "lh", externalId: "1192", url: null, raw: {}, fetchedAt: "2026-10-12T00:00:00Z" }],
+    });
+    expect((await repo.findExistingFor([stale])).map((x) => x.id)).toEqual([closed.id]);
+  });
+
+  it("블록이 다른 같은 마감 공고를 findExistingFor 가 찾으면 실패한다", async () => {
+    const lh = make({
+      title: "시흥거모 A-10블록 공공분양주택 입주자모집공고",
+      organization: "한국토지주택공사",
+      supplyType: "public_sale",
+      applicationStart: null,
+      applicationEnd: "2027-01-05",
+    });
+    await repo.upsertMany([lh]);
+    const other = make({
+      title: "시흥거모지구 A-6블록 공공분양주택(본청약)",
+      organization: "한국토지주택공사 경기남부지역본부",
+      supplyType: "public_sale",
+      applicationStart: "2026-12-21",
+      applicationEnd: "2027-01-05",
+      sources: [{ source: "applyhome", externalId: "apt:a6", url: null, raw: {}, fetchedAt: "2026-10-12T00:00:00Z" }],
+    });
+    expect(await repo.findExistingFor([other])).toEqual([]);
+  });
+
+  it("없는 id 를 지워도 다른 공고는 남긴다", async () => {
+    const kept = make({ title: "남을 공고" });
+    await repo.upsertMany([kept]);
+    await repo.deleteByIds!(["missing-id"]);
+    expect(await repo.findById(kept.id)).not.toBeNull();
+  });
+
+  it("저장된 LH 지역명이 전남광주인데 지역이 비면 실패한다", async () => {
+    const stale = make({
+      title: "광주전남혁신 빛가람LH1단지 잔여세대 일반매각 공고",
+      regions: [],
+      complexes: [],
+      sources: [
+        {
+          source: "lh",
+          externalId: "bitgaram-1",
+          url: null,
+          raw: { CNP_CD_NM: "전남광주통합특별시" },
+          fetchedAt: "2026-10-12T00:00:00Z",
+        },
+      ],
+    });
+    await repo.upsertMany([stale]);
+    expect(await repo.backfillLhRegions!()).toBe(1);
+    expect((await repo.findById(stale.id))!.regions.map((r) => r.sido).sort()).toEqual(["광주", "전남"]);
+  });
+
+  it("마이홈만 있는 LH 상세 주소가 공식상태 대상에서 빠지면 실패한다", async () => {
+    const stale = make({
+      title: "울산광역시 국민임대주택 예비입주자 정례모집 공고(2025.09.15.)",
+      applicationStart: "2025-09-29",
+      applicationEnd: "2029-10-01",
+      url: "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300018799",
+      sources: [
+        {
+          source: "myhome",
+          externalId: "18977",
+          url: "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300018799",
+          raw: {},
+          fetchedAt: "2026-10-12T00:00:00Z",
+        },
+      ],
+    });
+    await repo.upsertMany([stale]);
+    const targets = await repo.listLhStatusTargets!(TODAY);
+    expect(targets).toHaveLength(1);
+    expect(targets[0]!.urls).toContain(
+      "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300018799",
+    );
+  });
+
+  it("마이홈 지자체 공고가 공식기간 보정 대상에서 빠지면 실패한다", async () => {
+    const local = make({
+      title: "안양시 청년임대주택(행복주택) 예비입주자(우선공급) 모집공고(삼신6차,비산초교)",
+      organization: "안양도시공사",
+      applicationStart: "2026-11-30",
+      applicationEnd: "2027-03-31",
+      url: "https://auchome.auc.or.kr",
+      sources: [
+        {
+          source: "myhome",
+          externalId: "21629",
+          url: "https://auchome.auc.or.kr",
+          raw: { pcUrl: "https://www.myhome.go.kr/hws/portal/sch/selectRsdtRcritNtcDetailView.do?pblancId=21629" },
+          fetchedAt: "2026-10-12T00:00:00Z",
+        },
+      ],
+    });
+    await repo.upsertMany([local]);
+    const targets = await repo.listOfficialPeriodTargets!(TODAY);
+    expect(targets).toHaveLength(1);
+    expect(targets[0]!.urls).toEqual(
+      expect.arrayContaining([
+        "https://auchome.auc.or.kr",
+        "https://www.myhome.go.kr/hws/portal/sch/selectRsdtRcritNtcDetailView.do?pblancId=21629",
+      ]),
+    );
+  });
+
+  it("정정으로 상세가 여러 개인데 첫 URL만 돌려주면 실패한다", async () => {
+    const merged = make({
+      title: "[정정공고]대전대동2 1BL 공공분양 추가 입주자모집공고",
+      applicationEnd: "2027-11-30",
+      sources: [
+        { source: "lh", externalId: "old-pan", url: "https://apply.lh.or.kr/old", raw: {}, fetchedAt: "2026-10-12T00:00:00Z" },
+        { source: "lh", externalId: "new-pan", url: "https://apply.lh.or.kr/new", raw: {}, fetchedAt: "2026-10-12T00:00:00Z" },
+      ],
+    });
+    await repo.upsertMany([merged]);
+    const targets = await repo.listLhStatusTargets!(TODAY);
+    expect(targets).toHaveLength(1);
+    expect(targets[0]!.urls.sort()).toEqual(["https://apply.lh.or.kr/new", "https://apply.lh.or.kr/old"]);
+  });
+
+  it("정정으로 합쳐진 공고를 이전 PAN 이 빠졌다고 닫으면 실패한다", async () => {
+    const merged = make({
+      title: "[정정공고]대전대동2 1BL 공공분양 추가 입주자모집공고",
+      applicationStart: null,
+      applicationEnd: "2027-11-30",
+      sources: [
+        { source: "lh", externalId: "old-pan", url: null, raw: { PAN_SS: "공고중" }, fetchedAt: "2026-10-12T00:00:00Z" },
+        { source: "lh", externalId: "new-pan", url: null, raw: { PAN_SS: "공고중" }, fetchedAt: "2026-10-12T00:00:00Z" },
+      ],
+    });
+    await repo.upsertMany([merged]);
+    expect(await repo.closeSupersededMissing!("lh", ["new-pan"], TODAY)).toBe(0);
+    expect((await repo.findById(merged.id))!.applicationEnd).toBe("2027-11-30");
+  });
+
+  it("같은 제목의 새 LH 공고가 없으면 빠진 이전 공고를 닫지 않는다", async () => {
+    const open = make({
+      title: "삼척도계 국민임대 상시모집",
+      applicationEnd: "2027-01-29",
+      sources: [{ source: "lh", externalId: "keep-open", url: null, raw: {}, fetchedAt: "2026-10-12T00:00:00Z" }],
+    });
+    await repo.upsertMany([open]);
+    expect(await repo.closeSupersededMissing!("lh", ["other-id"], TODAY)).toBe(0);
+    expect((await repo.findById(open.id))!.applicationEnd).toBe("2027-01-29");
+  });
+
+  it("수집에서 빠진 날짜 없는 게시판 공고가 없으면 닫지 않는다", async () => {
+    const kept = make({
+      title: "청년안심주택 모집",
+      organization: "서울주택도시공사",
+      applicationStart: null,
+      applicationEnd: null,
+      sources: [{ source: "sh", externalId: "keep-1", url: null, raw: {}, fetchedAt: "2026-10-12T00:00:00Z" }],
+    });
+    await repo.upsertMany([kept]);
+    expect(await repo.closeUndatedMissing!("sh", ["keep-1"], TODAY)).toBe(0);
+    expect((await repo.findById(kept.id))!.applicationEnd).toBeNull();
+  });
+
+  it("수집에서 빠진 날짜 없는 게시판 공고는 어제 마감으로 닫는다", async () => {
+    const stale = make({
+      title: "한지붕 입주자 모집 공고",
+      organization: "서울주택도시공사",
+      applicationStart: null,
+      applicationEnd: null,
+      sources: [{ source: "sh", externalId: "old-1", url: null, raw: {}, fetchedAt: "2026-10-12T00:00:00Z" }],
+    });
+    await repo.upsertMany([stale]);
+    expect(await repo.closeUndatedMissing!("sh", ["keep-1"], TODAY)).toBe(1);
+    expect((await repo.findById(stale.id))!.applicationEnd).toBe("2026-10-11");
+  });
+
+  it("날짜가 있는 빠진 공고는 마감일을 바꾸지 않는다", async () => {
+    const dated = make({
+      title: "동작구 청년 매입임대 모집",
+      organization: "서울주택도시공사",
+      applicationStart: "2026-10-01",
+      applicationEnd: "2026-10-20",
+      sources: [{ source: "sh", externalId: "dated-1", url: null, raw: {}, fetchedAt: "2026-10-12T00:00:00Z" }],
+    });
+    await repo.upsertMany([dated]);
+    expect(await repo.closeUndatedMissing!("sh", ["keep-1"], TODAY)).toBe(0);
+    expect((await repo.findById(dated.id))!.applicationEnd).toBe("2026-10-20");
+  });
+
+  it("다른 소스의 날짜 없는 공고는 닫지 않는다", async () => {
+    const ih = make({
+      title: "iH 청년 매입임대 모집",
+      organization: "인천도시공사",
+      applicationStart: null,
+      applicationEnd: null,
+      sources: [{ source: "ih", externalId: "ih-1", url: null, raw: {}, fetchedAt: "2026-10-12T00:00:00Z" }],
+    });
+    await repo.upsertMany([ih]);
+    expect(await repo.closeUndatedMissing!("sh", [], TODAY)).toBe(0);
+    expect((await repo.findById(ih.id))!.applicationEnd).toBeNull();
+  });
+
   it("findByIds 는 없는 id 를 건너뛴다", async () => {
     const n = make();
     await repo.upsertMany([n]);
@@ -195,6 +408,54 @@ describe("SqliteNoticeRepository", () => {
     const bySource = await repo.findExistingFor([{ ...make(), mergeKey: "zzz", sources: n.sources }]);
     expect(bySource.map((x) => x.id)).toEqual([n.id]);
     expect(await repo.findExistingFor([{ ...make(), mergeKey: "none" }])).toEqual([]);
+  });
+
+  it("findExistingFor 는 같은 블록·마감의 LH·청약홈 공고를 찾는다", async () => {
+    const lh = make({
+      title: "시흥거모 A-10블록 공공분양주택 입주자모집공고",
+      organization: "한국토지주택공사",
+      supplyType: "public_sale",
+      applicationStart: null,
+      applicationEnd: "2027-01-05",
+    });
+    await repo.upsertMany([lh]);
+    const applyhome = make({
+      title: "시흥거모지구 A-10블록 공공분양주택(본청약)",
+      organization: "한국토지주택공사 경기남부지역본부",
+      supplyType: "public_sale",
+      applicationStart: "2026-12-21",
+      applicationEnd: "2027-01-05",
+      sources: [{ source: "applyhome", externalId: "apt:a10", url: null, raw: {}, fetchedAt: "2026-10-12T00:00:00Z" }],
+    });
+    expect((await repo.findExistingFor([applyhome])).map((x) => x.id)).toEqual([lh.id]);
+  });
+
+  it("deleteByIds 는 지정한 공고만 지운다", async () => {
+    const stale = make({ title: "중복 LH" });
+    const kept = make({ title: "유지 공고" });
+    await repo.upsertMany([stale, kept]);
+    await repo.deleteByIds!([stale.id]);
+    expect(await repo.findById(stale.id)).toBeNull();
+    expect(await repo.findById(kept.id)).not.toBeNull();
+  });
+
+  it("같은 제목의 새 LH 공고가 있으면 빠진 이전 공고를 어제 마감으로 닫는다", async () => {
+    const oldNotice = make({
+      title: "[정정공고]익산평화 공공분양주택 추가 입주자모집(5년 무이자할부)",
+      applicationStart: null,
+      applicationEnd: "2027-09-16",
+      sources: [{ source: "lh", externalId: "old-iksan", url: null, raw: {}, fetchedAt: "2026-10-12T00:00:00Z" }],
+    });
+    const current = make({
+      title: "[정정공고]익산평화 공공분양주택 추가 입주자모집(5년 무이자할부)",
+      applicationStart: null,
+      applicationEnd: "2026-12-07",
+      sources: [{ source: "lh", externalId: "new-iksan", url: null, raw: {}, fetchedAt: "2026-10-12T00:00:00Z" }],
+    });
+    await repo.upsertMany([oldNotice, current]);
+    expect(await repo.closeSupersededMissing!("lh", ["new-iksan"], TODAY)).toBe(1);
+    expect((await repo.findById(oldNotice.id))!.applicationEnd).toBe("2026-10-11");
+    expect((await repo.findById(current.id))!.applicationEnd).toBe("2026-12-07");
   });
 });
 

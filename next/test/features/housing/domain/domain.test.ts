@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { evaluateEligibility } from "@/features/housing/domain/eligibility/evaluate";
 import { parseHousingType, parseSupplyType } from "@/features/housing/domain/enums";
-import { buildMergeKey, createNotice, isSameNotice, mergeNotice, normalizeOrganization } from "@/features/housing/domain/identity";
+import { buildMergeKey, createNotice, housingBlockKey, isSameNotice, mergeNotice, normalizeOrganization } from "@/features/housing/domain/identity";
 import { getNoticeStatus, summarizeUnits, type NoticeDraft } from "@/features/housing/domain/notice";
 
 const baseDraft = (over: Partial<NoticeDraft> = {}): NoticeDraft => ({
@@ -68,6 +68,41 @@ describe("notice", () => {
 });
 
 describe("identity", () => {
+  it("블록이 다르거나 마감이 다른 LH·청약홈 공고를 같다고 보면 실패한다", () => {
+    const lh = createNotice(
+      baseDraft({
+        title: "시흥거모 A-10블록 공공분양주택 입주자모집공고",
+        organization: "한국토지주택공사",
+        supplyType: "public_sale",
+        applicationStart: null,
+        applicationEnd: "2027-01-05",
+      }),
+    );
+    const otherBlock = createNotice(
+      baseDraft({
+        title: "시흥거모지구 A-6블록 공공분양주택(본청약)",
+        organization: "한국토지주택공사 경기남부지역본부",
+        supplyType: "public_sale",
+        applicationStart: "2026-12-21",
+        applicationEnd: "2027-01-05",
+        sources: [{ source: "applyhome", externalId: "a6", url: null, raw: {}, fetchedAt: "" }],
+      }),
+    );
+    const otherEnd = createNotice(
+      baseDraft({
+        title: "시흥거모지구 A-10블록 공공분양주택(본청약)",
+        organization: "한국토지주택공사 경기남부지역본부",
+        supplyType: "public_sale",
+        applicationStart: "2026-11-02",
+        applicationEnd: "2026-11-17",
+        sources: [{ source: "applyhome", externalId: "old", url: null, raw: {}, fetchedAt: "" }],
+      }),
+    );
+    expect(housingBlockKey("행복주택 모집")).toBeNull();
+    expect(isSameNotice(lh, otherBlock)).toBe(false);
+    expect(isSameNotice(lh, otherEnd)).toBe(false);
+  });
+
   it("뒤바뀐 접수일로 mergeKey 가 바뀌면 실패한다", () => {
     const inverted = createNotice(baseDraft({ applicationStart: "2026-11-30", applicationEnd: "2025-12-04" }));
     const originalKey = createNotice(baseDraft({ applicationStart: "2026-11-30", applicationEnd: "2025-12-04" }));
@@ -92,6 +127,86 @@ describe("identity", () => {
     expect(notice.eligibilityText).toContain("공고일: 2026-02-19");
     expect(notice.eligibilityText).not.toContain("2026-10-23");
     expect(notice.eligibilityText).toContain("국민임대");
+  });
+
+  it("마이홈이 LH 공식 마감을 다시 열면 실패한다", () => {
+    const lh = createNotice(
+      baseDraft({
+        title: "[경기남부] 집주인 임대주택 예비입주자 모집공고",
+        applicationStart: null,
+        applicationEnd: "2026-12-21",
+        announcementDate: "2026-12-04",
+      }),
+    );
+    const myhome = createNotice(
+      baseDraft({
+        title: "[경기남부] 집주인 임대주택 예비입주자 모집공고",
+        applicationStart: "2026-12-16",
+        applicationEnd: "2026-12-22",
+        announcementDate: "2026-12-04",
+        sources: [{ source: "myhome", externalId: "m-house", url: null, raw: {}, fetchedAt: "" }],
+      }),
+    );
+    const merged = mergeNotice(lh, myhome);
+    expect(merged.applicationEnd).toBe("2026-12-21");
+    expect(merged.applicationStart).toBe("2026-12-16");
+  });
+
+  it("이전 회차가 마감돼도 정정 상세가 공고중이면 마감을 앞당기면 실패한다", () => {
+    const closedRound = createNotice(
+      baseDraft({
+        title: "[정정공고]대전대동2 1BL 공공분양 추가 입주자모집공고",
+        announcementDate: "2026-09-04",
+        applicationStart: null,
+        applicationEnd: "2026-12-21",
+        sources: [
+          {
+            source: "lh",
+            externalId: "0000061171",
+            url: null,
+            raw: { PAN_SS: "접수마감", CLSG_DT: "2027.09.04" },
+            fetchedAt: "",
+          },
+        ],
+      }),
+    );
+    const current = createNotice(
+      baseDraft({
+        title: "[정정공고]대전대동2 1BL 공공분양 추가 입주자모집공고",
+        announcementDate: "2026-09-04",
+        applicationStart: null,
+        applicationEnd: "2027-11-30",
+        sources: [
+          {
+            source: "lh",
+            externalId: "0000061234",
+            url: null,
+            raw: { PAN_SS: "공고중", CLSG_DT: "2027.11.30" },
+            fetchedAt: "",
+          },
+        ],
+      }),
+    );
+    expect(mergeNotice(closedRound, current).applicationEnd).toBe("2027-11-30");
+  });
+
+  it("공고일이 다른 같은 제목을 같은 공고로 보면 실패한다", () => {
+    const older = createNotice(
+      baseDraft({
+        title: "[정정공고]익산평화 공공분양주택 추가 입주자모집",
+        announcementDate: "2025-03-05",
+        applicationEnd: "2026-12-07",
+      }),
+    );
+    const newer = createNotice(
+      baseDraft({
+        title: "[정정공고]익산평화 공공분양주택 추가 입주자모집",
+        announcementDate: "2026-09-18",
+        applicationEnd: "2026-12-21",
+        sources: [{ source: "lh", externalId: "2", url: null, raw: {}, fetchedAt: "" }],
+      }),
+    );
+    expect(isSameNotice(older, newer)).toBe(false);
   });
 
   it("제목 공고일도 마감보다 늦으면 null 로 정규화한다", () => {
@@ -123,6 +238,54 @@ describe("identity", () => {
     const b = createNotice(baseDraft({ title: "다른 공고", sources: [{ source: "sh", externalId: "9", url: null, raw: {}, fetchedAt: "" }] }));
     expect(isSameNotice(a, b)).toBe(false);
   });
+  it("같은 블록·마감의 LH와 청약홈 공공분양은 같은 공고로 본다", () => {
+    const lh = createNotice(
+      baseDraft({
+        title: "[정정공고]수원당수 B-3블록 공공분양주택 입주자모집공고",
+        organization: "한국토지주택공사",
+        supplyType: "public_sale",
+        applicationStart: null,
+        applicationEnd: "2026-12-30",
+      }),
+    );
+    const applyhome = createNotice(
+      baseDraft({
+        title: "수원당수지구 B-3블록 공공분양주택",
+        organization: "한국토지주택공사 경기남부지역본부",
+        supplyType: "public_sale",
+        applicationStart: "2026-12-28",
+        applicationEnd: "2026-12-30",
+        sources: [{ source: "applyhome", externalId: "apt:1", url: null, raw: {}, fetchedAt: "" }],
+      }),
+    );
+    expect(housingBlockKey(lh.title)).toBe(housingBlockKey(applyhome.title));
+    expect(isSameNotice(lh, applyhome)).toBe(true);
+    const merged = mergeNotice(lh, applyhome);
+    expect(merged.applicationStart).toBe("2026-12-28");
+    expect(merged.sources.map((s) => s.source).sort()).toEqual(["applyhome", "lh"]);
+  });
+  it("같은 제목·공고일이면 마감이 달라도 같은 공고로 본다", () => {
+    const closed = createNotice(
+      baseDraft({
+        title: "[정정공고]2026 하남시 장기전세 예비입주자 모집공고",
+        announcementDate: "2026-12-10",
+        applicationStart: null,
+        applicationEnd: "2026-12-21",
+        sources: [{ source: "lh", externalId: "1224", url: null, raw: {}, fetchedAt: "" }],
+      }),
+    );
+    const staleOpen = createNotice(
+      baseDraft({
+        title: "[정정공고]2026 하남시 장기전세 예비입주자 모집공고",
+        announcementDate: "2026-12-10",
+        applicationStart: "2026-12-21",
+        applicationEnd: "2026-12-23",
+        sources: [{ source: "lh", externalId: "1192", url: null, raw: {}, fetchedAt: "" }],
+      }),
+    );
+    expect(isSameNotice(closed, staleOpen)).toBe(true);
+  });
+
   it("병합 시 소스를 합치고 기존 id를 유지한다", () => {
     const a = createNotice(baseDraft());
     const b = createNotice(

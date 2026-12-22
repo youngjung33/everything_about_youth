@@ -36,12 +36,50 @@ void main() {
     await expectLater(repo.getNotice('missing', profile: ApplicantProfile.empty), throwsA(isA<HousingNoticeNotFound>()));
   });
 
+  test('청약홈 목록에 접수기간이 없으면 공고로 넣으면 실패한다', () async {
+    const html = '''
+      <table><tbody>
+        <tr data-pbno="1" data-hmno="1" data-honm="기간없는집">
+          <td>서울</td><td>민영</td><td>분양주택</td><td>기간없는집</td><td>시행사</td><td>☎</td>
+          <td>2026-12-23</td><td></td><td>2027-01-12</td><td></td><td></td>
+        </tr>
+      </tbody></table>
+    ''';
+    final items = await HousingBoardFetch(
+      MemoryCatalogFetcher({
+        'https://www.applyhome.co.kr/ai/aia/selectAPTLttotPblancListView.do?pageIndex=1': html,
+      }),
+    ).load(today: '2026-12-23');
+    expect(items.any((item) => item.title.contains('기간없는집')), isFalse);
+  });
+
+  test('청약홈 공식 목록을 못 가져오면 다른 게시판 수집을 버리지 않는다', () async {
+    const html = '''
+      <a onclick="getDetailView('123')">청년안심주택 모집 NEW</a>
+    ''';
+    const detail = '접수기간 : 2026. 12. 01. ~ 2026. 12. 31. 신청자격 : 무주택';
+    final items = await HousingBoardFetch(
+      MemoryCatalogFetcher(
+        {
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=1&page=1': html,
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=2&page=1': html,
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=3&page=1': html,
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=1': detail,
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=2': detail,
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=3': detail,
+        },
+        failHosts: {'www.applyhome.co.kr'},
+      ),
+    ).load(today: '2026-12-23');
+    expect(items.any((item) => item.id == 'local_sh_123'), isTrue);
+  });
+
   test('손상된 캐시는 쓰지 않는다', () async {
     SharedPreferences.setMockInitialValues({'eay.local.housing.v1': '{not-json'});
     final prefs = await SharedPreferences.getInstance();
     final repo = LocalHousingRepository(
       saved: _MemorySaved(),
-      fetcher: MemoryCatalogFetcher({}, failHosts: {'www.i-sh.co.kr', 'www.ih.co.kr', 'www.gh.or.kr'}),
+      fetcher: MemoryCatalogFetcher({}, failHosts: {'www.i-sh.co.kr', 'www.ih.co.kr', 'www.gh.or.kr', 'apply.gh.or.kr'}),
       cache: CatalogCache(prefs, 'eay.local.housing.v1'),
     );
     final page = await repo.searchNotices(filters: HousingFilters.initial, profile: ApplicantProfile.empty);
@@ -57,7 +95,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final repo = LocalHousingRepository(
       saved: _MemorySaved(),
-      fetcher: MemoryCatalogFetcher({}, failHosts: {'www.i-sh.co.kr', 'www.ih.co.kr', 'www.gh.or.kr'}),
+      fetcher: MemoryCatalogFetcher({}, failHosts: {'www.i-sh.co.kr', 'www.ih.co.kr', 'www.gh.or.kr', 'apply.gh.or.kr'}),
       cache: CatalogCache(prefs, 'eay.local.housing.v1'),
       now: () => DateTime.utc(2026, 12, 20),
     );
@@ -222,12 +260,13 @@ void main() {
 
   test('GH 첨부파일 링크는 공고로 넣지 않는다', () async {
     const html = '''
-      <table class="table board-list-table"><tbody>
+      <table class="board_tbl"><tbody>
         <tr>
-          <td class="category">주택</td>
-          <td class="title"><div class="b-title-box"><a href="?mode=view&amp;articleNo=65477">행복주택 입주자 모집 공고</a></div></td>
-          <td class="date">26.12.18</td>
-          <td class="attach"><a href="?mode=download&amp;articleNo=65477&amp;attachNo=1">행복주택 모집공고.hwp</a></td>
+          <td>1</td><td>행복주택</td>
+          <td><a href="#a" data-pbancNo="477" data-pbancKndCd="01">행복주택 입주자 모집 공고</a></td>
+          <td>남양주시</td>
+          <td><a href="?mode=download">행복주택 모집공고.hwp</a></td>
+          <td>2026-12-18</td><td>2026-12-31</td><td>접수중</td><td></td><td>10</td>
         </tr>
       </tbody></table>
     ''';
@@ -235,9 +274,9 @@ void main() {
     final repo = LocalHousingRepository(
       saved: _MemorySaved(),
       fetcher: MemoryCatalogFetcher({
-        'https://www.gh.or.kr/robots.txt': 'User-agent: *\nAllow: /',
+        'https://apply.gh.or.kr/robots.txt': 'User-agent: *\nAllow: /',
         HousingBoardFetch.ghList: html,
-        'https://www.gh.or.kr/gh/announcement-of-salerental001.do?mode=view&articleNo=65477': detail,
+        'https://apply.gh.or.kr/sb/sr/sr7150/selectPbancDetailView.do?pbancKndCd=01&pbancNo=477': detail,
       }),
       now: () => DateTime.utc(2026, 12, 19),
     );
@@ -249,13 +288,14 @@ void main() {
     expect(page.items.any((item) => item.title.contains('.hwp')), isFalse);
   });
 
-  test('GH 택지 구분 글은 공고로 넣지 않는다', () async {
+  test('GH 당첨자 발표 글은 공고로 넣지 않는다', () async {
     const html = '''
-      <table class="table board-list-table"><tbody>
+      <table class="board_tbl"><tbody>
         <tr>
-          <td class="category">택지</td>
-          <td class="title"><div class="b-title-box"><a href="?mode=view&amp;articleNo=65250">행복주택 입주자 모집 공고</a></div></td>
-          <td class="date">26.12.18</td>
+          <td>1</td><td>행복주택</td>
+          <td><a href="#a" data-pbancNo="250" data-pbancKndCd="01">행복주택 예비입주자 발표</a></td>
+          <td>남양주시</td><td></td>
+          <td>2026-12-18</td><td>2026-12-31</td><td>접수마감</td><td></td><td>10</td>
         </tr>
       </tbody></table>
     ''';
@@ -263,9 +303,9 @@ void main() {
     final repo = LocalHousingRepository(
       saved: _MemorySaved(),
       fetcher: MemoryCatalogFetcher({
-        'https://www.gh.or.kr/robots.txt': 'User-agent: *\nAllow: /',
+        'https://apply.gh.or.kr/robots.txt': 'User-agent: *\nAllow: /',
         HousingBoardFetch.ghList: html,
-        'https://www.gh.or.kr/gh/announcement-of-salerental001.do?mode=view&articleNo=65250': detail,
+        'https://apply.gh.or.kr/sb/sr/sr7150/selectPbancDetailView.do?pbancKndCd=01&pbancNo=250': detail,
       }),
       now: () => DateTime.utc(2026, 12, 19),
     );
@@ -273,7 +313,7 @@ void main() {
       filters: HousingFilters.initial.copyWith(statuses: {'open', 'upcoming', 'closed'}),
       profile: ApplicantProfile.empty,
     );
-    expect(page.items.any((item) => item.id == 'local_gh_65250'), isFalse);
+    expect(page.items.any((item) => item.id == 'local_gh_sr7150-250'), isFalse);
   });
 
   test('당첨자 발표 글은 모집 공고로 넣지 않는다', () async {
@@ -368,7 +408,7 @@ void main() {
   });
 
   test('게시판을 못 가져오면 기관 주소만 남긴다', () async {
-    final fetcher = MemoryCatalogFetcher({}, failHosts: {'www.i-sh.co.kr', 'www.ih.co.kr', 'www.gh.or.kr'});
+    final fetcher = MemoryCatalogFetcher({}, failHosts: {'www.i-sh.co.kr', 'www.ih.co.kr', 'www.gh.or.kr', 'apply.gh.or.kr'});
     final repo = LocalHousingRepository(saved: _MemorySaved(), fetcher: fetcher);
     final page = await repo.searchNotices(filters: HousingFilters.initial, profile: ApplicantProfile.empty);
     expect(page.items, isNotEmpty);
@@ -378,15 +418,51 @@ void main() {
     expect(fetcher.requested.any((uri) => uri.host.contains('apply.lh.or.kr') || uri.host.contains('myhome.go.kr')), isFalse);
   });
 
+  test('칸이 닫히지 않은 GH 목록의 접수마감 공고는 접수로 보지 않는다', () async {
+    const html = '''
+      <table class="board_tbl"><tbody>
+        <tr>
+          <td>1</td>
+          <td>장기전세</td>
+          <td><a href="#a" data-pbancNo="931" data-pbancKndCd="01">안산 장기전세주택 예비입주자 모집</a></td>
+          <td>안산시
+          <td></td>
+          <td>2026-12-11</td>
+          <td>2026-12-21
+          <td>접수마감
+          <td>확인</td>
+          <td>10</td>
+        </tr>
+      </tbody></table>
+    ''';
+    const detail = '온라인접수기간 : 2026. 12. 12. ~ 2026. 12. 21. 신청자격 : 무주택';
+    final repo = LocalHousingRepository(
+      saved: _MemorySaved(),
+      fetcher: MemoryCatalogFetcher({
+        'https://apply.gh.or.kr/robots.txt': 'User-agent: *\nAllow: /',
+        HousingBoardFetch.ghList: html,
+        'https://apply.gh.or.kr/sb/sr/sr7150/selectPbancDetailView.do?pbancKndCd=01&pbancNo=931': detail,
+      }),
+      now: () => DateTime.utc(2026, 12, 22),
+    );
+    final open = await repo.searchNotices(filters: HousingFilters.initial, profile: ApplicantProfile.empty);
+    expect(open.items.any((item) => item.id == 'local_gh_sr7150-931'), isFalse);
+    final closed = await repo.searchNotices(
+      filters: HousingFilters.initial.copyWith(statuses: {'closed'}),
+      profile: ApplicantProfile.empty,
+    );
+    expect(closed.items.any((item) => item.id == 'local_gh_sr7150-931'), isTrue);
+  });
+
   test('GH robots 가 막으면 게시판을 가져오지 않는다', () async {
-    const ghHtml = '<a href="announcement-of-salerental001.do?mode=view&articleNo=99">경기 행복주택</a>';
+    const ghHtml = '<a data-pbancNo="99" data-pbancKndCd="01">경기 행복주택 모집</a>';
     final fetcher = MemoryCatalogFetcher({
-      'https://www.gh.or.kr/robots.txt': 'User-agent: *\nDisallow: /',
+      'https://apply.gh.or.kr/robots.txt': 'User-agent: *\nDisallow: /',
       HousingBoardFetch.ghList: ghHtml,
     });
     final repo = LocalHousingRepository(saved: _MemorySaved(), fetcher: fetcher);
     final page = await repo.searchNotices(filters: HousingFilters.initial, profile: ApplicantProfile.empty);
-    expect(page.items.any((item) => item.id == 'local_gh_99'), isFalse);
+    expect(page.items.any((item) => item.id == 'local_gh_sr7150-99'), isFalse);
     expect(fetcher.requested.any((uri) => uri.toString() == HousingBoardFetch.ghList), isFalse);
   });
 
@@ -414,7 +490,7 @@ void main() {
 
     final second = LocalHousingRepository(
       saved: _MemorySaved(),
-      fetcher: MemoryCatalogFetcher({}, failHosts: {'www.i-sh.co.kr', 'www.ih.co.kr', 'www.gh.or.kr'}),
+      fetcher: MemoryCatalogFetcher({}, failHosts: {'www.i-sh.co.kr', 'www.ih.co.kr', 'www.gh.or.kr', 'apply.gh.or.kr'}),
       cache: cache,
     );
     final page = await second.searchNotices(filters: HousingFilters.initial, profile: ApplicantProfile.empty);
@@ -525,26 +601,27 @@ void main() {
 
   test('GH 주택 모집 공고는 목록에 넣는다', () async {
     const html = '''
-      <table class="table board-list-table"><tbody>
+      <table class="board_tbl"><tbody>
         <tr>
-          <td class="category">주택</td>
-          <td class="title"><div class="b-title-box"><a href="?mode=view&amp;articleNo=65301">다산 경기행복주택 입주자 모집공고</a></div></td>
-          <td class="date">26.12.18</td>
+          <td>1</td><td>행복주택</td>
+          <td><a href="#a" data-pbancNo="301" data-pbancKndCd="01">다산 경기행복주택 입주자 모집공고</a></td>
+          <td>남양주시</td><td></td>
+          <td>2026-12-18</td><td>2026-12-31</td><td>접수중</td><td></td><td>10</td>
         </tr>
       </tbody></table>
     ''';
-    const detail = '접수기간 : 2026. 12. 01. ~ 2026. 12. 31. 신청자격 : 무주택';
+    const detail = '온라인접수기간 : 2026. 12. 01. ~ 2026. 12. 31. 신청자격 : 무주택';
     final repo = LocalHousingRepository(
       saved: _MemorySaved(),
       fetcher: MemoryCatalogFetcher({
-        'https://www.gh.or.kr/robots.txt': 'User-agent: *\nAllow: /',
+        'https://apply.gh.or.kr/robots.txt': 'User-agent: *\nAllow: /',
         HousingBoardFetch.ghList: html,
-        'https://www.gh.or.kr/gh/announcement-of-salerental001.do?mode=view&articleNo=65301': detail,
+        'https://apply.gh.or.kr/sb/sr/sr7150/selectPbancDetailView.do?pbancKndCd=01&pbancNo=301': detail,
       }),
       now: () => DateTime.utc(2026, 12, 19),
     );
     final page = await repo.searchNotices(filters: HousingFilters.initial, profile: ApplicantProfile.empty);
-    expect(page.items.any((item) => item.id == 'local_gh_65301'), isTrue);
+    expect(page.items.any((item) => item.id == 'local_gh_sr7150-301'), isTrue);
   });
 
   test('첨부 공고문에서 접수기간과 신청자격을 채운다', () async {
@@ -635,5 +712,40 @@ void main() {
     );
     final item = page.items.firstWhere((e) => e.id == 'local_sh_123');
     expect(item.eligibility?.verdict.name, isNot('eligible'));
+  });
+
+  test('청약홈 공식 목록에서 당일 APT·잔여세대 공고를 읽는다', () async {
+    const apt = '''
+      <table><tbody>
+        <tr data-pbno="2026000651" data-hmno="2026000651" data-honm="영등포자이 디그니티(조합원 취소분)">
+          <td>서울</td><td>민영</td><td>분양주택</td>
+          <td>영등포자이 디그니티(조합원 취소분)</td><td>지에스건설 주식회사</td><td>☎ 02-2052-0180</td>
+          <td>2026-12-23</td><td>2027-01-04 ~ 2027-01-06</td><td>2027-01-12</td>
+          <td>사업주체문의</td><td>경쟁률</td>
+        </tr>
+      </tbody></table>
+    ''';
+    const remndr = '''
+      <table><tbody>
+        <tr data-pbno="2026930052" data-hmno="2026930052" data-honm="평택지제역자이">
+          <td>경기</td><td>불법행위 재공급</td>
+          <td>평택지제역자이</td><td>교보자산신탁(주)</td>
+          <td>2026-12-23</td><td>2026-12-28 ~ 2026-12-28</td><td>2027-01-04</td><td>경쟁률</td>
+        </tr>
+      </tbody></table>
+    ''';
+    final items = await HousingBoardFetch(
+      MemoryCatalogFetcher({
+        'https://www.applyhome.co.kr/ai/aia/selectAPTLttotPblancListView.do?pageIndex=1': apt,
+        'https://www.applyhome.co.kr/ai/aia/selectAPTRemndrLttotPblancListView.do?pageIndex=1': remndr,
+      }),
+    ).load(today: '2026-12-23');
+    final dignity = items.firstWhere((item) => item.title.contains('영등포자이 디그니티'));
+    expect(dignity.applicationStart, '2027-01-04');
+    expect(dignity.applicationEnd, '2027-01-06');
+    expect(dignity.sido, '서울');
+    final jije = items.firstWhere((item) => item.title.contains('평택지제역자이'));
+    expect(jije.applicationStart, '2026-12-28');
+    expect(jije.sido, '경기');
   });
 }

@@ -58,4 +58,37 @@ export async function httpGetText(url: string, options: HttpOptions = {}): Promi
   throw new HttpError(`요청 실패 ${redactUrl(url)}: ${message}`);
 }
 
+/** 첨부 파일 최대 크기(바이트). */
+export const MAX_DOWNLOAD_BYTES = 16 * 1024 * 1024;
+
+/** 타임아웃과 재시도를 가진 GET. 본문을 바이트로 반환한다. */
+export async function httpGetBytes(url: string, options: HttpOptions = {}): Promise<Uint8Array> {
+  const { timeoutMs = 20_000, retries = 2, retryDelayMs = 800 } = options;
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const timeout = AbortSignal.timeout(timeoutMs);
+    const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+    try {
+      const res = await fetch(url, { headers: options.headers, signal });
+      if (!res.ok) {
+        const retryable = res.status === 429 || res.status >= 500;
+        const err = new HttpError(`HTTP ${res.status} ${redactUrl(url)}`, res.status);
+        if (!retryable) throw Object.assign(err, { fatal: true });
+        throw err;
+      }
+      const buf = new Uint8Array(await res.arrayBuffer());
+      if (buf.byteLength > MAX_DOWNLOAD_BYTES) throw Object.assign(new HttpError(`첨부 상한 ${redactUrl(url)}`), { fatal: true });
+      return buf;
+    } catch (e) {
+      lastError = e;
+      if ((e as { fatal?: boolean }).fatal || options.signal?.aborted) break;
+      if (attempt < retries) await sleep(retryDelayMs * 2 ** attempt);
+    }
+  }
+  if (lastError instanceof HttpError) throw lastError;
+  const message = lastError instanceof Error ? lastError.message : String(lastError);
+  throw new HttpError(`요청 실패 ${redactUrl(url)}: ${message}`);
+}
+
 

@@ -1,23 +1,19 @@
 import * as cheerio from "cheerio";
+import { parseIsoDate } from "@/common/domain/date";
 import type { SupplyType } from "@/features/housing/domain/enums";
 import type { BoardDetail, BoardRow, BoardStrategy } from "../board-crawler";
+import { parseGhAttachments } from "../board-attachments";
 
-const ORIGIN = "https://www.gh.or.kr";
-const BOARD = `${ORIGIN}/gh/announcement-of-salerental001.do`;
-const PAGE_SIZE = 10;
-
-/**
- * 게시판 '구분' 중 주택과 무관한 것은 목록 단계에서 제외한다.
- * (주택 / 주택매입 / 기타(전세임대 등) 만 남긴다)
- */
-const NON_HOUSING_CATEGORIES = new Set(["산업단지", "택지", "상가"]);
+const APPLY = "https://apply.gh.or.kr";
 
 /** 게시판은 'YY.MM.DD' 형식으로 등록일을 보여준다. */
 export function parseGhDate(text: string): string | null {
+  const iso = parseIsoDate(text.trim());
+  if (iso) return iso;
   const m = text.trim().match(/^(\d{2})\.(\d{1,2})\.(\d{1,2})$/);
   if (!m) return null;
-  const iso = `20${m[1]}-${m[2]!.padStart(2, "0")}-${m[3]!.padStart(2, "0")}`;
-  return Number.isNaN(Date.parse(iso)) ? null : iso;
+  const value = `20${m[1]}-${m[2]!.padStart(2, "0")}-${m[3]!.padStart(2, "0")}`;
+  return Number.isNaN(Date.parse(value)) ? null : value;
 }
 
 /** 경기도 31개 시·군. 제목에는 '시' 없이 쓰이는 경우가 많아 접미사를 붙여 돌려준다. */
@@ -50,7 +46,11 @@ export function guessGhSigungu(title: string): string | null {
   return all.find((c) => title.includes(c.keyword))?.sigungu ?? null;
 }
 
-/** GH 경기주택도시공사 '분양/임대 공고' 게시판 */
+function cellText(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+/** GH 주택청약센터 임대·매입임대 청약 목록 */
 export const ghStrategy: BoardStrategy = {
   id: "gh",
   label: "GH경기주택도시공사",
@@ -58,25 +58,41 @@ export const ghStrategy: BoardStrategy = {
   sido: "경기",
   lists: [
     {
+      maxPages: 12,
+      url: (page: number) => `${APPLY}/sb/sr/sr7150/selectPbancRentHouseList.do?pageIndex=${page}`,
+    },
+    {
       maxPages: 8,
-      url: (page: number) => `${BOARD}?mode=list&articleLimit=${PAGE_SIZE}&article.offset=${(page - 1) * PAGE_SIZE}`,
+      url: (page: number) => `${APPLY}/sb/sr/sr7155/selectPbancRentHouseList.do?pageIndex=${page}`,
     },
   ],
 
-  parseList(html: string): BoardRow[] {
+  parseList(html: string, listUrl: string): BoardRow[] {
     const $ = cheerio.load(html);
+    const purchase = listUrl.includes("sr7155");
     const rows: BoardRow[] = [];
-    $("table.board-list-table tbody tr").each((_, tr) => {
-      const category = $(tr).find("td.category").text().trim();
-      if (NON_HOUSING_CATEGORIES.has(category)) return;
-      const a = $(tr).find("td.title a").first();
-      const articleNo = new URL(a.attr("href") ?? "", BOARD).searchParams.get("articleNo");
-      if (!articleNo) return;
+    $("table.board_tbl tbody tr").each((_, tr) => {
+      const cells = $(tr).find("td");
+      if (cells.length < 8) return;
+      const a = $(tr).find("a[data-pbancno], a[data-pbancNo]").first();
+      const pbancNo = a.attr("data-pbancno") ?? a.attr("data-pbancNo");
+      const knd = a.attr("data-pbanckndcd") ?? a.attr("data-pbancKndCd") ?? "01";
+      if (!pbancNo) return;
+      const title = a.text().replace(/\s+/g, " ").trim();
+      if (!title) return;
+      const region = cellText($(cells.get(3)!).text());
+      const posted = parseIsoDate(cellText($(cells.get(5)!).text()));
+      const endRaw = cellText($(cells.get(6)!).text());
+      const status = cellText($(cells.get(7)!).text());
+      const board = purchase ? "sr7155" : "sr7150";
       rows.push({
-        externalId: articleNo,
-        title: a.text().replace(/\s+/g, " ").trim(),
-        postedDate: parseGhDate($(tr).find("td.date").text()),
-        detailUrl: `${BOARD}?mode=view&articleNo=${articleNo}`,
+        externalId: `${board}-${pbancNo}`,
+        title,
+        postedDate: posted,
+        detailUrl: `${APPLY}/sb/sr/${board}/selectPbancDetailView.do?pbancKndCd=${knd}&pbancNo=${pbancNo}`,
+        applicationEnd: parseIsoDate(endRaw),
+        closed: /마감|종료/.test(status),
+        sigungu: region.endsWith("시") || region.endsWith("군") || region.endsWith("구") ? region : guessGhSigungu(`${region} ${title}`),
       });
     });
     return rows;
@@ -85,14 +101,17 @@ export const ghStrategy: BoardStrategy = {
   parseDetail(html: string): BoardDetail {
     const $ = cheerio.load(html);
     $("script, style").remove();
-    const view = $(".board-view").first();
-    return { text: (view.length > 0 ? view : $("body")).text() };
+    return { text: $("body").text() };
   },
+
+  parseAttachments: (html) => parseGhAttachments(html),
 
   guessSigungu: guessGhSigungu,
 
   resolveSupplyType(title: string): SupplyType | null {
     if (/경기\s*행복주택/.test(title)) return "happy_housing";
+    if (/매입임대|장기전세/.test(title) && /청년/.test(title)) return "youth_purchase_rental";
+    if (/장기전세/.test(title)) return "long_term_jeonse";
     return null;
   },
 };

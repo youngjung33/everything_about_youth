@@ -2,6 +2,7 @@ import * as cheerio from "cheerio";
 import { parseIsoDate } from "@/common/domain/date";
 import type { SupplyType } from "@/features/housing/domain/enums";
 import type { BoardDetail, BoardRow, BoardStrategy } from "../board-crawler";
+import { parseIhAttachments } from "../board-attachments";
 import { guessSigungu, INCHEON_SIGUNGU } from "../board-text";
 
 const ORIGIN = "https://www.ih.co.kr";
@@ -47,6 +48,8 @@ export const ihStrategy: BoardStrategy = {
     const idx = text.indexOf("작성일");
     return { text: idx >= 0 ? text.slice(idx) : text };
   },
+
+  parseAttachments: (html) => parseIhAttachments(html),
 
   guessSigungu: (title) => guessSigungu(title, INCHEON_SIGUNGU),
 

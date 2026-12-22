@@ -30,7 +30,7 @@ export interface LhSourceOptions {
   /** 요청 간 대기(ms) */
   delayMs?: number; // 요청 간 대기(ms)
   /** 게시일 조회 시작: 오늘로부터 며칠 전 */
-  lookbackDays?: number; // 게시일 조회 시작: 오늘로부터 며칠 전
+  lookbackDays?: number; // 게시일 조회 시작: 오늘로부터 며칠 전. 기본 365일(상시 공고 유지)
   /** 마감일 조회 종료: 오늘로부터 며칠 후 */
   lookaheadDays?: number; // 마감일 조회 종료: 오늘로부터 며칠 후
   /** 공고별 공급정보(세대수·금액·주택형) 추가 조회. 기본 true */
@@ -65,7 +65,7 @@ export class LhSource implements NoticeSourcePort {
       d.setUTCDate(d.getUTCDate() + days);
       return d.toISOString().slice(0, 10);
     };
-    const from = dotted(shift(-(this.options.lookbackDays ?? 120)));
+    const from = dotted(shift(-(this.options.lookbackDays ?? 365)));
     const to = dotted(shift(this.options.lookaheadDays ?? 365));
 
     const drafts: NoticeDraft[] = [];

@@ -75,7 +75,7 @@ class LocalHousingRepository implements HousingRepository {
       title: 'GH 분양·임대 공고',
       organization: '경기주택도시공사',
       sourceLabel: 'GH경기주택도시공사',
-      url: 'https://www.gh.or.kr/gh/announcement-of-salerental001.do?mode=list',
+      url: 'https://apply.gh.or.kr/sb/sr/sr7150/selectPbancRentHouseList.do',
     ),
   ];
 

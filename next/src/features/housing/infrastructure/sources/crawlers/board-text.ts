@@ -1,49 +1,165 @@
 import { orderDateRange, parseIsoDate, type IsoDate } from "@/common/domain/date";
 
 const FULL_DATE = /(\d{4})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})/;
+const SHORT_YEAR_DATE = /(?<!\d)(\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})/;
 const PARTIAL_DATE = /(\d{1,2})\s*[.월/]\s*(\d{1,2})/;
 const DAY_ONLY = /(\d{1,2})\s*일/;
 
-const PERIOD_LABELS = ["접수기간", "신청기간", "접수 기간", "신청 기간", "청약접수", "접수일정", "접수 일정", "모집기간", "접수일"];
+const PERIOD_LABELS = [
+  "청약신청 일정",
+  "청약신청일정",
+  "인터넷 청약",
+  "인터넷청약",
+  "신청일정",
+  "접수기간",
+  "신청기간",
+  "접수 기간",
+  "신청 기간",
+  "청약접수",
+  "신청접수",
+  "접수일정",
+  "접수 일정",
+  "모집기간",
+  "서류접수",
+  "모집일정",
+  "온라인접수기간",
+  "접수처 운영기간",
+  "접수처운영기간",
+  "접수일",
+];
 
 /** 연속 공백을 한 칸으로 */
 export function compactText(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
+/** HTML 엔티티를 글자로 되돌린다. */
+export function decodeHtml(text: string): string {
+  return text
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCharCode(Number(dec)));
+}
+
+/** 태그·스크립트를 걷어 본문 글자만 남긴다. */
+export function htmlToPlain(html: string): string {
+  return compactText(
+    decodeHtml(
+      html
+        .replace(/<script[\s\S]*?<\/script>/gi, " ")
+        .replace(/<style[\s\S]*?<\/style>/gi, " ")
+        .replace(/<[^>]+>/g, " "),
+    ),
+  );
+}
+
+function dateIsSince(text: string, end: number): boolean {
+  let rest = text.slice(end).trimStart();
+  if (rest.startsWith("일")) rest = rest.slice(1).trimStart();
+  return rest.startsWith("이후");
+}
+
+function firstPeriodDate(segment: string): { start: number; end: number; iso: IsoDate } | null {
+  const full = FULL_DATE.exec(segment);
+  const short = SHORT_YEAR_DATE.exec(segment);
+  const useShort = full == null || (short != null && short.index < full.index);
+  const match = useShort ? short : full;
+  if (!match || match.index === undefined) return null;
+  if (dateIsSince(segment, match.index + match[0].length)) {
+    const rest = segment.slice(match.index + match[0].length);
+    const next = firstPeriodDate(rest);
+    if (!next) return null;
+    return { start: match.index + match[0].length + next.start, end: match.index + match[0].length + next.end, iso: next.iso };
+  }
+  const iso = useShort
+    ? parseIsoDate(`20${match[1]}-${match[2]}-${match[3]}`)
+    : parseIsoDate(match[0]);
+  if (!iso) return null;
+  return { start: match.index, end: match.index + match[0].length, iso };
+}
+
+function extendScheduleEnd(
+  body: string,
+  idx: number,
+  period: { start: IsoDate | null; end: IsoDate | null },
+): { start: IsoDate | null; end: IsoDate | null } {
+  const slice = body.slice(idx);
+  const stop = /서류심사|자격심사|당첨자|합격자발표|대상자발표|입주자\s*발표|입주가능일|주택개방|서류접수\s*결과/.exec(slice);
+  const window = stop ? slice.slice(0, stop.index) : slice.slice(0, 420);
+  let latest = period.end ?? period.start;
+  const dates = window.matchAll(new RegExp(FULL_DATE.source, "g"));
+  for (const match of dates) {
+    if (match.index === undefined) continue;
+    if (dateIsSince(window, match.index + match[0].length)) continue;
+    const date = parseIsoDate(match[0]);
+    if (!date) continue;
+    if (latest == null || date > latest) latest = date;
+  }
+  return orderDateRange(period.start, latest);
+}
+
+function periodAfterLabel(body: string, idx: number, label: string): { start: IsoDate | null; end: IsoDate | null } {
+  const schedule = label.includes("일정") || label.includes("청약신청") || label.includes("청약");
+  const window = schedule ? 420 : 220;
+  const segment = body.slice(idx + label.length, idx + label.length + window);
+  const m1 = firstPeriodDate(segment);
+  const maxStart = schedule || label === "모집일정" || label === "서류접수" ? 180 : 40;
+  if (!m1 || m1.start > maxStart) return { start: null, end: null };
+  const start = m1.iso;
+  const rest = segment.slice(m1.end);
+  const sep = rest.slice(0, 40).search(/[~∼～]/);
+  let end: IsoDate | null = start;
+  if (sep >= 0) {
+    const afterSep = rest.slice(sep + 1, sep + 81);
+    const full = FULL_DATE.exec(afterSep);
+    if (full && full.index !== undefined && full.index < 20 && !dateIsSince(afterSep, full.index + full[0].length)) {
+      end = parseIsoDate(full[0]) ?? start;
+    } else {
+      const short = SHORT_YEAR_DATE.exec(afterSep);
+      if (short && short.index !== undefined && short.index < 20 && !dateIsSince(afterSep, short.index + short[0].length)) {
+        end = parseIsoDate(`20${short[1]}-${short[2]}-${short[3]}`) ?? start;
+      } else {
+        const [sy, sm] = start.split("-").map(Number) as [number, number];
+        const partial = PARTIAL_DATE.exec(afterSep);
+        if (partial && partial.index !== undefined && partial.index < 12) {
+          const month = Number(partial[1]);
+          const day = Number(partial[2]);
+          const year = month < sm ? sy + 1 : sy;
+          end = parseIsoDate(`${year}-${month}-${day}`) ?? start;
+        } else {
+          const dayOnly = DAY_ONLY.exec(afterSep);
+          if (dayOnly && dayOnly.index !== undefined && dayOnly.index < 8) {
+            end = parseIsoDate(`${sy}-${sm}-${Number(dayOnly[1])}`) ?? start;
+          }
+        }
+      }
+    }
+  }
+  const ordered = orderDateRange(start, end);
+  if (!schedule) return ordered;
+  return extendScheduleEnd(body, idx, ordered);
+}
+
 /** 본문에서 "접수기간 : 2026. 10. 26.(월) ~ 2026.11. 06.(금)" 같은 접수 기간을 추출한다. */
 export function extractApplicationPeriod(text: string): { start: IsoDate | null; end: IsoDate | null } {
-  const body = compactText(text);
+  const body = compactText(decodeHtml(text));
   for (const label of PERIOD_LABELS) {
-    const idx = body.indexOf(label);
-    if (idx < 0) continue;
-    const segment = body.slice(idx + label.length, idx + label.length + 220);
-    const m1 = segment.match(FULL_DATE);
-    if (!m1 || m1.index === undefined || m1.index > 40) continue;
-    const start = parseIsoDate(m1[0]);
-    if (!start) continue;
-
-    const rest = segment.slice(m1.index + m1[0].length);
-    const sep = rest.slice(0, 40).search(/[~∼～]/);
-    if (sep < 0) return { start, end: start };
-
-    const afterSep = rest.slice(sep + 1, sep + 80);
-    const full = afterSep.match(FULL_DATE);
-    if (full && full.index !== undefined && full.index < 20) return orderDateRange(start, parseIsoDate(full[0]) ?? start);
-
-    const [sy, sm] = start.split("-").map(Number) as [number, number];
-    const partial = afterSep.match(PARTIAL_DATE);
-    if (partial && partial.index !== undefined && partial.index < 12) {
-      const month = Number(partial[1]);
-      const day = Number(partial[2]);
-      const year = month < sm ? sy + 1 : sy;
-      return orderDateRange(start, parseIsoDate(`${year}-${month}-${day}`) ?? start);
+    let from = 0;
+    while (true) {
+      const idx = body.indexOf(label, from);
+      if (idx < 0) break;
+      from = idx + label.length;
+      const afterLabel = body.slice(from, from + 8).trimStart();
+      if (afterLabel.includes("결과")) continue;
+      if (/^(이|가)\s*(끝난|종료)/.test(afterLabel)) continue;
+      const parsed = periodAfterLabel(body, idx, label);
+      if (parsed.start != null) return parsed;
     }
-    const dayOnly = afterSep.match(DAY_ONLY);
-    if (dayOnly && dayOnly.index !== undefined && dayOnly.index < 8) {
-      return orderDateRange(start, parseIsoDate(`${sy}-${sm}-${Number(dayOnly[1])}`) ?? start);
-    }
-    return { start, end: start };
   }
   return { start: null, end: null };
 }
@@ -56,10 +172,23 @@ export function extractAnnouncementDate(text: string): IsoDate | null {
 
 /** 공급 세대수 추출 */
 export function extractHouseholds(text: string): number | null {
-  const m = compactText(text).match(/공급\s*(?:호수|세대수?|규모|물량)\s*[:：]?\s*(\d[\d,]*)\s*(?:세대|호)/);
-  if (!m) return null;
-  const n = Number(m[1]!.replace(/,/g, ""));
-  return Number.isFinite(n) && n > 0 ? n : null;
+  const body = compactText(text);
+  const patterns = [
+    /공급\s*호수\s*[:：]?\s*(?:총\s*)?(?:\d[\d,]*\s*개소\s*)?(\d[\d,]*)\s*(?:세대|호)/,
+    /(?:공급|총)\s*(?:세대수|규모|물량)\s*[:：]?\s*(\d[\d,]*)\s*(?:세대|호)/,
+    /모집\s*호수\s*[:：]?\s*(?:총\s*)?(\d[\d,]*)\s*(?:세대|호)?/,
+    /모집\s*호수.{0,220}?(\d{1,4})\s*호\s*[※*]/,
+    /(\d[\d,]*)\s*세대\s*(?:모집|공급)/,
+    /(\d[\d,]*)\s*호\s*모집/,
+    /총\s*(\d[\d,]*)\s*세대/,
+  ];
+  for (const pattern of patterns) {
+    const match = pattern.exec(body);
+    if (!match?.[1]) continue;
+    const n = Number(match[1].replace(/,/g, ""));
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  return null;
 }
 
 /** "신청자격 : ..." 등 공고 발췌 (최대 maxLength 자) */
@@ -72,8 +201,8 @@ export function extractEligibilityExcerpt(text: string, maxLength = 300): string
 }
 
 const EXCLUDE_TITLE =
-  /(당첨자|당첨결과|추첨결과|선정결과|합격자|결과\s*(?:발표|안내)?|발표|계약\s*체결|계약안내|서류\s*(?:제출|심사)|심사대상|재계약|입주\s*(?:안내|예정)|동호수|접수\s*마감\s*안내|설명회|점검|견학|개최|질의)/;
-const EXCLUDE_NON_HOUSING = /(상가|토지|점포|근린생활|주차장|공장|용지|현상설계|입찰|공사\s*계약)/;
+  /(당첨자|당첨선|당첨결과|추첨결과|선정결과|합격자|결과\s*(?:발표|안내)?|발표|경쟁률|계약\s*체결|계약안내|서류\s*(?:제출|심사)|심사대상|재계약|입주\s*(?:안내|예정)|동호수|접수\s*마감\s*안내|설명회|점검|견학|개최|질의|공급\s*일정\s*변경|일정\s*변경|분양\s*가격|가격\s*공개|출시)/;
+const EXCLUDE_NON_HOUSING = /(상가|토지(?!임대부)|점포|근린생활|주차장|공장|용지|산업시설|지식산업|창고|현상설계|입찰|공사\s*계약)/;
 const INCLUDE_TITLE = /(모집|공급|분양|청약|신청\s*접수)/;
 
 /** 게시판 글 중 '입주자 모집/분양/청약' 공고만 남긴다. */

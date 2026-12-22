@@ -18,6 +18,8 @@ import { ghStrategy } from "./sources/crawlers/gh/gh-strategy";
 import { ihStrategy } from "./sources/crawlers/ih/ih-strategy";
 import { shStrategy } from "./sources/crawlers/sh/sh-strategy";
 import { LhSource } from "./sources/lh/lh-source";
+import { RefreshLhOfficialStatus } from "./sources/lh/refresh-lh-status";
+import { RefreshOfficialApplicationPeriod } from "./sources/myhome/refresh-official-period";
 import { MyhomeSource } from "./sources/myhome/myhome-source";
 
 /** 임대주택 섹션 의존성 묶음. */
@@ -61,10 +63,10 @@ export function createHousingContainer(common: CommonContainer, overrides: Housi
   const allSources: NoticeSourcePort[] = [
     new LhSource({ serviceKey, onWarn }),
     new MyhomeSource({ serviceKey }),
-    new ApplyhomeSource({ serviceKey, onWarn }),
-    new BoardCrawlerSource(shStrategy, { fetchText, onWarn }),
-    new BoardCrawlerSource(ihStrategy, { fetchText, onWarn }),
-    new BoardCrawlerSource(ghStrategy, { fetchText, onWarn }),
+    new ApplyhomeSource({ serviceKey, getHtml: fetchText, onWarn }),
+    new BoardCrawlerSource(shStrategy, { fetchText, fetchBytes: fetchText.bytes, onWarn }),
+    new BoardCrawlerSource(ihStrategy, { fetchText, fetchBytes: fetchText.bytes, onWarn }),
+    new BoardCrawlerSource(ghStrategy, { fetchText, fetchBytes: fetchText.bytes, onWarn }),
   ];
   const active =
     config.enabledSources.length > 0 ? allSources.filter((s) => config.enabledSources.includes(s.id)) : allSources;
@@ -81,7 +83,10 @@ export function createHousingContainer(common: CommonContainer, overrides: Housi
     getNoticeDetail: new GetNoticeDetail(notices, clock),
     evaluateEligibility: new EvaluateEligibility(clock),
     manageSavedNotices: new ManageSavedNotices(savedNotices, notices, clock),
-    syncNotices: new SyncNoticesFromSource(active, notices, syncRuns, clock, logger),
+    syncNotices: new SyncNoticesFromSource(active, notices, syncRuns, clock, logger, async (today) => {
+      await new RefreshLhOfficialStatus(notices, fetchText, onWarn).execute(today);
+      await new RefreshOfficialApplicationPeriod(notices, fetchText, onWarn).execute(today);
+    }),
   };
 }
 
