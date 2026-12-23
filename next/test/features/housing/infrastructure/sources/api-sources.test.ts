@@ -32,6 +32,14 @@ describe("LH", () => {
     expect(d.announcementDate).toBeNull();
   });
 
+  it("마감일 당일이어도 공식 상태가 접수마감이면 접수로 남으면 실패한다", () => {
+    const d = mapLhItem(
+      { ...item, PAN_SS: "접수마감", CLSG_DT: "2026.12.23", PAN_NT_ST_DT: "2026.12.10" },
+      { fetchedAt: FETCHED_AT, today: "2026-12-23" },
+    )!;
+    expect(d.applicationEnd).toBe("2026-12-22");
+  });
+
   const item = {
     RNUM: "1",
     UPP_AIS_TP_NM: "임대주택",

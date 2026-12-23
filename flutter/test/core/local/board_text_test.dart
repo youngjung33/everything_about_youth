@@ -9,6 +9,13 @@ void main() {
     expect(period.end, '2026-10-08');
   });
 
+  test('SH 3차 행복주택에서 서류제출 기간을 접수로 보면 실패한다', () {
+    final period = extractApplicationPeriod(
+      '■ 접수일 ○ 인터넷 접수: 2027. 1. 11.(월) 10:00 ~ 1. 13.(수) 17:00 ○ 방문 접수: 2027. 1. 12.(화) ~ 1. 13.(수) 10:00 ~ 17:00 ■ 서류심사 대상자 서류 제출 기간: 2027.02.01.(월) ~ 2027.02.03.(수)',
+    );
+    expect(period.end, isNot('2027-02-03'));
+  });
+
   test('잘못된 날짜는 파싱하지 않는다', () {
     expect(parseIsoDate('2026-13-01'), isNull);
     expect(parseIsoDate('2026-02-31'), isNull);
@@ -50,6 +57,10 @@ void main() {
 
   test('모집호수에 숫자가 없으면 세대수를 비운다', () {
     expect(extractHouseholds('모집호수: 총 호'), isNull);
+  });
+
+  test('SH 3차 행복주택 재공급 호수를 못 읽으면 실패한다', () {
+    expect(extractHouseholds('■ 공급호수: 재공급 486호(예비입주자 모집 포함)'), 486);
   });
 
   test('두 자리 연도 기간이 잘못되면 날짜를 비운다', () {
@@ -166,6 +177,14 @@ void main() {
     expect(period.end, '2026-12-20');
   });
 
+  test('SH 3차 행복주택 접수일에서 인터넷 접수 기간을 읽는다', () {
+    final period = extractApplicationPeriod(
+      '■ 접수일 ○ 인터넷 접수: 2027. 1. 11.(월) 10:00 ~ 1. 13.(수) 17:00 ○ 방문 접수: 2027. 1. 12.(화) ~ 1. 13.(수)',
+    );
+    expect(period.start, '2027-01-11');
+    expect(period.end, '2027-01-13');
+  });
+
   test('모집신청일 한국어 기간에서 시작과 마감을 읽는다', () {
     final period = extractApplicationPeriod('접수기간: 모집공고일 이후 상시 접수 (모집신청일: 2026년 12월 17일(목) ~ 2026년 12월 23일(수))');
     expect(period.start, '2026-12-17');
@@ -220,6 +239,10 @@ void main() {
 
   test('공급호수 총 세대에서 세대수를 읽는다', () {
     expect(extractHouseholds('공급호수 : 총 1,582 세대 (예비입주자 모집 포함)'), 1582);
+  });
+
+  test('SH 3차 행복주택 공급호수에서 재공급 호수를 읽는다', () {
+    expect(extractHouseholds('■ 공급호수: 재공급 486호(예비입주자 모집 포함)'), 486);
   });
 
   test('공급호수 개소 뒤 세대를 읽는다', () {

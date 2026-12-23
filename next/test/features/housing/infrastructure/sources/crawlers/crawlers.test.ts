@@ -25,6 +25,13 @@ describe("board text 추출", () => {
     });
   });
 
+  it("SH 3차 행복주택에서 서류제출 기간을 접수로 보면 실패한다", () => {
+    const period = extractApplicationPeriod(
+      "■ 접수일 ○ 인터넷 접수: 2027. 1. 11.(월) 10:00 ~ 1. 13.(수) 17:00 ○ 방문 접수: 2027. 1. 12.(화) ~ 1. 13.(수) 10:00 ~ 17:00 ■ 서류심사 대상자 서류 제출 기간: 2027.02.01.(월) ~ 2027.02.03.(수)",
+    );
+    expect(period.end).not.toBe("2027-02-03");
+  });
+
   it("HTML 엔티티가 남은 신청접수 기간을 못 읽으면 실패한다", () => {
     expect(extractApplicationPeriod("❍ 신청접수 : 2026.&nbsp;10.07(수) ~ 10.08(목)")).toEqual({
       start: "2026-10-07",
@@ -50,6 +57,10 @@ describe("board text 추출", () => {
 
   it("모집호수에 숫자가 없으면 세대수를 비운다", () => {
     expect(extractHouseholds("모집호수: 총 호")).toBeNull();
+  });
+
+  it("SH 3차 행복주택 재공급 호수를 못 읽으면 실패한다", () => {
+    expect(extractHouseholds("■ 공급호수: 재공급 486호(예비입주자 모집 포함)")).toBe(486);
   });
 
   it("접수처 운영기간에 날짜가 없으면 기간을 비운다", () => {
@@ -78,6 +89,14 @@ describe("board text 추출", () => {
     });
   });
 
+  it("SH 3차 행복주택 접수일에서 인터넷 접수 기간을 읽는다", () => {
+    expect(
+      extractApplicationPeriod(
+        "■ 접수일 ○ 인터넷 접수: 2027. 1. 11.(월) 10:00 ~ 1. 13.(수) 17:00 ○ 방문 접수: 2027. 1. 12.(화) ~ 1. 13.(수)",
+      ),
+    ).toEqual({ start: "2027-01-11", end: "2027-01-13" });
+  });
+
   it("접수기간(전체 날짜 / 연도 생략 / 단일일)", () => {
     expect(extractApplicationPeriod("■ 접수기간 : 2026. 10. 26.(월) ~ 2026.11. 06.(금) 18시까지")).toEqual({ start: "2026-10-26", end: "2026-11-06" });
     expect(extractApplicationPeriod("신청기간: 2026.12.28 ~ 1.5")).toEqual({ start: "2026-12-28", end: "2027-01-05" });
@@ -89,6 +108,7 @@ describe("board text 추출", () => {
     expect(extractHouseholds("■ 공급호수 : 1,234세대")).toBe(1234);
     expect(extractHouseholds("■ 공급호수 : 2세대")).toBe(2);
     expect(extractHouseholds("모집호수: 총 2호")).toBe(2);
+    expect(extractHouseholds("■ 공급호수: 재공급 486호(예비입주자 모집 포함)")).toBe(486);
   });
   it("모집 공고만 통과시킨다", () => {
     expect(isRecruitmentTitle("은평구 홀몸어르신 은빛주택(수요자맞춤형) 잔여세대 모집 공고")).toBe(true);

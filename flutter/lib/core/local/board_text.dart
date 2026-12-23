@@ -186,7 +186,7 @@ String? extractAnnouncementDate(String text) {
 int? extractHouseholds(String text) {
   final body = compactText(text);
   final patterns = [
-    RegExp(r'공급\s*호수\s*[:：]?\s*(?:총\s*)?(?:\d[\d,]*\s*개소\s*)?(\d[\d,]*)\s*(?:세대|호)'),
+    RegExp(r'공급\s*호수\s*[:：]?\s*(?:총\s*)?(?:재공급\s*)?(?:\d[\d,]*\s*개소\s*)?(\d[\d,]*)\s*(?:세대|호)'),
     RegExp(r'(?:공급|총)\s*(?:세대수|규모|물량)\s*[:：]?\s*(\d[\d,]*)\s*(?:세대|호)'),
     RegExp(r'모집\s*호수\s*[:：]?\s*(?:총\s*)?(\d[\d,]*)\s*(?:세대|호)?'),
     RegExp(r'모집\s*호수.{0,220}?(\d{1,4})\s*호\s*[※*]'),
