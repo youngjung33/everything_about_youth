@@ -1,5 +1,5 @@
 import type { NoticeSourcePort, SourceAvailability, SourceContext } from "@/features/housing/application/ports/notice-source";
-import { todayInKst } from "@/common/domain/date";
+import { todayInKst, type IsoDate } from "@/common/domain/date";
 import type { NoticeDraft } from "@/features/housing/domain/notice";
 import {
   buildUrl,
@@ -21,7 +21,7 @@ const SUPPLY_CONCURRENCY = 4;
 const PAGE_SIZE = 100;
 const MAX_PAGES = 30;
 
-const dotted = (iso: string) => iso.replaceAll("-", ".");
+const compactYmd = (iso: string) => iso.replaceAll("-", "");
 
 /** LH 수집 소스 옵션. */
 export interface LhSourceOptions {
@@ -31,8 +31,8 @@ export interface LhSourceOptions {
   delayMs?: number; // 요청 간 대기(ms)
   /** 게시일 조회 시작: 오늘로부터 며칠 전 */
   lookbackDays?: number; // 게시일 조회 시작: 오늘로부터 며칠 전. 기본 365일(상시 공고 유지)
-  /** 마감일 조회 종료: 오늘로부터 며칠 후 */
-  lookaheadDays?: number; // 마감일 조회 종료: 오늘로부터 며칠 후
+  /** 게시일 조회 종료를 오늘 이후로 늘릴 일수. 기본은 오늘 */
+  lookaheadDays?: number; // 게시일 조회 종료를 오늘 이후로 늘릴 일수. 기본은 오늘
   /** 공고별 공급정보(세대수·금액·주택형) 추가 조회. 기본 true */
   fetchSupply?: boolean; // 공고별 공급정보(세대수·금액·주택형) 추가 조회. 기본 true
   /** 공급정보 동시 조회 수 (기본 4) */
@@ -65,8 +65,8 @@ export class LhSource implements NoticeSourcePort {
       d.setUTCDate(d.getUTCDate() + days);
       return d.toISOString().slice(0, 10);
     };
-    const from = dotted(shift(-(this.options.lookbackDays ?? 365)));
-    const to = dotted(shift(this.options.lookaheadDays ?? 365));
+    const from = compactYmd(shift(-(this.options.lookbackDays ?? 365)));
+    const to = compactYmd(shift(this.options.lookaheadDays ?? 0));
 
     const drafts: NoticeDraft[] = [];
     for (const category of CATEGORY_CODES) {
@@ -77,8 +77,8 @@ export class LhSource implements NoticeSourcePort {
           PG_SZ: PAGE_SIZE,
           PAGE: page,
           UPP_AIS_TP_CD: category,
-          PAN_NT_ST_DT: from,
-          CLSG_DT: to,
+          PAN_ST_DT: from,
+          PAN_ED_DT: to,
         });
         const body = parseDataGoKrBody(await getText(url));
         const items = findRecords(body, "dsList");
@@ -93,21 +93,23 @@ export class LhSource implements NoticeSourcePort {
       }
       await sleep(delay);
     }
-    return this.options.fetchSupply === false ? drafts : this.enrichWithSupply(drafts, key, getText, delay);
+    return this.options.fetchSupply === false ? drafts : this.enrichWithSupply(drafts, key, getText, delay, today);
   }
 
-  /** 공고마다 공급정보 API 를 호출해 단지/주택형/세대수/금액을 채운다. 실패한 공고는 목록 정보만 유지한다. */
+  /** 아직 마감되지 않은 공고마다 공급정보 API 를 호출해 단지/주택형/세대수/금액을 채운다. 실패한 공고는 목록 정보만 유지한다. */
   private async enrichWithSupply(
     drafts: NoticeDraft[],
     key: string,
     getText: (url: string) => Promise<string>,
     delay: number,
+    today: IsoDate,
   ): Promise<NoticeDraft[]> {
     const warn = this.options.onWarn ?? (() => {});
 
     // 1) 조회 대상 계산: 공고(PAN_ID, 공급정보구분코드)별로 한 번만 호출한다.
     const jobs = new Map<string, Record<string, string>>();
     const keyOf = drafts.map((draft) => {
+      if (draft.applicationEnd && draft.applicationEnd < today) return null;
       const item = draft.sources[0]?.raw;
       if (!isRecord(item)) return null;
       const params: Record<string, string | null> = {

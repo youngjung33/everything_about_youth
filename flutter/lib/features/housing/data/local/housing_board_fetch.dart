@@ -122,6 +122,7 @@ class _BoardRow {
     this.postedDate,
     this.applicationEnd,
     this.closed = false,
+    this.openEnded = false,
     this.sigungu,
   });
   final String externalId; // externalId
@@ -130,6 +131,7 @@ class _BoardRow {
   final String? postedDate; // postedDate
   final String? applicationEnd; // applicationEnd
   final bool closed; // closed
+  final bool openEnded; // 목록 마감일이 비어 상시 접수로 보이는지
   final String? sigungu; // sigungu
 }
 
@@ -284,7 +286,8 @@ class HousingBoardFetch {
         final pageRows = parseList(html, listUrl);
         if (pageRows.isEmpty) break;
         for (final row in pageRows) {
-          if (row.postedDate != null && row.postedDate!.compareTo(cutoff) < 0) continue;
+          final rollingOpen = row.openEnded && !row.closed;
+          if (row.postedDate != null && row.postedDate!.compareTo(cutoff) < 0 && !rollingOpen) continue;
           if (!isRecruitmentTitle(row.title)) continue;
           rows[row.externalId] = row;
         }
@@ -312,7 +315,7 @@ class HousingBoardFetch {
         period = (start: period.start, end: shiftIsoDate(today, -1));
       }
       final eligibility = extractEligibilityExcerpt(text);
-      if (period.end == null && row.postedDate != null && row.postedDate!.compareTo(undatedCutoff) < 0) continue;
+      if (period.end == null && period.start == null && row.postedDate != null && row.postedDate!.compareTo(undatedCutoff) < 0) continue;
 
       var supply = resolveSupply(row.title) ?? parseSupplyType(row.title);
       if (supply == 'other') supply = parseSupplyType('${row.title} ${text.length > 400 ? text.substring(0, 400) : text}');
@@ -465,6 +468,7 @@ List<_BoardRow> _parseGhApplyList(String html, String listUrl) {
         postedDate: parseIsoDate(cells[5]) ?? parseGhDate(cells[5]),
         applicationEnd: parseIsoDate(cells[6]),
         closed: cells[7].contains('마감') || cells[7].contains('종료'),
+        openEnded: parseIsoDate(cells[6]) == null,
         sigungu: region.endsWith('시') || region.endsWith('군') || region.endsWith('구') ? region : guessGhSigungu('$region $title'),
         detailUrl: 'https://apply.gh.or.kr/sb/sr/$board/selectPbancDetailView.do?pbancKndCd=$knd&pbancNo=$pbancNo',
       ),

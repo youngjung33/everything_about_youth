@@ -3,6 +3,20 @@ import 'package:everything_about_youth/core/local/iso_date.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('마감일 없는 온라인접수기간을 하루 접수로 보면 실패한다', () {
+    final period = extractApplicationPeriod('온라인접수기간 : 2026.09.01 09:00 ~');
+    expect(period.start, '2026-09-01');
+    expect(period.end, isNull);
+  });
+
+  test('인터넷청약 안내 뒤 열린 온라인접수기간을 하루 접수로 보면 실패한다', () {
+    final period = extractApplicationPeriod(
+      '인터넷청약 진행상태가 보여지는 주택형 안내 테이블 주택형 전용면적 안내사항 공급일정 온라인접수기간 : 2026.09.01 09:00 ~ 접수처 정보',
+    );
+    expect(period.start, '2026-09-01');
+    expect(period.end, isNull);
+  });
+
   test('신청접수 라벨의 기간을 못 읽으면 실패한다', () {
     final period = extractApplicationPeriod('❍ 신청접수 : 2026. 10.07(수) ~ 10.08(목)');
     expect(period.start, '2026-10-07');

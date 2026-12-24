@@ -12,6 +12,24 @@ const FETCHED_AT = "2026-10-12T03:00:00.000Z";
 const ctx = { fetchedAt: FETCHED_AT, today: "2026-10-12" };
 
 describe("LH", () => {
+  it("상시 공고를 게시일 점 파라미터로만 조회하면 실패한다", async () => {
+    const urls: string[] = [];
+    const source = new LhSource({
+      serviceKey: "k",
+      delayMs: 0,
+      fetchSupply: false,
+      getText: async (url) => {
+        urls.push(url);
+        return JSON.stringify([{ dsSch: [] }, { resHeader: [{ SS_CODE: "Y" }] }]);
+      },
+    });
+    await source.fetchNotices({ fetchedAt: FETCHED_AT });
+    const params = new URL(urls[0]!).searchParams;
+    expect(params.get("PAN_NT_ST_DT")).toBeNull();
+    expect(params.get("PAN_ST_DT")).toBe("20251012");
+    expect(params.get("PAN_ED_DT")).toBe("20261012");
+  });
+
   it("공고일이 마감일보다 늦으면 공고일로 쓰지 않으면 실패한다", () => {
     const d = mapLhItem(
       {
@@ -125,7 +143,8 @@ describe("LH", () => {
     const drafts = await source.fetchNotices({ fetchedAt: FETCHED_AT });
     expect(drafts).toHaveLength(102);
     expect(new URL(urls[0]!).searchParams.get("serviceKey")).toBe("k+");
-    expect(new URL(urls[0]!).searchParams.get("PAN_NT_ST_DT")).toBe("2025.10.12");
+    expect(new URL(urls[0]!).searchParams.get("PAN_ST_DT")).toBe("20251012");
+    expect(new URL(urls[0]!).searchParams.get("PAN_ED_DT")).toBe("20261012");
   });
 
   it("서비스키가 없으면 사용 불가", () => {
@@ -281,6 +300,34 @@ describe("LH 공급정보 (실제 응답 형식)", () => {
       { dsSch: [] },
       { dsList: [listItem("A1"), listItem("A2"), listItem("A3", { SPL_INF_TP_CD: "" })], resHeader: [{ SS_CODE: "Y" }] },
     ]);
+
+    it("마감 공고까지 공급정보를 조회하면 실패한다", async () => {
+      const supplyCalls: string[] = [];
+      const body = JSON.stringify([
+        { dsSch: [] },
+        {
+          dsList: [
+            listItem("OPEN1"),
+            listItem("CLOSED1", { PAN_SS: "접수마감", CLSG_DT: "2026.10.01" }),
+          ],
+          resHeader: [{ SS_CODE: "Y" }],
+        },
+      ]);
+      const source = new LhSource({
+        serviceKey: "k",
+        delayMs: 0,
+        getText: async (url) => {
+          const u = new URL(url);
+          if (u.pathname.endsWith("getLeaseNoticeSplInfo1")) {
+            supplyCalls.push(u.searchParams.get("PAN_ID")!);
+            return JSON.stringify(happy);
+          }
+          return u.searchParams.get("UPP_AIS_TP_CD") === "06" ? body : JSON.stringify([{ dsSch: [] }, { resHeader: [{ SS_CODE: "Y" }] }]);
+        },
+      });
+      await source.fetchNotices({ fetchedAt: FETCHED_AT });
+      expect(supplyCalls).toEqual(["OPEN1"]);
+    });
 
     it("공고마다 공급정보를 조회해 반영하고, 실패한 공고는 목록 정보만 유지한다", async () => {
       const warnings: string[] = [];

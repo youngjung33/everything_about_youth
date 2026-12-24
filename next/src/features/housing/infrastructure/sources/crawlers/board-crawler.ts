@@ -103,7 +103,8 @@ export class BoardCrawlerSource implements NoticeSourcePort {
         const pageRows = strategy.parseList(html, listUrl);
         if (pageRows.length === 0) break;
         for (const row of pageRows) {
-          if (row.postedDate && row.postedDate < cutoff) continue;
+          const rollingOpen = !row.closed && row.applicationEnd === null;
+          if (row.postedDate && row.postedDate < cutoff && !rollingOpen) continue;
           if (!isRecruitmentTitle(row.title)) continue;
           rows.set(row.externalId, row);
         }
@@ -161,7 +162,7 @@ export class BoardCrawlerSource implements NoticeSourcePort {
     if (row.closed && (!end || end >= today)) end = shiftDays(today, -1);
 
     // 접수기간을 알 수 없는 글은 오래되었으면 이미 끝난 것으로 보고 버린다.
-    if (!end && row.postedDate && row.postedDate < undatedCutoff) return null;
+    if (!end && !start && row.postedDate && row.postedDate < undatedCutoff) return null;
 
     let supplyType = strategy.resolveSupplyType?.(row.title) ?? parseSupplyType(row.title);
     if (supplyType === "other") supplyType = parseSupplyType(`${row.title} ${detail.text.slice(0, 400)}`);

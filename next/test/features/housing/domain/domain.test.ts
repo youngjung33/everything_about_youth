@@ -129,6 +129,30 @@ describe("identity", () => {
     expect(notice.eligibilityText).toContain("국민임대");
   });
 
+  it("마감일 없는 공식 재수집이 잘못된 하루 마감을 유지하면 실패한다", () => {
+    const closed = createNotice(
+      baseDraft({
+        title: "연천BIX 경기행복주택 기업체 기숙사 추가모집 공고",
+        organization: "경기주택도시공사",
+        applicationStart: "2026-09-01",
+        applicationEnd: "2026-09-01",
+        announcementDate: "2026-08-24",
+        sources: [{ source: "gh", externalId: "sr7150-811", url: null, raw: {}, fetchedAt: "" }],
+      }),
+    );
+    const openEnded = createNotice(
+      baseDraft({
+        title: "연천BIX 경기행복주택 기업체 기숙사 추가모집 공고",
+        organization: "경기주택도시공사",
+        applicationStart: "2026-09-01",
+        applicationEnd: null,
+        announcementDate: "2026-08-24",
+        sources: [{ source: "gh", externalId: "sr7150-811", url: null, raw: {}, fetchedAt: "" }],
+      }),
+    );
+    expect(mergeNotice(closed, openEnded).applicationEnd).toBeNull();
+  });
+
   it("마이홈이 LH 공식 마감을 다시 열면 실패한다", () => {
     const lh = createNotice(
       baseDraft({
@@ -150,6 +174,51 @@ describe("identity", () => {
     const merged = mergeNotice(lh, myhome);
     expect(merged.applicationEnd).toBe("2026-12-21");
     expect(merged.applicationStart).toBe("2026-12-16");
+  });
+
+  it("이전 회차가 마감돼도 정정 공고 요약이 접수마감으로 덮이면 실패한다", () => {
+    const closedRound = createNotice(
+      baseDraft({
+        title: "[정정공고]대전대동2 1BL 공공분양 추가 입주자모집공고",
+        announcementDate: "2026-09-04",
+        applicationStart: null,
+        applicationEnd: "2026-12-23",
+        eligibilityText: "공고 상태: 접수마감\n공급유형: 분양주택 · 분양주택\n공고일: 2026-09-04\n접수 마감: 2026-12-23",
+        sources: [
+          {
+            source: "lh",
+            externalId: "0000061171",
+            url: null,
+            raw: { PAN_SS: "접수마감", CLSG_DT: "2027.11.30" },
+            fetchedAt: "",
+          },
+        ],
+      }),
+    );
+    const current = createNotice(
+      baseDraft({
+        title: "[정정공고]대전대동2 1BL 공공분양 추가 입주자모집공고",
+        announcementDate: "2026-09-04",
+        applicationStart: null,
+        applicationEnd: "2027-11-30",
+        eligibilityText: "공고 상태: 공고중\n공급유형: 분양주택 · 분양주택\n공고일: 2026-09-04\n접수 마감: 2027-11-30",
+        sources: [
+          {
+            source: "lh",
+            externalId: "0000061234",
+            url: null,
+            raw: { PAN_SS: "공고중", CLSG_DT: "2027.11.30" },
+            fetchedAt: "",
+          },
+        ],
+      }),
+    );
+    const openThenClosed = mergeNotice(current, closedRound);
+    const closedThenOpen = mergeNotice(closedRound, current);
+    expect(openThenClosed.eligibilityText).toContain("공고 상태: 공고중");
+    expect(openThenClosed.eligibilityText).not.toContain("접수마감");
+    expect(closedThenOpen.eligibilityText).toContain("공고 상태: 공고중");
+    expect(closedThenOpen.eligibilityText).not.toContain("접수마감");
   });
 
   it("이전 회차가 마감돼도 정정 상세가 공고중이면 마감을 앞당기면 실패한다", () => {
@@ -219,6 +288,27 @@ describe("identity", () => {
       }),
     );
     expect(notice.announcementDate).toBeNull();
+  });
+
+  it("정정 회차가 공고중이면 병합 요약은 공고중을 유지한다", () => {
+    const closedRound = createNotice(
+      baseDraft({
+        title: "[정정공고]대전대동2 1BL 공공분양 추가 입주자모집공고",
+        applicationEnd: "2026-12-23",
+        eligibilityText: "공고 상태: 접수마감\n접수 마감: 2026-12-23",
+        sources: [{ source: "lh", externalId: "0000061171", url: null, raw: { PAN_SS: "접수마감", CLSG_DT: "2027.11.30" }, fetchedAt: "" }],
+      }),
+    );
+    const current = createNotice(
+      baseDraft({
+        title: "[정정공고]대전대동2 1BL 공공분양 추가 입주자모집공고",
+        applicationEnd: "2027-11-30",
+        eligibilityText: "공고 상태: 공고중\n접수 마감: 2027-11-30",
+        sources: [{ source: "lh", externalId: "0000061234", url: null, raw: { PAN_SS: "공고중", CLSG_DT: "2027.11.30" }, fetchedAt: "" }],
+      }),
+    );
+    expect(mergeNotice(closedRound, current).eligibilityText).toContain("공고 상태: 공고중");
+    expect(mergeNotice(current, closedRound).applicationEnd).toBe("2027-11-30");
   });
 
   it("기관명을 정규화한다", () => {

@@ -91,7 +91,8 @@ function extendScheduleEnd(
   const slice = body.slice(idx);
   const stop = /서류심사|자격심사|당첨자|합격자발표|대상자발표|입주자\s*발표|입주가능일|주택개방|서류접수\s*결과/.exec(slice);
   const window = stop ? slice.slice(0, stop.index) : slice.slice(0, 420);
-  let latest = period.end ?? period.start;
+  if (period.end == null) return period;
+  let latest = period.end;
   const dates = window.matchAll(new RegExp(FULL_DATE.source, "g"));
   for (const match of dates) {
     if (match.index === undefined) continue;
@@ -115,14 +116,15 @@ function periodAfterLabel(body: string, idx: number, label: string): { start: Is
   const sep = rest.slice(0, 40).search(/[~∼～]/);
   let end: IsoDate | null = start;
   if (sep >= 0) {
+    end = null;
     const afterSep = rest.slice(sep + 1, sep + 81);
     const full = FULL_DATE.exec(afterSep);
     if (full && full.index !== undefined && full.index < 20 && !dateIsSince(afterSep, full.index + full[0].length)) {
-      end = parseIsoDate(full[0]) ?? start;
+      end = parseIsoDate(full[0]);
     } else {
       const short = SHORT_YEAR_DATE.exec(afterSep);
       if (short && short.index !== undefined && short.index < 20 && !dateIsSince(afterSep, short.index + short[0].length)) {
-        end = parseIsoDate(`20${short[1]}-${short[2]}-${short[3]}`) ?? start;
+        end = parseIsoDate(`20${short[1]}-${short[2]}-${short[3]}`);
       } else {
         const [sy, sm] = start.split("-").map(Number) as [number, number];
         const partial = PARTIAL_DATE.exec(afterSep);
@@ -130,18 +132,18 @@ function periodAfterLabel(body: string, idx: number, label: string): { start: Is
           const month = Number(partial[1]);
           const day = Number(partial[2]);
           const year = month < sm ? sy + 1 : sy;
-          end = parseIsoDate(`${year}-${month}-${day}`) ?? start;
+          end = parseIsoDate(`${year}-${month}-${day}`);
         } else {
           const dayOnly = DAY_ONLY.exec(afterSep);
           if (dayOnly && dayOnly.index !== undefined && dayOnly.index < 8) {
-            end = parseIsoDate(`${sy}-${sm}-${Number(dayOnly[1])}`) ?? start;
+            end = parseIsoDate(`${sy}-${sm}-${Number(dayOnly[1])}`);
           }
         }
       }
     }
   }
   const ordered = orderDateRange(start, end);
-  if (!schedule) return ordered;
+  if (!schedule || ordered.end == null) return ordered;
   return extendScheduleEnd(body, idx, ordered);
 }
 

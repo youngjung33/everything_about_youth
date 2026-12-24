@@ -191,6 +191,22 @@ describe("SqliteNoticeRepository", () => {
     expect(targets[0]!.urls.sort()).toEqual(["https://apply.lh.or.kr/new", "https://apply.lh.or.kr/old"]);
   });
 
+  it("합쳐진 상시 게시판 공고를 이전 외부 ID 가 빠졌다고 닫으면 실패한다", async () => {
+    const merged = make({
+      title: "연천BIX 경기행복주택 기업체 기숙사 추가모집 공고",
+      organization: "경기주택도시공사",
+      applicationStart: "2026-09-01",
+      applicationEnd: null,
+      sources: [
+        { source: "gh", externalId: "65116", url: "https://www.gh.or.kr/old", raw: {}, fetchedAt: "2026-10-12T00:00:00Z" },
+        { source: "gh", externalId: "sr7150-811", url: "https://apply.gh.or.kr/811", raw: {}, fetchedAt: "2026-10-12T00:00:00Z" },
+      ],
+    });
+    await repo.upsertMany([merged]);
+    expect(await repo.closeUndatedMissing!("gh", ["sr7150-811"], TODAY)).toBe(0);
+    expect((await repo.findById(merged.id))!.applicationEnd).toBeNull();
+  });
+
   it("정정으로 합쳐진 공고를 이전 PAN 이 빠졌다고 닫으면 실패한다", async () => {
     const merged = make({
       title: "[정정공고]대전대동2 1BL 공공분양 추가 입주자모집공고",

@@ -18,6 +18,21 @@ import { shStrategy } from "@/features/housing/infrastructure/sources/crawlers/s
 const FETCHED_AT = "2026-10-12T03:00:00.000Z";
 
 describe("board text 추출", () => {
+  it("마감일 없는 온라인접수기간을 하루 접수로 보면 실패한다", () => {
+    expect(extractApplicationPeriod("온라인접수기간 : 2026.09.01 09:00 ~")).toEqual({
+      start: "2026-09-01",
+      end: null,
+    });
+  });
+
+  it("인터넷청약 안내 뒤 열린 온라인접수기간을 하루 접수로 보면 실패한다", () => {
+    expect(
+      extractApplicationPeriod(
+        "인터넷청약 진행상태가 보여지는 주택형 안내 테이블 주택형 전용면적 안내사항 공급일정 온라인접수기간 : 2026.09.01 09:00 ~ 접수처 정보",
+      ),
+    ).toEqual({ start: "2026-09-01", end: null });
+  });
+
   it("신청접수 라벨의 기간을 못 읽으면 실패한다", () => {
     expect(extractApplicationPeriod("❍ 신청접수 : 2026. 10.07(수) ~ 10.08(목)")).toEqual({
       start: "2026-10-07",
@@ -286,6 +301,26 @@ const ghDetailHtml = `<html><body><script>var a=1;</script><div>메뉴</div>
 </body></html>`;
 
 describe("GH 크롤러", () => {
+  it("조회 기간보다 오래 게시된 상시 공고를 버리면 실패한다", async () => {
+    const rolling = `<table class="board_tbl"><tbody>
+${ghApplyRow("811", "연천BIX 경기행복주택 기업체 기숙사 추가모집 공고", "연천군", "2026-08-24", "-", "-")}
+</tbody></table>`;
+    const source = new BoardCrawlerSource(ghStrategy, {
+      fetchText: async (url) =>
+        url.includes("selectPbancRentHouseList")
+          ? url.includes("sr7150") && url.includes("pageIndex=1")
+            ? rolling
+            : "<table class='board_tbl'><tbody></tbody></table>"
+          : "<html><body>온라인접수기간 : 2026.09.01 09:00 ~</body></html>",
+    });
+    const drafts = await source.fetchNotices({ fetchedAt: "2026-12-24T03:00:00.000Z" });
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]).toMatchObject({
+      applicationStart: "2026-09-01",
+      applicationEnd: null,
+    });
+  });
+
   it("날짜(YY.MM.DD)를 정규화한다", () => {
     expect(parseGhDate(" 26.10.08 ")).toBe("2026-10-08");
     expect(parseGhDate("26.1.5")).toBe("2026-01-05");

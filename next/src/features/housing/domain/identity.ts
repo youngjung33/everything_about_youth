@@ -150,6 +150,10 @@ function pickMergedDate(
 ): Notice["applicationStart"] {
   const existingRank = sourceAuthority(existing);
   const incomingRank = sourceAuthority(incoming);
+  // 공식 게시판이 시작일만 있고 마감이 비어 있으면 상시 접수로 다시 연다.
+  if (key === "applicationEnd" && incoming.applicationEnd == null && incoming.applicationStart != null && incomingRank >= existingRank) {
+    return null;
+  }
   if (incomingRank > existingRank) return incoming[key] ?? existing[key];
   if (existingRank > incomingRank) return existing[key] ?? incoming[key];
   return incoming[key] ?? existing[key];
@@ -188,6 +192,30 @@ function lhAnyPanClosed(sources: NoticeSourceRef[]): boolean {
   });
 }
 
+/** 병합된 LH 회차 중 아직 공고중·접수중인 상태가 있으면 true. */
+function lhAnyPanOpen(sources: NoticeSourceRef[]): boolean {
+  return sources.some((source) => {
+    const status = lhPanStatus(source);
+    return status !== null && !isLhPanClosed(status);
+  });
+}
+
+/** LH 발췌가 마감·발표 회차에서 온 문구이면 true. */
+function isClosedLhEligibility(text: string | null): boolean {
+  return Boolean(text && /공고 상태:\s*(접수마감|당첨자발표|계약마감)/.test(text));
+}
+
+/** 정정 회차가 아직 열려 있으면 이전 마감 회차 요약을 쓰지 않는다. */
+function pickMergedEligibility(existing: Notice, incoming: Notice, sources: NoticeSourceRef[]): string | null {
+  const incomingText = incoming.eligibilityText;
+  const existingText = existing.eligibilityText;
+  if (lhAnyPanOpen(sources) || lhOpenClsgDates(sources).length > 0) {
+    if (incomingText && !isClosedLhEligibility(incomingText)) return incomingText;
+    if (existingText && !isClosedLhEligibility(existingText)) return existingText;
+  }
+  return incomingText ?? existingText;
+}
+
 /** 더 늦은 날짜를 고른다. */
 function laterDate(a: IsoDate | null, b: IsoDate | null): IsoDate | null {
   if (!a) return b;
@@ -220,7 +248,7 @@ export function mergeNotice(existing: Notice, incoming: Notice): Notice {
     announcementDate: incoming.announcementDate ?? existing.announcementDate,
     winnerAnnouncementDate: incoming.winnerAnnouncementDate ?? existing.winnerAnnouncementDate,
     totalHouseholds: incoming.totalHouseholds ?? existing.totalHouseholds,
-    eligibilityText: incoming.eligibilityText ?? existing.eligibilityText,
+    eligibilityText: pickMergedEligibility(existing, incoming, sources),
     url: existing.url ?? incoming.url,
     complexes: pickComplexes(existing.complexes, incoming.complexes),
     sources,

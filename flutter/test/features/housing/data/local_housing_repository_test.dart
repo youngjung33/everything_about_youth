@@ -418,6 +418,33 @@ void main() {
     expect(fetcher.requested.any((uri) => uri.host.contains('apply.lh.or.kr') || uri.host.contains('myhome.go.kr')), isFalse);
   });
 
+  test('조회 기간보다 오래 게시된 GH 상시 공고를 버리면 실패한다', () async {
+    const html = '''
+      <table class="board_tbl"><tbody>
+        <tr>
+          <td>1</td><td>행복주택</td>
+          <td><a href="#a" data-pbancNo="811" data-pbancKndCd="01">연천BIX 경기행복주택 기업체 기숙사 추가모집 공고</a></td>
+          <td>연천군</td><td></td>
+          <td>2026-08-24</td><td>-</td><td>-</td><td></td><td>10</td>
+        </tr>
+      </tbody></table>
+    ''';
+    const detail = '온라인접수기간 : 2026.09.01 09:00 ~ 신청자격 : 무주택';
+    final repo = LocalHousingRepository(
+      saved: _MemorySaved(),
+      fetcher: MemoryCatalogFetcher({
+        'https://apply.gh.or.kr/robots.txt': 'User-agent: *\nAllow: /',
+        HousingBoardFetch.ghList: html,
+        'https://apply.gh.or.kr/sb/sr/sr7150/selectPbancDetailView.do?pbancKndCd=01&pbancNo=811': detail,
+      }),
+      now: () => DateTime.utc(2026, 12, 24),
+    );
+    final page = await repo.searchNotices(filters: HousingFilters.initial, profile: ApplicantProfile.empty);
+    final item = page.items.firstWhere((e) => e.id == 'local_gh_sr7150-811');
+    expect(item.applicationStart, '2026-09-01');
+    expect(item.applicationEnd, isNull);
+  });
+
   test('칸이 닫히지 않은 GH 목록의 접수마감 공고는 접수로 보지 않는다', () async {
     const html = '''
       <table class="board_tbl"><tbody>

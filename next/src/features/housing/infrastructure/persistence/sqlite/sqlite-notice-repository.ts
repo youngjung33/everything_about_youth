@@ -406,7 +406,10 @@ export class SqliteNoticeRepository implements NoticeRepository {
       .innerJoin(noticeSources, eq(noticeSources.noticeId, notices.id))
       .where(and(eq(noticeSources.source, source), isNull(notices.applicationEnd)))
       .all();
-    const staleIds = [...new Set(rows.filter((row) => !keep.has(row.externalId)).map((row) => row.id))];
+    const keptNoticeIds = new Set(rows.filter((row) => keep.has(row.externalId)).map((row) => row.id));
+    const staleIds = [
+      ...new Set(rows.filter((row) => !keep.has(row.externalId) && !keptNoticeIds.has(row.id)).map((row) => row.id)),
+    ];
     if (staleIds.length === 0) return 0;
     const end = previousDay(today);
     const nowIso = new Date().toISOString();

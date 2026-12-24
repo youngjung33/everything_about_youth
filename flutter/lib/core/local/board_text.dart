@@ -97,14 +97,15 @@ String htmlToPlain(String html) => compactText(
   final sep = rest.substring(0, rest.length.clamp(0, 40)).indexOf(RegExp(r'[~∼～]'));
   String? end = start;
   if (sep >= 0) {
+    end = null;
     final afterSep = rest.substring(sep + 1, (sep + 81).clamp(0, rest.length));
     final full = _fullDate.firstMatch(afterSep);
     if (full != null && full.start < 20 && !_dateIsSince(afterSep, full.end)) {
-      end = parseIsoDate(full.group(0)) ?? start;
+      end = parseIsoDate(full.group(0));
     } else {
       final short = _shortYearDate.firstMatch(afterSep);
       if (short != null && short.start < 20 && !_dateIsSince(afterSep, short.end)) {
-        end = parseIsoDate('20${short.group(1)}-${short.group(2)}-${short.group(3)}') ?? start;
+        end = parseIsoDate('20${short.group(1)}-${short.group(2)}-${short.group(3)}');
       } else {
         final parts = start.split('-').map(int.parse).toList();
         final sy = parts[0];
@@ -114,18 +115,18 @@ String htmlToPlain(String html) => compactText(
           final month = int.parse(partial.group(1)!);
           final day = int.parse(partial.group(2)!);
           final year = month < sm ? sy + 1 : sy;
-          end = parseIsoDate('$year-$month-$day') ?? start;
+          end = parseIsoDate('$year-$month-$day');
         } else {
           final dayOnly = _dayOnly.firstMatch(afterSep);
           if (dayOnly != null && dayOnly.start < 8) {
-            end = parseIsoDate('$sy-$sm-${dayOnly.group(1)}') ?? start;
+            end = parseIsoDate('$sy-$sm-${dayOnly.group(1)}');
           }
         }
       }
     }
   }
   final ordered = orderDateRange(start, end);
-  if (!schedule) return ordered;
+  if (!schedule || ordered.end == null) return ordered;
   return _extendScheduleEnd(body, idx, ordered);
 }
 
@@ -133,7 +134,8 @@ String htmlToPlain(String html) => compactText(
   final stop = RegExp(r'서류심사|자격심사|당첨자|합격자발표|대상자발표|입주자\s*발표|입주가능일|주택개방|서류접수\s*결과').firstMatch(body.substring(idx));
   final endAt = stop == null ? (idx + 420).clamp(0, body.length) : (idx + stop.start).clamp(0, body.length);
   final window = body.substring(idx, endAt);
-  var latest = period.end ?? period.start;
+  if (period.end == null) return period;
+  var latest = period.end;
   for (final match in _fullDate.allMatches(window)) {
     if (_dateIsSince(window, match.end)) continue;
     final date = parseIsoDate(match.group(0));
