@@ -18,6 +18,7 @@ class BoardNotice {
     this.sigungu,
     this.postedDate,
     this.announcementDate,
+    this.winnerAnnouncementDate,
     this.applicationStart,
     this.applicationEnd,
     this.eligibilityText,
@@ -41,6 +42,7 @@ class BoardNotice {
   final String url; // url
   final String? postedDate; // postedDate
   final String? announcementDate; // announcementDate
+  final String? winnerAnnouncementDate; // winnerAnnouncementDate
   final String? applicationStart; // applicationStart
   final String? applicationEnd; // applicationEnd
   final String? eligibilityText; // eligibilityText
@@ -64,6 +66,7 @@ class BoardNotice {
     'url': url,
     'postedDate': postedDate,
     'announcementDate': announcementDate,
+    'winnerAnnouncementDate': winnerAnnouncementDate,
     'applicationStart': applicationStart,
     'applicationEnd': applicationEnd,
     'eligibilityText': eligibilityText,
@@ -98,6 +101,7 @@ class BoardNotice {
       url: '${raw['url'] ?? ''}',
       postedDate: raw['postedDate'] is String ? raw['postedDate'] as String : null,
       announcementDate: raw['announcementDate'] is String ? raw['announcementDate'] as String : null,
+      winnerAnnouncementDate: raw['winnerAnnouncementDate'] is String ? raw['winnerAnnouncementDate'] as String : null,
       applicationStart: raw['applicationStart'] is String ? raw['applicationStart'] as String : null,
       applicationEnd: raw['applicationEnd'] is String ? raw['applicationEnd'] as String : null,
       eligibilityText: raw['eligibilityText'] is String ? raw['eligibilityText'] as String : null,
@@ -332,6 +336,7 @@ class HousingBoardFetch {
           url: row.detailUrl,
           postedDate: row.postedDate,
           announcementDate: extractAnnouncementDate(text) ?? row.postedDate,
+          winnerAnnouncementDate: extractWinnerAnnouncementDate(text),
           applicationStart: period.start,
           applicationEnd: period.end,
           eligibilityText: eligibility,

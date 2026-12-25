@@ -3,6 +3,7 @@ import { parseIsoDate } from "@/common/domain/date";
 import type { SupplyType } from "@/features/housing/domain/enums";
 import type { BoardDetail, BoardRow, BoardStrategy } from "../board-crawler";
 import { parseGhAttachments } from "../board-attachments";
+import { htmlToPlain } from "../board-text";
 
 const APPLY = "https://apply.gh.or.kr";
 
@@ -99,9 +100,7 @@ export const ghStrategy: BoardStrategy = {
   },
 
   parseDetail(html: string): BoardDetail {
-    const $ = cheerio.load(html);
-    $("script, style").remove();
-    return { text: $("body").text() };
+    return { text: htmlToPlain(html) };
   },
 
   parseAttachments: (html) => parseGhAttachments(html),

@@ -315,7 +315,7 @@ export function extractDocumentText(bytes: Uint8Array, filename?: string): strin
   if (bytes.length >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4b) {
     return extractHwpText(bytes);
   }
-  const lower = (filename ?? "").toLowerCase();
+  const lower = (filename ?? "").replace(/\s*\([\d,]+\s*bytes?\)\s*$/i, "").trim().toLowerCase();
   if (lower.endsWith(".pdf")) return extractPdfText(bytes);
   if (lower.endsWith(".hwp") || lower.endsWith(".hwpx")) return extractHwpText(bytes);
   return null;

@@ -551,6 +551,28 @@ void main() {
     expect(listCalls, 3);
   });
 
+  test('당첨자 발표 날짜가 없으면 상세 발표일을 비운다', () async {
+    const html = '''
+      <a onclick="getDetailView('123')">청년안심주택 모집 NEW</a>
+    ''';
+    const detail = '접수기간 : 2026. 12. 01. ~ 2026. 12. 31. 신청자격 : 무주택 당첨자 발표는 개별 문자로 안내합니다.';
+    final fetcher = MemoryCatalogFetcher({
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=1&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=2&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=3&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=1': detail,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=2': detail,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=3': detail,
+    });
+    final repo = LocalHousingRepository(
+      saved: _MemorySaved(),
+      fetcher: fetcher,
+      now: () => DateTime.utc(2026, 12, 10),
+    );
+    final notice = await repo.getNotice('local_sh_123', profile: ApplicantProfile.empty);
+    expect(notice.winnerAnnouncementDate, isNull);
+  });
+
   test('SH 목록을 가져오면 공고와 주소 항목을 함께 보여 준다', () async {
     const html = '''
       <a onclick="getDetailView('123')">청년안심주택 모집 NEW</a>
@@ -572,6 +594,28 @@ void main() {
     final page = await repo.searchNotices(filters: HousingFilters.initial, profile: ApplicantProfile.empty);
     expect(page.items.any((item) => item.id == 'local_sh_123'), isTrue);
     expect(page.items.any((item) => item.id == 'local_lh_portal'), isTrue);
+  });
+
+  test('SH 상세의 당첨자 발표일을 로컬 상세에 보여 준다', () async {
+    const html = '''
+      <a onclick="getDetailView('123')">청년안심주택 모집 NEW</a>
+    ''';
+    const detail = '접수기간 : 2026. 12. 01. ~ 2026. 12. 31. 신청자격 : 무주택 당첨자 발표 : 2027.03.15.';
+    final fetcher = MemoryCatalogFetcher({
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=1&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=2&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=3&page=1': html,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=1': detail,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=2': detail,
+      'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=3': detail,
+    });
+    final repo = LocalHousingRepository(
+      saved: _MemorySaved(),
+      fetcher: fetcher,
+      now: () => DateTime.utc(2026, 12, 10),
+    );
+    final notice = await repo.getNotice('local_sh_123', profile: ApplicantProfile.empty);
+    expect(notice.winnerAnnouncementDate, '2027-03-15');
   });
 
   test('오피스텔 공고는 아파트 필터에서 빠진다', () async {

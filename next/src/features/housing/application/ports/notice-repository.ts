@@ -59,12 +59,14 @@ export interface NoticeRepository {
   backfillLhRegions?(): Promise<number>; // 저장된 LH 원본 지역명으로 비어 있는 공고 지역을 채운다
   /** 같은 제목의 새 공고가 수집됐는데 이전 외부 ID 가 빠진 건을 어제 마감으로 닫는다. */
   closeSupersededMissing?(source: SourceId, keepExternalIds: readonly string[], today: IsoDate): Promise<number>; // 같은 제목의 새 공고가 수집됐는데 이전 외부 ID 가 빠진 건을 어제 마감으로 닫는다
-  /** 아직 접수·예정으로 보이는 LH 공고의 상세 주소를 반환한다. */
-  listLhStatusTargets?(today: IsoDate): Promise<Array<{ id: string; urls: string[] }>>; // 아직 접수·예정으로 보이는 LH 공고의 상세 주소
+  /** 아직 접수·예정이거나 어제 닫힌 LH 공고, 그리고 마이홈 LH 원문 공고의 상세 주소를 반환한다. */
+  listLhStatusTargets?(today: IsoDate): Promise<Array<{ id: string; urls: string[] }>>; // 아직 접수·예정이거나 어제 닫힌 LH 공고, 마이홈 LH 원문 공고의 상세 주소
   /** 마이홈만 있고 공식 원문 주소가 있는 열린 공고를 반환한다. */
   listOfficialPeriodTargets?(today: IsoDate): Promise<Array<{ id: string; title: string; urls: string[] }>>; // 마이홈만 있고 공식 원문 주소가 있는 열린 공고
   /** 공식 원문에서 읽은 접수 기간으로 날짜를 고친다. */
   applyOfficialPeriod?(id: string, start: IsoDate | null, end: IsoDate | null): Promise<void>; // 공식 원문에서 읽은 접수 기간으로 날짜를 고친다
+  /** 공식 원문에서 읽은 당첨자 발표일로 고친다. */
+  applyOfficialWinnerDate?(id: string, date: IsoDate | null): Promise<void>; // 공식 원문에서 읽은 당첨자 발표일로 고친다
   /** 지정한 공고를 어제 마감으로 닫는다. */
   closeNoticeIds?(ids: readonly string[], today: IsoDate): Promise<number>; // 지정한 공고를 어제 마감으로 닫는다
 }

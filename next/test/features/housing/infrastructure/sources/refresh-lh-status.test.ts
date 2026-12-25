@@ -2,15 +2,36 @@ import { describe, expect, it } from "vitest";
 import type { NoticeRepository } from "@/features/housing/application/ports/notice-repository";
 import { RefreshLhOfficialStatus } from "@/features/housing/infrastructure/sources/lh/refresh-lh-status";
 
-class StatusRepo implements Pick<NoticeRepository, "listLhStatusTargets" | "closeNoticeIds"> {
+class StatusRepo
+  implements
+    Pick<
+      NoticeRepository,
+      "listLhStatusTargets" | "closeNoticeIds" | "applyOfficialPeriod" | "applyOfficialWinnerDate" | "findById"
+    >
+{
   closed: string[] = [];
-  constructor(private readonly targets: Array<{ id: string; urls: string[] }>) {}
+  applied: Array<{ id: string; start: string | null; end: string | null }> = [];
+  winners: Array<{ id: string; date: string | null }> = [];
+  constructor(
+    private readonly targets: Array<{ id: string; urls: string[] }>,
+    private readonly ends: Record<string, string | null> = {},
+  ) {}
   async listLhStatusTargets() {
     return this.targets;
+  }
+  async findById(id: string) {
+    if (!(id in this.ends) && !this.targets.some((target) => target.id === id)) return null;
+    return { id, applicationEnd: this.ends[id] ?? null } as Awaited<ReturnType<NoticeRepository["findById"]>>;
   }
   async closeNoticeIds(ids: readonly string[]) {
     this.closed.push(...ids);
     return ids.length;
+  }
+  async applyOfficialPeriod(id: string, start: string | null, end: string | null) {
+    this.applied.push({ id, start, end });
+  }
+  async applyOfficialWinnerDate(id: string, date: string | null) {
+    this.winners.push({ id, date });
   }
 }
 
@@ -44,6 +65,94 @@ describe("RefreshLhOfficialStatus", () => {
       expect(url).toBe("https://lh/blank");
       return "<html>시스템안내</html>";
     }).execute("2026-12-22");
+    expect(repo.closed).toEqual([]);
+  });
+
+  it("이미 마감된 공고를 공식기간 없이 어제 마감으로 다시 닫으면 실패한다", async () => {
+    const repo = new StatusRepo([{ id: "old", urls: ["https://lh/old"] }], { old: "2026-10-23" });
+    await new RefreshLhOfficialStatus(repo as unknown as NoticeRepository, async () => {
+      return "공고상태 접수마감";
+    }).execute("2026-12-26");
+    expect(repo.closed).toEqual([]);
+    expect(repo.applied).toEqual([]);
+  });
+
+  it("공식 스크립트 접수기간을 버리고 어제 마감만 하면 실패한다", async () => {
+    const repo = new StatusRepo([{ id: "gg", urls: ["https://lh/gg"] }], { gg: "2026-12-25" });
+    await new RefreshLhOfficialStatus(repo as unknown as NoticeRepository, async () => {
+      return "공고상태 접수마감 var sbscAcpStDt = '2026.12.16'; var sbscAcpClsgDt = '2026.12.22';";
+    }).execute("2026-12-26");
+    expect(repo.applied).toEqual([{ id: "gg", start: "2026-12-16", end: "2026-12-22" }]);
+    expect(repo.closed).toEqual([]);
+  });
+
+  it("9999 당첨자발표일을 저장하면 실패한다", async () => {
+    const repo = new StatusRepo([{ id: "seoul", urls: ["https://lh/seoul"] }]);
+    await new RefreshLhOfficialStatus(repo as unknown as NoticeRepository, async () => {
+      return "공고상태 접수마감 당첨자발표일 : 9999.01.01";
+    }).execute("2026-12-26");
+    expect(repo.winners).toEqual([{ id: "seoul", date: null }]);
+  });
+
+  it("공식 상세의 당첨자발표일을 버리고 마이홈 날짜를 남기면 실패한다", async () => {
+    const repo = new StatusRepo([
+      {
+        id: "ulsan",
+        urls: ["https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300018799"],
+      },
+    ]);
+    await new RefreshLhOfficialStatus(repo as unknown as NoticeRepository, async () => {
+      return "공고상태 접수마감 접수기간 : 2025.09.29 ~ 2025.10.01 당첨자발표일 : 2026.02.02";
+    }).execute("2026-12-26");
+    expect(repo.winners).toEqual([{ id: "ulsan", date: "2026-02-02" }]);
+  });
+
+  it("상세 조회가 실패하면 당첨자발표일을 바꾸면 실패한다", async () => {
+    const repo = new StatusRepo([{ id: "keep", urls: ["https://lh/missing"] }]);
+    await new RefreshLhOfficialStatus(repo as unknown as NoticeRepository, async () => {
+      throw new Error("timeout");
+    }).execute("2026-12-22");
+    expect(repo.winners).toEqual([]);
+  });
+
+  it("공고중인데 공식 접수 시작일을 버리면 실패한다", async () => {
+    const repo = new StatusRepo([{ id: "gwangju", urls: ["https://lh/gwangju"] }]);
+    await new RefreshLhOfficialStatus(repo as unknown as NoticeRepository, async () => {
+      return "공고상태 공고중 var sbscAcpStDt = '2027.01.04'; var sbscAcpClsgDt = '2027.01.06';";
+    }).execute("2026-12-26");
+    expect(repo.applied).toEqual([{ id: "gwangju", start: "2027-01-04", end: "2027-01-06" }]);
+    expect(repo.closed).toEqual([]);
+  });
+
+  it("공고중 상세 조회가 실패하면 접수기간을 바꾸면 실패한다", async () => {
+    const repo = new StatusRepo([{ id: "keep-open", urls: ["https://lh/missing"] }]);
+    await new RefreshLhOfficialStatus(repo as unknown as NoticeRepository, async () => {
+      throw new Error("timeout");
+    }).execute("2026-12-26");
+    expect(repo.applied).toEqual([]);
+    expect(repo.closed).toEqual([]);
+  });
+
+  it("공고중 본문 접수기간을 버리고 시작일을 비우면 실패한다", async () => {
+    const repo = new StatusRepo([{ id: "seonun", urls: ["https://lh/seonun"] }]);
+    await new RefreshLhOfficialStatus(repo as unknown as NoticeRepository, async () => {
+      return "공고상태 공고중 접수기간 : 2026.12.28 ~ 2026.12.29 서류접수기간 : 2027.01.14 ~ 2027.01.16";
+    }).execute("2026-12-26");
+    expect(repo.applied).toEqual([{ id: "seonun", start: "2026-12-28", end: "2026-12-29" }]);
+    expect(repo.closed).toEqual([]);
+  });
+
+  it("공식 상세가 접수마감인데 공식 접수기간을 버리고 어제 마감만 하면 실패한다", async () => {
+    const repo = new StatusRepo([
+      {
+        id: "ulsan",
+        urls: ["https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300018799"],
+      },
+    ]);
+    await new RefreshLhOfficialStatus(repo as unknown as NoticeRepository, async () => {
+      return "공고상태 접수마감 접수기간 : 2025.09.29 ~ 2025.10.01 서류접수기간 : 2025.10.21 ~ 2025.10.24";
+    }).execute("2026-12-26");
+    expect(repo.applied).toEqual([{ id: "ulsan", start: "2025-09-29", end: "2025-10-01" }]);
     expect(repo.closed).toEqual([]);
   });
 

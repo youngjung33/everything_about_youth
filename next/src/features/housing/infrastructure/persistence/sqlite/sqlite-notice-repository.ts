@@ -499,7 +499,7 @@ export class SqliteNoticeRepository implements NoticeRepository {
     return staleIds.length;
   }
 
-  /** 아직 접수·예정으로 보이는 LH 상세 주소를 반환한다. 마이홈만 있는 LH 원문도 포함한다. */
+  /** 아직 접수·예정이거나 어제 닫힌 LH, 그리고 마이홈 LH 원문 상세 주소를 반환한다. */
   async listLhStatusTargets(today: IsoDate): Promise<Array<{ id: string; urls: string[] }>> {
     const rows = this.db
       .select({
@@ -509,7 +509,18 @@ export class SqliteNoticeRepository implements NoticeRepository {
       })
       .from(notices)
       .innerJoin(noticeSources, eq(noticeSources.noticeId, notices.id))
-      .where(or(isNull(notices.applicationEnd), gte(notices.applicationEnd, today)))
+      .where(
+        or(
+          isNull(notices.applicationEnd),
+          gte(notices.applicationEnd, previousDay(today)),
+          exists(
+            this.db
+              .select({ one: sql`1` })
+              .from(noticeSources)
+              .where(and(eq(noticeSources.noticeId, notices.id), eq(noticeSources.source, "myhome"))),
+          ),
+        ),
+      )
       .all();
     const byId = new Map<string, Set<string>>();
     for (const row of rows) {
@@ -562,6 +573,18 @@ export class SqliteNoticeRepository implements NoticeRepository {
       .set({
         applicationStart: ordered.start,
         applicationEnd: ordered.end,
+        updatedAt: new Date().toISOString(),
+      })
+      .where(eq(notices.id, id))
+      .run();
+  }
+
+  /** 공식 원문 당첨자 발표일로 저장된 날짜를 고친다. */
+  async applyOfficialWinnerDate(id: string, date: IsoDate | null): Promise<void> {
+    this.db
+      .update(notices)
+      .set({
+        winnerAnnouncementDate: date,
         updatedAt: new Date().toISOString(),
       })
       .where(eq(notices.id, id))

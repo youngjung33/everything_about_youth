@@ -8,6 +8,7 @@ import {
   extractApplicationPeriod,
   extractEligibilityExcerpt,
   extractHouseholds,
+  extractWinnerAnnouncementDate,
   isRecruitmentTitle,
 } from "./board-text";
 import { extractDocumentText } from "@/common/infrastructure/crawler/pdf-text";
@@ -180,7 +181,7 @@ export class BoardCrawlerSource implements NoticeSourcePort {
       applicationStart: start,
       applicationEnd: end,
       announcementDate: extractAnnouncementDate(detail.text) ?? row.postedDate,
-      winnerAnnouncementDate: null,
+      winnerAnnouncementDate: extractWinnerAnnouncementDate(detail.text),
       totalHouseholds: extractHouseholds(detail.text),
       eligibilityText: extractEligibilityExcerpt(detail.text),
       url: row.detailUrl,

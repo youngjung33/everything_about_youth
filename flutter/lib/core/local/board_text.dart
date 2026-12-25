@@ -6,11 +6,9 @@ final _partialDate = RegExp(r'(\d{1,2})\s*[.월/]\s*(\d{1,2})');
 final _dayOnly = RegExp(r'(\d{1,2})\s*일');
 
 const _periodLabels = [
-  '청약신청 일정',
-  '청약신청일정',
-  '인터넷 청약',
-  '인터넷청약',
-  '신청일정',
+  '온라인접수기간',
+  '접수처 운영기간',
+  '접수처운영기간',
   '접수기간',
   '신청기간',
   '접수 기간',
@@ -20,12 +18,14 @@ const _periodLabels = [
   '접수일정',
   '접수 일정',
   '모집기간',
-  '서류접수',
-  '모집일정',
-  '온라인접수기간',
-  '접수처 운영기간',
-  '접수처운영기간',
   '접수일',
+  '청약신청 일정',
+  '청약신청일정',
+  '인터넷 청약',
+  '인터넷청약',
+  '신청일정',
+  '모집일정',
+  '서류접수',
 ];
 
 /// HTML 엔티티를 글자로 되돌린다.
@@ -63,13 +63,27 @@ String htmlToPlain(String html) => compactText(
   ),
 );
 
+/// 라벨이 더 긴 단어의 일부이면 건너뛴다. 예: 서류접수기간 안의 접수기간.
+int _findPeriodLabel(String body, String label, int from) {
+  var idx = from;
+  while (true) {
+    idx = body.indexOf(label, idx);
+    if (idx < 0) return -1;
+    if (label == '접수기간' && idx >= 2 && body.substring(idx - 2, idx) == '서류') {
+      idx += label.length;
+      continue;
+    }
+    return idx;
+  }
+}
+
 /// 본문에서 접수 기간을 추출한다.
 ({String? start, String? end}) extractApplicationPeriod(String text) {
   final body = compactText(decodeHtml(text));
   for (final label in _periodLabels) {
     var from = 0;
     while (true) {
-      final idx = body.indexOf(label, from);
+      final idx = _findPeriodLabel(body, label, from);
       if (idx < 0) break;
       from = idx + label.length;
       final afterLabel = body.substring(from, (from + 8).clamp(0, body.length)).trimLeft();
@@ -184,6 +198,23 @@ String? extractAnnouncementDate(String text) {
   return match == null ? null : parseIsoDate(match.group(1));
 }
 
+final _winnerLabel = RegExp(r'당첨자\s*발표(?:일(?:자)?)?');
+final _winnerDate = RegExp(r'(\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2})');
+
+/// 본문에서 당첨자 발표일을 추출한다. 날짜가 없거나 9999 이면 null.
+String? extractWinnerAnnouncementDate(String text) {
+  final body = compactText(text);
+  for (final match in _winnerLabel.allMatches(body)) {
+    final window = body.substring(match.end, (match.end + 48).clamp(0, body.length));
+    final dateMatch = _winnerDate.firstMatch(window);
+    if (dateMatch == null || dateMatch.start > 16) continue;
+    final iso = parseIsoDate(dateMatch.group(1));
+    if (iso == null || iso.compareTo('2099-01-01') >= 0) continue;
+    return iso;
+  }
+  return null;
+}
+
 /// 공급 세대수를 추출한다.
 int? extractHouseholds(String text) {
   final body = compactText(text);
@@ -243,12 +274,39 @@ int? _minWon(String text, RegExp pattern) {
   return min;
 }
 
+final _boardFooter = RegExp(
+  r'\s*(?:\d{4}\.\d{1,2}\.\d{1,2}\.\s*경기주택도시공사|경기주택도시공사\s*매입임대공급시설부|목록으로\s*개인정보처리방침|개인정보처리방침)',
+);
+final _eligibilityAfterFooter = RegExp(r'(?:신청\s*자격|입주자?\s*자격|입주\s*대상|신청\s*대상)');
+
+/// GH 상세 하단에 붙는 기관 푸터·사이트 메뉴를 걷는다. 푸터 뒤에 첨부 본문이 있으면 자격 문구부터 남긴다.
+String stripBoardChrome(String text) {
+  final body = compactText(text);
+  final footer = _boardFooter.firstMatch(body);
+  if (footer == null) return body;
+  final before = body.substring(0, footer.start).trim();
+  final after = body.substring(footer.start);
+  final resume = _eligibilityAfterFooter.firstMatch(after);
+  if (resume == null) return before;
+  return compactText('$before ${after.substring(resume.start)}');
+}
+
+final _eligibilityLabel = RegExp(r'(?:신청\s*자격|입주자?\s*자격(?:\s*요건)?|입주\s*대상(?:자)?\s*자격(?:\s*요건)?|신청\s*대상)');
+
 /// 신청자격 등 공고 발췌.
 String? extractEligibilityExcerpt(String text, {int maxLength = 300}) {
-  final match = RegExp(r'(?:신청\s*자격|입주\s*자격|입주\s*대상(?:자)?\s*자격(?:\s*요건)?|신청\s*대상)\s*[:：]?\s*(.{10,})').firstMatch(compactText(text));
-  if (match == null) return null;
-  final excerpt = match.group(1)!.substring(0, match.group(1)!.length.clamp(0, maxLength));
-  return excerpt.length < match.group(1)!.length ? '$excerpt…' : excerpt;
+  final body = stripBoardChrome(text);
+  for (final match in _eligibilityLabel.allMatches(body)) {
+    final label = match.group(0)!;
+    final after = body.substring(match.end);
+    if (label.replaceAll(RegExp(r'\s+'), '') == '입주자격' && after.isNotEmpty && RegExp(r'^[가-힣]').hasMatch(after)) continue;
+    final rest = after.replaceFirst(RegExp(r'^\s*[:：]?\s*'), '');
+    if (rest.length < 10) continue;
+    final captured = body.substring(match.start);
+    final excerpt = captured.substring(0, captured.length.clamp(0, maxLength));
+    return excerpt.length < captured.length ? '$excerpt…' : excerpt;
+  }
+  return null;
 }
 
 final _excludeTitle = RegExp(

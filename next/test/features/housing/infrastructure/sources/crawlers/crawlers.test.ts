@@ -5,6 +5,8 @@ import { BoardCrawlerSource } from "@/features/housing/infrastructure/sources/cr
 import {
   extractAnnouncementDate,
   extractApplicationPeriod,
+  extractEligibilityExcerpt,
+  extractWinnerAnnouncementDate,
   extractHouseholds,
   guessSigungu,
   INCHEON_SIGUNGU,
@@ -18,6 +20,85 @@ import { shStrategy } from "@/features/housing/infrastructure/sources/crawlers/s
 const FETCHED_AT = "2026-10-12T03:00:00.000Z";
 
 describe("board text 추출", () => {
+  it("PDF에서 입주자격이 요약안내에 붙어 읽히면 발췌가 실패한다", () => {
+    expect(
+      extractEligibilityExcerpt(
+        "구분 입주자격요약안내 () 기업체 기숙사 - 중소기업기본법에 따른 중소기업이고신청일 기준 연천군 및 연접지역파주시 , (, 양주시동두천시포천시철원군에 본사 또는 공장이 소재한 중소기업중견",
+      ),
+    ).toBeNull();
+  });
+
+  it("입주자 자격요건 발췌가 자 자격요건으로 시작하면 실패한다", () => {
+    expect(
+      extractEligibilityExcerpt("Ⅰ. 입주자 자격요건과 Ⅳ. 입주자 선정기준 모두에 부합하는 자만 지원 가능합니다."),
+    ).toMatch(/^입주자\s*자격/);
+  });
+
+  it("게시판 푸터 뒤에 첨부 입주자격이 있으면 발췌가 실패한다", () => {
+    expect(
+      extractEligibilityExcerpt(
+        "온라인접수기간 : 2026.09.01 09:00 ~ 2026.08.24. 경기주택도시공사 매입임대공급시설부 목록으로 개인정보처리방침 입주자격(요약안내) 기업체 기숙사 - 중소기업기본법에 따른 중소기업이고, 신청일 기준 연천군 및 연접지역(파주시, 양주시, 동두천시, 포천시, 철원군)에 본사 또는 공장이 소재한 중소기업",
+      ),
+    ).toContain("파주시, 양주시");
+  });
+
+  it("붙어 있는 PDF 자격 뒤에 읽히는 HWP 자격이 있으면 발췌가 실패한다", () => {
+    const excerpt = extractEligibilityExcerpt(
+      "구분 입주자격요약안내 () 기업체 기숙사 - 중소기업기본법에 따른 중소기업이고신청일 기준 연천군 및 연접지역파주시 입주자격(요약안내) 기업체 기숙사 - 중소기업기본법에 따른 중소기업이고, 신청일 기준 연천군 및 연접지역(파주시, 양주시, 동두천시, 포천시, 철원군)에 본사 또는 공장이 소재한 중소기업",
+    );
+    expect(excerpt).toContain("파주시, 양주시");
+    expect(excerpt).not.toContain("연접지역파주시");
+    expect(excerpt).toMatch(/^입주\s*자격/);
+  });
+
+  it("GH 사이트 하단이 자격 발췌에 남으면 실패한다", () => {
+    expect(
+      extractEligibilityExcerpt(
+        "입주자격 및 제출서류 등 자세한 사항은 아래로 문의하여 주시기 바랍니다. 2026.12.24. 경기주택도시공사 매입임대공급시설부 목록으로 개인정보처리방침",
+      ),
+    ).not.toMatch(/개인정보처리방침|경기주택도시공사/);
+  });
+
+  it("입주자격 발췌가 및 제출서류로 시작하면 실패한다", () => {
+    expect(
+      extractEligibilityExcerpt("입주자격 및 제출서류 등 자세한 사항은 아래로 문의하여 주시기 바랍니다."),
+    ).toMatch(/^입주\s*자격/);
+  });
+
+  it("GH 상세 HTML 칸이 붙어 읽히면 실패한다", () => {
+    expect(
+      ghStrategy.parseDetail(
+        "<html><body><div>연천군 및 연접지역</div><div>파주시</div><div>양주시</div></body></html>",
+      ).text,
+    ).toContain("연접지역 파주시 양주시");
+  });
+
+  it("당첨자 발표 문구만 있고 날짜가 없으면 발표일을 비운다", () => {
+    expect(extractWinnerAnnouncementDate("당첨자 발표는 개별 문자로 안내합니다.")).toBeNull();
+  });
+
+  it("서류제출대상자 발표일을 당첨자 발표일로 보면 실패한다", () => {
+    expect(extractWinnerAnnouncementDate("서류제출대상자 발표일 : 2025.10.20 서류접수기간 : 2025.10.21 ~ 2025.10.24")).toBeNull();
+  });
+
+  it("9999 당첨자 발표일은 비운다", () => {
+    expect(extractWinnerAnnouncementDate("당첨자발표일 : 9999.01.01")).toBeNull();
+  });
+
+  it("LH 메뉴의 인터넷 청약 때문에 서류접수 마감을 신청 마감으로 보면 실패한다", () => {
+    expect(
+      extractApplicationPeriod(
+        "인터넷 청약 청약신청내역 메뉴 공지사항 FAQ 부동산맵 임대주택 분양주택 고객서비스 마이페이지 관심공고 온라인 신청 온라인서류제출 접수기간 : 2025.09.29 ~ 2025.10.01 서류제출대상자 발표일 : 2025.10.20 서류접수기간 : 2025.10.21 ~ 2025.10.24 당첨자발표일 : 2026.02.02",
+      ),
+    ).toEqual({ start: "2025-09-29", end: "2025-10-01" });
+  });
+
+  it("서류접수기간을 접수기간으로 보면 실패한다", () => {
+    expect(
+      extractApplicationPeriod("접수기간 : 2025.09.29 ~ 2025.10.01 서류접수기간 : 2025.10.21 ~ 2025.10.24"),
+    ).toEqual({ start: "2025-09-29", end: "2025-10-01" });
+  });
+
   it("마감일 없는 온라인접수기간을 하루 접수로 보면 실패한다", () => {
     expect(extractApplicationPeriod("온라인접수기간 : 2026.09.01 09:00 ~")).toEqual({
       start: "2026-09-01",
@@ -120,6 +201,7 @@ describe("board text 추출", () => {
   });
   it("공고일/공급호수", () => {
     expect(extractAnnouncementDate("■ 모집공고일 : 2026.10.12.(월)")).toBe("2026-10-12");
+    expect(extractWinnerAnnouncementDate("■ 당첨자 발표 : 2027.03.15.(월) 17시 이후")).toBe("2027-03-15");
     expect(extractHouseholds("■ 공급호수 : 1,234세대")).toBe(1234);
     expect(extractHouseholds("■ 공급호수 : 2세대")).toBe(2);
     expect(extractHouseholds("모집호수: 총 2호")).toBe(2);
@@ -162,7 +244,7 @@ ${rows
 
 const shDetailHtml = `<html><body><nav>분양주택 뉴스 임대주택사업</nav>
 <table><tr><td>은평구 홀몸어르신 은빛주택(수요자맞춤형) 잔여세대 모집 공고 등록일 : 2026-10-12 조회수 : 1,657
-<div>■ 모집공고일 : 2026.10.12.(월) ■ 공급호수 : 2세대 ■ 신청자격 : 첨부된 모집공고문 3~4페이지 참조 ■ 접수기간 : 2026. 10. 26.(월) ~ 2026.11. 06.(금) 18시까지</div></td></tr></table>
+<div>■ 모집공고일 : 2026.10.12.(월) ■ 공급호수 : 2세대 ■ 신청자격 : 첨부된 모집공고문 3~4페이지 참조 ■ 접수기간 : 2026. 10. 26.(월) ~ 2026.11. 06.(금) 18시까지 ■ 당첨자 발표 : 2026.11.20.(금)</div></td></tr></table>
 <table><tr><td>이전글/다음글</td></tr></table></body></html>`;
 
 describe("SH 크롤러", () => {
@@ -220,6 +302,7 @@ describe("SH 크롤러", () => {
       applicationStart: "2026-10-26",
       applicationEnd: "2026-11-06",
       announcementDate: "2026-10-12",
+      winnerAnnouncementDate: "2026-11-20",
       totalHouseholds: 2,
     });
     expect(drafts[0]!.sources[0]).toMatchObject({ source: "sh", externalId: "311349" });
@@ -301,6 +384,15 @@ const ghDetailHtml = `<html><body><script>var a=1;</script><div>메뉴</div>
 </body></html>`;
 
 describe("GH 크롤러", () => {
+  it("같은 공고의 PDF가 HWP보다 먼저 읽히면 실패한다", () => {
+    const files = ghStrategy.parseAttachments?.(
+      `<a href="/sb/sr/selectFileDown.do?fileId=1">연천BIX 모집공고.pdf</a>
+       <a href="/sb/sr/selectFileDown.do?fileId=2">연천BIX 모집공고.hwp</a>`,
+      "https://apply.gh.or.kr/sb/sr/sr7150/selectPbancDetailView.do?pbancKndCd=01&pbancNo=811",
+    );
+    expect(files?.[0]?.filename).toMatch(/\.hwp$/i);
+  });
+
   it("조회 기간보다 오래 게시된 상시 공고를 버리면 실패한다", async () => {
     const rolling = `<table class="board_tbl"><tbody>
 ${ghApplyRow("811", "연천BIX 경기행복주택 기업체 기숙사 추가모집 공고", "연천군", "2026-08-24", "-", "-")}

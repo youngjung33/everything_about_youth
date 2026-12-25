@@ -1,4 +1,5 @@
 import { orderDateRange, parseIsoDate, type IsoDate } from "@/common/domain/date";
+import { stripBoardChrome } from "@/features/housing/domain/catalog-text";
 
 const FULL_DATE = /(\d{4})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})/;
 const SHORT_YEAR_DATE = /(?<!\d)(\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})/;
@@ -6,11 +7,9 @@ const PARTIAL_DATE = /(\d{1,2})\s*[.월/]\s*(\d{1,2})/;
 const DAY_ONLY = /(\d{1,2})\s*일/;
 
 const PERIOD_LABELS = [
-  "청약신청 일정",
-  "청약신청일정",
-  "인터넷 청약",
-  "인터넷청약",
-  "신청일정",
+  "온라인접수기간",
+  "접수처 운영기간",
+  "접수처운영기간",
   "접수기간",
   "신청기간",
   "접수 기간",
@@ -20,12 +19,14 @@ const PERIOD_LABELS = [
   "접수일정",
   "접수 일정",
   "모집기간",
-  "서류접수",
-  "모집일정",
-  "온라인접수기간",
-  "접수처 운영기간",
-  "접수처운영기간",
   "접수일",
+  "청약신청 일정",
+  "청약신청일정",
+  "인터넷 청약",
+  "인터넷청약",
+  "신청일정",
+  "모집일정",
+  "서류접수",
 ];
 
 /** 연속 공백을 한 칸으로 */
@@ -147,13 +148,27 @@ function periodAfterLabel(body: string, idx: number, label: string): { start: Is
   return extendScheduleEnd(body, idx, ordered);
 }
 
+/** 라벨이 더 긴 단어의 일부이면 건너뛴다. 예: 서류접수기간 안의 접수기간. */
+function findPeriodLabel(body: string, label: string, from: number): number {
+  let idx = from;
+  while (true) {
+    idx = body.indexOf(label, idx);
+    if (idx < 0) return -1;
+    if (label === "접수기간" && idx >= 2 && body.slice(idx - 2, idx) === "서류") {
+      idx += label.length;
+      continue;
+    }
+    return idx;
+  }
+}
+
 /** 본문에서 "접수기간 : 2026. 10. 26.(월) ~ 2026.11. 06.(금)" 같은 접수 기간을 추출한다. */
 export function extractApplicationPeriod(text: string): { start: IsoDate | null; end: IsoDate | null } {
   const body = compactText(decodeHtml(text));
   for (const label of PERIOD_LABELS) {
     let from = 0;
     while (true) {
-      const idx = body.indexOf(label, from);
+      const idx = findPeriodLabel(body, label, from);
       if (idx < 0) break;
       from = idx + label.length;
       const afterLabel = body.slice(from, from + 8).trimStart();
@@ -170,6 +185,24 @@ export function extractApplicationPeriod(text: string): { start: IsoDate | null;
 export function extractAnnouncementDate(text: string): IsoDate | null {
   const m = compactText(text).match(/(?:모집\s*공고일|공고일)\s*[:：]?\s*(\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2})/);
   return m ? parseIsoDate(m[1]) : null;
+}
+
+const WINNER_LABEL = /당첨자\s*발표(?:일(?:자)?)?/g;
+const WINNER_DATE = /(\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2})/;
+
+/** 본문에서 당첨자 발표일을 추출한다. 날짜가 없거나 9999 이면 null. */
+export function extractWinnerAnnouncementDate(text: string): IsoDate | null {
+  const body = compactText(text);
+  for (const match of body.matchAll(WINNER_LABEL)) {
+    const start = (match.index ?? 0) + match[0].length;
+    const window = body.slice(start, start + 48);
+    const dateMatch = WINNER_DATE.exec(window);
+    if (!dateMatch || dateMatch.index === undefined || dateMatch.index > 16) continue;
+    const iso = parseIsoDate(dateMatch[1]);
+    if (!iso || iso >= "2099-01-01") continue;
+    return iso;
+  }
+  return null;
 }
 
 /** 공급 세대수 추출 */
@@ -193,13 +226,24 @@ export function extractHouseholds(text: string): number | null {
   return null;
 }
 
+const ELIGIBILITY_LABEL = /(?:신청\s*자격|입주자?\s*자격(?:\s*요건)?|입주\s*대상(?:자)?\s*자격(?:\s*요건)?|신청\s*대상)/;
+
 /** "신청자격 : ..." 등 공고 발췌 (최대 maxLength 자) */
 export function extractEligibilityExcerpt(text: string, maxLength = 300): string | null {
-  const body = compactText(text);
-  const m = body.match(/(?:신청\s*자격|입주\s*자격|입주\s*대상|신청\s*대상)\s*[:：]?\s*(.{10,})/);
-  if (!m) return null;
-  const excerpt = m[1]!.slice(0, maxLength);
-  return excerpt.length < m[1]!.length ? `${excerpt}…` : excerpt;
+  const body = stripBoardChrome(text);
+  const pattern = new RegExp(ELIGIBILITY_LABEL.source, "g");
+  for (const match of body.matchAll(pattern)) {
+    const start = match.index ?? 0;
+    const label = match[0]!;
+    const after = body.slice(start + label.length);
+    if (label.replace(/\s+/g, "") === "입주자격" && /^[가-힣]/.test(after)) continue;
+    const rest = after.replace(/^\s*[:：]?\s*/, "");
+    if (rest.length < 10) continue;
+    const captured = body.slice(start);
+    const excerpt = captured.slice(0, maxLength);
+    return excerpt.length < captured.length ? `${excerpt}…` : excerpt;
+  }
+  return null;
 }
 
 const EXCLUDE_TITLE =

@@ -44,7 +44,7 @@ export default async function NoticeDetailPage(props: PageProps<"/housing/notice
         },
         { label: "당첨자 발표", value: formatDate(notice.winnerAnnouncementDate) },
         { label: "공급 세대", value: notice.totalHouseholds !== null ? `${notice.totalHouseholds.toLocaleString("ko-KR")}세대` : "-" },
-        { label: "출처", value: notice.sources.map((s) => SOURCE_LABELS[s.source]).join(", ") || "-" },
+        { label: "출처", value: [...new Set(notice.sources.map((s) => SOURCE_LABELS[s.source]))].join(", ") || "-" },
       ]}
       url={notice.url}
       footer={DETAIL_VERIFICATION_FOOTER}

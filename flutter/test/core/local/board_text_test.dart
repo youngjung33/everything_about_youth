@@ -3,6 +3,85 @@ import 'package:everything_about_youth/core/local/iso_date.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('PDF에서 입주자격이 요약안내에 붙어 읽히면 발췌가 실패한다', () {
+    expect(
+      extractEligibilityExcerpt(
+        '구분 입주자격요약안내 () 기업체 기숙사 - 중소기업기본법에 따른 중소기업이고신청일 기준 연천군 및 연접지역파주시 , (, 양주시동두천시포천시철원군에 본사 또는 공장이 소재한 중소기업중견',
+      ),
+      isNull,
+    );
+  });
+
+  test('입주자 자격요건 발췌가 자 자격요건으로 시작하면 실패한다', () {
+    expect(
+      extractEligibilityExcerpt('Ⅰ. 입주자 자격요건과 Ⅳ. 입주자 선정기준 모두에 부합하는 자만 지원 가능합니다.'),
+      startsWith('입주자 자격'),
+    );
+  });
+
+  test('게시판 푸터 뒤에 첨부 입주자격이 있으면 발췌가 실패한다', () {
+    expect(
+      extractEligibilityExcerpt(
+        '온라인접수기간 : 2026.09.01 09:00 ~ 2026.08.24. 경기주택도시공사 매입임대공급시설부 목록으로 개인정보처리방침 입주자격(요약안내) 기업체 기숙사 - 중소기업기본법에 따른 중소기업이고, 신청일 기준 연천군 및 연접지역(파주시, 양주시, 동두천시, 포천시, 철원군)에 본사 또는 공장이 소재한 중소기업',
+      ),
+      contains('파주시, 양주시'),
+    );
+  });
+
+  test('붙어 있는 PDF 자격 뒤에 읽히는 HWP 자격이 있으면 발췌가 실패한다', () {
+    final excerpt = extractEligibilityExcerpt(
+      '구분 입주자격요약안내 () 기업체 기숙사 - 중소기업기본법에 따른 중소기업이고신청일 기준 연천군 및 연접지역파주시 입주자격(요약안내) 기업체 기숙사 - 중소기업기본법에 따른 중소기업이고, 신청일 기준 연천군 및 연접지역(파주시, 양주시, 동두천시, 포천시, 철원군)에 본사 또는 공장이 소재한 중소기업',
+    );
+    expect(excerpt, contains('파주시, 양주시'));
+    expect(excerpt, isNot(contains('연접지역파주시')));
+    expect(excerpt, startsWith('입주자격'));
+  });
+
+  test('GH 사이트 하단이 자격 발췌에 남으면 실패한다', () {
+    expect(
+      extractEligibilityExcerpt(
+        '입주자격 및 제출서류 등 자세한 사항은 아래로 문의하여 주시기 바랍니다. 2026.12.24. 경기주택도시공사 매입임대공급시설부 목록으로 개인정보처리방침',
+      ),
+      isNot(contains('개인정보처리방침')),
+    );
+  });
+
+  test('입주자격 발췌가 및 제출서류로 시작하면 실패한다', () {
+    expect(
+      extractEligibilityExcerpt('입주자격 및 제출서류 등 자세한 사항은 아래로 문의하여 주시기 바랍니다.'),
+      startsWith('입주자격'),
+    );
+  });
+
+  test('당첨자 발표 문구만 있고 날짜가 없으면 발표일을 비운다', () {
+    expect(extractWinnerAnnouncementDate('당첨자 발표는 개별 문자로 안내합니다.'), isNull);
+  });
+
+  test('서류제출대상자 발표일을 당첨자 발표일로 보면 실패한다', () {
+    expect(
+      extractWinnerAnnouncementDate('서류제출대상자 발표일 : 2025.10.20 서류접수기간 : 2025.10.21 ~ 2025.10.24'),
+      isNull,
+    );
+  });
+
+  test('9999 당첨자 발표일은 비운다', () {
+    expect(extractWinnerAnnouncementDate('당첨자발표일 : 9999.01.01'), isNull);
+  });
+
+  test('LH 메뉴의 인터넷 청약 때문에 서류접수 마감을 신청 마감으로 보면 실패한다', () {
+    final period = extractApplicationPeriod(
+      '인터넷 청약 청약신청내역 메뉴 공지사항 FAQ 부동산맵 임대주택 분양주택 고객서비스 마이페이지 관심공고 온라인 신청 온라인서류제출 접수기간 : 2025.09.29 ~ 2025.10.01 서류제출대상자 발표일 : 2025.10.20 서류접수기간 : 2025.10.21 ~ 2025.10.24 당첨자발표일 : 2026.02.02',
+    );
+    expect(period.start, '2025-09-29');
+    expect(period.end, '2025-10-01');
+  });
+
+  test('서류접수기간을 접수기간으로 보면 실패한다', () {
+    final period = extractApplicationPeriod('접수기간 : 2025.09.29 ~ 2025.10.01 서류접수기간 : 2025.10.21 ~ 2025.10.24');
+    expect(period.start, '2025-09-29');
+    expect(period.end, '2025-10-01');
+  });
+
   test('마감일 없는 온라인접수기간을 하루 접수로 보면 실패한다', () {
     final period = extractApplicationPeriod('온라인접수기간 : 2026.09.01 09:00 ~');
     expect(period.start, '2026-09-01');
@@ -183,6 +262,10 @@ void main() {
     final period = extractApplicationPeriod('접수처 운영기간 2026.11.13~2026.12.10 안내사항');
     expect(period.start, '2026-11-13');
     expect(period.end, '2026-12-10');
+  });
+
+  test('동작구 잔여세대 당첨자 발표일을 읽는다', () {
+    expect(extractWinnerAnnouncementDate('■ 당첨자 발표 : 2027.03.15.(월) 17시 이후'), '2027-03-15');
   });
 
   test('접수기간에서 시작과 마감을 읽는다', () {

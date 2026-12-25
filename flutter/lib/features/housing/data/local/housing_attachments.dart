@@ -92,11 +92,18 @@ List<HousingAttachment> _rank(List<HousingAttachment> items) {
   ].take(2).toList();
 }
 
+String _attachmentName(String filename) => filename.replaceFirst(RegExp(r'\s*\([\d,]+\s*[Bb]ytes?\)\s*$'), '').trim();
+
 int _score(String filename) {
-  if (_skipName.hasMatch(filename) && !_preferName.hasMatch(filename)) return -1;
+  final name = _attachmentName(filename);
+  if (_skipName.hasMatch(name) && !_preferName.hasMatch(name)) return -1;
   var score = 0;
-  if (_preferName.hasMatch(filename)) score += 2;
-  final lower = filename.toLowerCase();
-  if (lower.endsWith('.pdf') || lower.endsWith('.hwp') || lower.endsWith('.hwpx')) score += 1;
+  if (_preferName.hasMatch(name)) score += 2;
+  final lower = name.toLowerCase();
+  if (lower.endsWith('.hwp') || lower.endsWith('.hwpx')) {
+    score += 2;
+  } else if (lower.endsWith('.pdf')) {
+    score += 1;
+  }
   return score;
 }

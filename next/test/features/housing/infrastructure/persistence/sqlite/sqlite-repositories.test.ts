@@ -124,6 +124,49 @@ describe("SqliteNoticeRepository", () => {
     expect((await repo.findById(stale.id))!.regions.map((r) => r.sido).sort()).toEqual(["광주", "전남"]);
   });
 
+  it("공식기간으로 이미 닫힌 마이홈 LH 공고가 공식기간 보정 대상에서 빠지면 실패한다", async () => {
+    const stale = make({
+      title: "울산광역시 국민임대주택 예비입주자 정례모집 공고(2025.09.15.)",
+      applicationStart: "2025-09-29",
+      applicationEnd: "2025-10-01",
+      winnerAnnouncementDate: "2026-01-30",
+      url: "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300018799",
+      sources: [
+        {
+          source: "myhome",
+          externalId: "18977",
+          url: "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300018799",
+          raw: {},
+          fetchedAt: "2026-10-12T00:00:00Z",
+        },
+      ],
+    });
+    await repo.upsertMany([stale]);
+    const targets = await repo.listLhStatusTargets!(TODAY);
+    expect(targets.map((item) => item.id)).toContain(stale.id);
+  });
+
+  it("어제 마감으로 닫힌 마이홈 LH 공고가 공식기간 보정 대상에서 빠지면 실패한다", async () => {
+    const stale = make({
+      title: "울산광역시 국민임대주택 예비입주자 정례모집 공고(2025.09.15.)",
+      applicationStart: "2025-09-29",
+      applicationEnd: "2026-10-11",
+      url: "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300018799",
+      sources: [
+        {
+          source: "myhome",
+          externalId: "18977",
+          url: "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300018799",
+          raw: {},
+          fetchedAt: "2026-10-12T00:00:00Z",
+        },
+      ],
+    });
+    await repo.upsertMany([stale]);
+    const targets = await repo.listLhStatusTargets!(TODAY);
+    expect(targets.map((item) => item.id)).toContain(stale.id);
+  });
+
   it("마이홈만 있는 LH 상세 주소가 공식상태 대상에서 빠지면 실패한다", async () => {
     const stale = make({
       title: "울산광역시 국민임대주택 예비입주자 정례모집 공고(2025.09.15.)",
@@ -285,11 +328,28 @@ describe("SqliteNoticeRepository", () => {
     expect((await repo.findById(ih.id))!.applicationEnd).toBeNull();
   });
 
+  it("없는 id 의 당첨자발표일을 고쳐도 다른 공고가 바뀌면 실패한다", async () => {
+    const kept = make({ title: "남을 공고", winnerAnnouncementDate: "2026-01-30" });
+    await repo.upsertMany([kept]);
+    await repo.applyOfficialWinnerDate!("missing-id", "2026-02-02");
+    expect((await repo.findById(kept.id))!.winnerAnnouncementDate).toBe("2026-01-30");
+  });
+
   it("findByIds 는 없는 id 를 건너뛴다", async () => {
     const n = make();
     await repo.upsertMany([n]);
     const loaded = await repo.findByIds(["missing", n.id]);
     expect(loaded.map((item) => item.id)).toEqual([n.id]);
+  });
+
+  it("공식 당첨자발표일을 저장한다", async () => {
+    const stale = make({
+      title: "울산광역시 국민임대주택 예비입주자 정례모집 공고(2025.09.15.)",
+      winnerAnnouncementDate: "2026-01-30",
+    });
+    await repo.upsertMany([stale]);
+    await repo.applyOfficialWinnerDate!(stale.id, "2026-02-02");
+    expect((await repo.findById(stale.id))!.winnerAnnouncementDate).toBe("2026-02-02");
   });
 
   it("저장 후 그대로 복원된다", async () => {

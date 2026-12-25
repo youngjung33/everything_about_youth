@@ -222,6 +222,7 @@ class LocalHousingRepository implements HousingRepository {
       final summary = item.summary(profile, today);
       return NoticeDetail(
         summary: summary,
+        winnerAnnouncementDate: item.winnerAnnouncementDate,
         complexes: item.complexes,
         sources: [
           NoticeSource(
@@ -338,6 +339,7 @@ class _LocalNotice {
     this.sido,
     this.sigungu,
     this.announcementDate,
+    this.winnerAnnouncementDate,
     this.applicationStart,
     this.applicationEnd,
     this.eligibilityText,
@@ -362,6 +364,7 @@ class _LocalNotice {
     sido: row.sido,
     sigungu: row.sigungu,
     announcementDate: row.announcementDate ?? row.postedDate,
+    winnerAnnouncementDate: row.winnerAnnouncementDate,
     applicationStart: row.applicationStart,
     applicationEnd: row.applicationEnd,
     eligibilityText: row.eligibilityText,
@@ -397,6 +400,7 @@ class _LocalNotice {
   final String? sido; // sido
   final String? sigungu; // sigungu
   final String? announcementDate; // announcementDate
+  final String? winnerAnnouncementDate; // winnerAnnouncementDate
   final String? applicationStart; // applicationStart
   final String? applicationEnd; // applicationEnd
   final String? eligibilityText; // eligibilityText

@@ -7,12 +7,18 @@ export interface BoardAttachment {
 const SKIP_NAME = /(서식|신청서|제출|동의서|위임장|각서)/;
 const PREFER_NAME = /(공고|모집|입주자)/;
 
+function attachmentName(filename: string): string {
+  return filename.replace(/\s*\([\d,]+\s*bytes?\)\s*$/i, "").trim();
+}
+
 function score(filename: string): number {
-  if (SKIP_NAME.test(filename) && !PREFER_NAME.test(filename)) return -1;
+  const name = attachmentName(filename);
+  if (SKIP_NAME.test(name) && !PREFER_NAME.test(name)) return -1;
   let value = 0;
-  if (PREFER_NAME.test(filename)) value += 2;
-  const lower = filename.toLowerCase();
-  if (lower.endsWith(".pdf") || lower.endsWith(".hwp") || lower.endsWith(".hwpx")) value += 1;
+  if (PREFER_NAME.test(name)) value += 2;
+  const lower = name.toLowerCase();
+  if (lower.endsWith(".hwp") || lower.endsWith(".hwpx")) value += 2;
+  else if (lower.endsWith(".pdf")) value += 1;
   return value;
 }
 

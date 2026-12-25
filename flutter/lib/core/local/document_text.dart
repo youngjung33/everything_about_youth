@@ -13,7 +13,7 @@ String? extractDocumentText(List<int> bytes, {String? filename}) {
   if (bytes[0] == 0x50 && bytes[1] == 0x4B) {
     return extractHwpText(bytes);
   }
-  final lower = (filename ?? '').toLowerCase();
+  final lower = (filename ?? '').replaceFirst(RegExp(r'\s*\([\d,]+\s*[Bb]ytes?\)\s*$'), '').trim().toLowerCase();
   if (lower.endsWith('.pdf')) return extractPdfText(bytes);
   if (lower.endsWith('.hwp') || lower.endsWith('.hwpx')) return extractHwpText(bytes);
   return null;

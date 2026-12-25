@@ -1,7 +1,43 @@
 import { describe, expect, it } from "vitest";
-import { isLhOfficiallyClosed, parseLhOfficialStatus } from "@/features/housing/infrastructure/sources/lh/lh-status";
+import {
+  isLhOfficiallyClosed,
+  parseLhApplicationPeriod,
+  parseLhOfficialStatus,
+  parseLhWinnerAnnouncementDate,
+} from "@/features/housing/infrastructure/sources/lh/lh-status";
 
 describe("LH 공식 공고상태", () => {
+  it("당첨자발표일 라벨이 없으면 날짜를 만들면 실패한다", () => {
+    expect(parseLhWinnerAnnouncementDate("<html><body>공고문</body></html>")).toBeNull();
+  });
+
+  it("9999 당첨자발표일을 실제 날짜로 보면 실패한다", () => {
+    expect(parseLhWinnerAnnouncementDate("당첨자발표일 : 9999.01.01")).toBeNull();
+  });
+
+  it("스크립트 접수 마감이 있는데 빈 접수기간 라벨만 보면 실패한다", () => {
+    expect(
+      parseLhApplicationPeriod(
+        "공고상태 접수마감 <label id=\"sta_acpDt\"> </label> var sbscAcpStDt = '2026.12.16'; var sbscAcpClsgDt = '2026.12.22';",
+      ),
+    ).toEqual({ start: "2026-12-16", end: "2026-12-22" });
+  });
+
+  it("공고중 스크립트 접수 시작일을 버리면 실패한다", () => {
+    expect(
+      parseLhApplicationPeriod(
+        "공고상태 공고중 var sbscAcpStDt = '2027.01.04'; var sbscAcpClsgDt = '2027.01.06';",
+      ),
+    ).toEqual({ start: "2027-01-04", end: "2027-01-06" });
+  });
+
+  it("상세 마감일이 있는데 접수기간을 비우면 실패한다", () => {
+    expect(parseLhApplicationPeriod("<li><strong>마감일</strong>2026.10.16 </li>")).toEqual({
+      start: null,
+      end: "2026-10-16",
+    });
+  });
+
   it("상태 문구가 없으면 마감으로 보면 실패한다", () => {
     expect(parseLhOfficialStatus("<html><body>공고문</body></html>")).toBeNull();
     expect(isLhOfficiallyClosed("<html><body>공고중</body></html>")).toBe(false);
@@ -20,5 +56,9 @@ describe("LH 공식 공고상태", () => {
     expect(isLhOfficiallyClosed("공고상태공고중")).toBe(false);
     expect(isLhOfficiallyClosed("공고상태 접수중")).toBe(false);
     expect(isLhOfficiallyClosed("공고상태정정공고중")).toBe(false);
+  });
+
+  it("공식 상세의 당첨자발표일을 읽는다", () => {
+    expect(parseLhWinnerAnnouncementDate("당첨자발표일 : 2026.02.02")).toBe("2026-02-02");
   });
 });

@@ -96,6 +96,11 @@ describe("공개 섹션 페이지", () => {
     expect(detail).toContain("displayCatalogUrl");
   });
 
+  it("임대주택 상세가 같은 출처를 두 번 보여 주면 실패", () => {
+    const detail = fs.readFileSync(path.join(root, "src/app/housing/notices/[id]/page.tsx"), "utf8");
+    expect(detail).toContain("new Set");
+  });
+
   it("임대주택 공개 페이지가 기능 플래그를 안 보면 실패", () => {
     const list = fs.readFileSync(path.join(root, "src/app/housing/page.tsx"), "utf8");
     const detail = fs.readFileSync(path.join(root, "src/app/housing/notices/[id]/page.tsx"), "utf8");
