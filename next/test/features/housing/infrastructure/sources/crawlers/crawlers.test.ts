@@ -99,6 +99,28 @@ describe("board text 추출", () => {
     ).toEqual({ start: "2025-09-29", end: "2025-10-01" });
   });
 
+  it("단지별 신청접수일 중 더 이른 시작을 버리면 실패한다", () => {
+    expect(
+      extractApplicationPeriod(
+        "접수기간 : 2026.12.30 ~ 2026.12.30 단지별 공급일정은 공고문을 참조 신청접수일 : 가단지('26.12.29 화) 나단지('26.12.30 수) 당첨여부발표",
+      ),
+    ).toEqual({ start: "2026-12-29", end: "2026-12-30" });
+  });
+
+  it("여러 접수기간 중 첫 기간만 쓰면 실패한다", () => {
+    expect(
+      extractApplicationPeriod("접수기간 : 2026.12.30 ~ 2026.12.30 다른 단지 접수기간 : 2026.12.29 ~ 2026.12.30"),
+    ).toEqual({ start: "2026-12-29", end: "2026-12-30" });
+  });
+
+  it("일반매각 공고를 모집 공고가 아니라고 보면 실패한다", () => {
+    expect(isRecruitmentTitle("구월 공공임대주택 분양전환 후 공가세대 일반매각 공고")).toBe(true);
+  });
+
+  it("매각 중지 공고를 모집 공고로 보면 실패한다", () => {
+    expect(isRecruitmentTitle("미분양 잔여세대 선착순 매각(공급) 중지 공고")).toBe(false);
+  });
+
   it("마감일 없는 온라인접수기간을 하루 접수로 보면 실패한다", () => {
     expect(extractApplicationPeriod("온라인접수기간 : 2026.09.01 09:00 ~")).toEqual({
       start: "2026-09-01",
@@ -340,7 +362,46 @@ const ihDetailHtml = `<html><body><script>var x=1;</script><div>공유 링크복
 <div>작성자 인천도시공사(주거복지처) 작성일 2026년 10월 6일(화) 조회수 30
 ○ 모집공고일 : 2026.10.06. ○ 접수기간 : 2026.10.19.(월) ~ 10.21.(수) 인천도시공사 방문접수 ○ 신청자격 : 공고일 기준 무주택 미혼 청년(만 19~39세) 또는 대학생·취업준비생</div></body></html>`;
 
+const ihSaleListHtml = `<ul class="bbs_list">
+<li><p class="title" title="제목"><a href="/main/bbs/bbsMsgDetail.do?msg_seq=214&cate1=a&bcd=sale_lease&pgno=1">구월 공공임대주택 분양전환 후 공가세대 일반매각 공고</a></p>
+<div class="writer_info"><ul><li class="center" title="작성일">2026.12.04</li></ul></div></li>
+<li><p class="title" title="제목"><a href="/main/bbs/bbsMsgDetail.do?msg_seq=220&cate1=a&bcd=sale_lease&pgno=1">일반매각 모집 접수 사이트 안내</a></p>
+<div class="writer_info"><ul><li class="center" title="작성일">2026.12.17</li></ul></div></li>
+</ul>`;
+
+const ihSaleDetailHtml = `<html><body><div>작성일 2026년 12월 4일
+○ 접수기간 : 2026.12.08 ~ 2026.12.10 신청자격 : 공고일 기준 무주택</div></body></html>`;
+
 describe("iH 크롤러", () => {
+  it("분양 게시판 글을 일반임대로만 보면 실패한다", () => {
+    const rows = ihStrategy.parseList(ihSaleListHtml, "https://www.ih.co.kr/main/bbs/bbsMsgList.do?bcd=sale_lease");
+    expect(rows.map((r) => r.externalId)).toEqual(["sale:214", "sale:220"]);
+    expect(rows[0]?.detailUrl).toContain("bcd=sale_lease");
+    expect(rows[0]?.detailUrl).toContain("msg_seq=214");
+  });
+
+  it("접수 사이트 안내 제목을 모집 공고로 보면 실패한다", () => {
+    expect(isRecruitmentTitle("일반매각 모집 접수 사이트 안내")).toBe(false);
+  });
+
+  it("분양 글 번호가 임대 글 번호와 같으면 덮어쓰면 실패한다", async () => {
+    const rental = `<ul class="bbs_list">
+<li><p class="title" title="제목"><a href="/main/bbs/bbsMsgDetail.do?msg_seq=214&cate1=general&bcd=notice&pgdiv=general&pgno=1">행복주택 입주자 모집 공고</a></p>
+<div class="writer_info"><ul><li class="center" title="작성일">2026.12.04</li></ul></div></li>
+</ul>`;
+    const source = new BoardCrawlerSource(ihStrategy, {
+      fetchText: async (url) => {
+        if (url.includes("bcd=sale_lease") && url.includes("bbsMsgList")) return url.includes("pgno=1") ? ihSaleListHtml : "<ul></ul>";
+        if (url.includes("bbsMsgList")) return url.includes("pgno=1") ? rental : "<ul></ul>";
+        if (url.includes("bcd=sale_lease")) return ihSaleDetailHtml;
+        return ihDetailHtml;
+      },
+    });
+    const drafts = await source.fetchNotices({ fetchedAt: "2026-12-10T03:00:00.000Z" });
+    const ids = drafts.flatMap((draft) => draft.sources.map((s) => s.externalId)).sort();
+    expect(ids).toEqual(["214", "sale:214"]);
+  });
+
   it("목록 파싱: 게시판 글만 추출", () => {
     const rows = ihStrategy.parseList(ihListHtml, "https://www.ih.co.kr/main/bbs/bbsMsgList.do");
     expect(rows.map((r) => r.externalId)).toEqual(["4500", "4446"]);

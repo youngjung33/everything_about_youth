@@ -1,5 +1,6 @@
 import type { IsoDate } from "@/common/domain/date";
 import type { NoticeRepository } from "@/features/housing/application/ports/notice-repository";
+import { unionApplicationPeriods } from "@/features/housing/infrastructure/sources/crawlers/board-text";
 import {
   isLhOfficiallyClosed,
   parseLhApplicationPeriod,
@@ -79,13 +80,11 @@ export class RefreshLhOfficialStatus {
   }
 }
 
-/** 공식 상세에서 접수 기간을 읽는다. 시작·마감이 모두 없으면 null. */
+/** 공식 상세에서 접수 기간을 읽는다. 회차가 여러 개면 가장 이른 시작과 가장 늦은 마감을 쓴다. */
 function officialApplicationPeriod(
   htmls: string[],
 ): { start: IsoDate | null; end: IsoDate | null } | null {
-  for (const html of htmls) {
-    const period = parseLhApplicationPeriod(html);
-    if (period.start || period.end) return period;
-  }
+  const period = unionApplicationPeriods(htmls.map((html) => parseLhApplicationPeriod(html)));
+  if (period.start || period.end) return period;
   return null;
 }

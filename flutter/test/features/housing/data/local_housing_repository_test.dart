@@ -228,6 +228,50 @@ void main() {
     expect(page.items.any((item) => item.id == 'local_sh_111'), isFalse);
   });
 
+  test('iH 분양 게시판 글을 일반임대로만 보면 실패한다', () async {
+    const saleHtml = '''
+      <p class="title" title="제목">
+        <a href="/main/bbs/bbsMsgDetail.do?msg_seq=214&amp;cate1=a&amp;bcd=sale_lease&amp;pgno=1">구월 공공임대주택 분양전환 후 공가세대 일반매각 공고</a>
+      </p>
+      <div class="writer_info"><ul><li class="center" title="작성일">2026.12.04</li></ul></div>
+    ''';
+    const saleDetail = '작성일 2026.12.04 접수기간 : 2026.12.08 ~ 2026.12.10 신청자격 : 무주택';
+    final items = await HousingBoardFetch(
+      MemoryCatalogFetcher({
+        HousingBoardFetch.ihSaleList: saleHtml,
+        'https://www.ih.co.kr/main/bbs/bbsMsgDetail.do?bcd=sale_lease&cate1=a&msg_seq=214': saleDetail,
+      }),
+    ).load(today: '2026-12-10');
+    expect(items.any((item) => item.id == 'local_ih_sale_214'), isTrue);
+    expect(items.any((item) => item.id == 'local_ih_214'), isFalse);
+  });
+
+  test('iH 분양 글 번호가 임대 글 번호와 같으면 덮어쓰면 실패한다', () async {
+    const rentalHtml = '''
+      <p class="title" title="제목">
+        <a href="/main/bbs/bbsMsgDetail.do?msg_seq=214&amp;cate1=general&amp;bcd=notice&amp;pgdiv=general&amp;pgno=1">행복주택 입주자 모집 공고</a>
+      </p>
+      <div class="writer_info"><ul><li class="center" title="작성일">2026.12.04</li></ul></div>
+    ''';
+    const saleHtml = '''
+      <p class="title" title="제목">
+        <a href="/main/bbs/bbsMsgDetail.do?msg_seq=214&amp;cate1=a&amp;bcd=sale_lease&amp;pgno=1">구월 공공임대주택 일반매각 공고</a>
+      </p>
+      <div class="writer_info"><ul><li class="center" title="작성일">2026.12.04</li></ul></div>
+    ''';
+    const detail = '작성일 2026.12.04 접수기간 : 2026.12.08 ~ 2026.12.10 신청자격 : 무주택';
+    final items = await HousingBoardFetch(
+      MemoryCatalogFetcher({
+        HousingBoardFetch.ihList: rentalHtml,
+        HousingBoardFetch.ihSaleList: saleHtml,
+        'https://www.ih.co.kr/main/bbs/bbsMsgDetail.do?bcd=notice&cate1=general&msg_seq=214&pgdiv=general': detail,
+        'https://www.ih.co.kr/main/bbs/bbsMsgDetail.do?bcd=sale_lease&cate1=a&msg_seq=214': detail,
+      }),
+    ).load(today: '2026-12-10');
+    expect(items.any((item) => item.id == 'local_ih_214'), isTrue);
+    expect(items.any((item) => item.id == 'local_ih_sale_214'), isTrue);
+  });
+
   test('iH 작성일이 제목에서 멀면 lookback 밖 공고가 남는다', () async {
     const html = '''
       <p class="title" title="제목">

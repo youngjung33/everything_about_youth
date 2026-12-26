@@ -12,7 +12,9 @@ export const runtime = "nodejs";
 export const GET = apiHandler(async (_request, ctx: RouteContext<"/api/v1/housing/notices/[id]/calendar">) => {
   await assertHousingEnabled();
   const { id } = await ctx.params;
-  return handleNoticeCalendar(id, getHousingContainer());
+  const housing = getHousingContainer();
+  housing.keepFresh.kick();
+  return handleNoticeCalendar(id, housing);
 });
 
 

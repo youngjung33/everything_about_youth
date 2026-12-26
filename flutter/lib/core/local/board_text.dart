@@ -77,9 +77,77 @@ int _findPeriodLabel(String body, String label, int from) {
   }
 }
 
-/// 본문에서 접수 기간을 추출한다.
+List<({String? start, String? end})> _collectLabeledPeriods(String body, List<String> labels) {
+  final periods = <({String? start, String? end})>[];
+  for (final label in labels) {
+    var from = 0;
+    while (true) {
+      final idx = _findPeriodLabel(body, label, from);
+      if (idx < 0) break;
+      from = idx + label.length;
+      final afterLabel = body.substring(from, (from + 8).clamp(0, body.length)).trimLeft();
+      if (afterLabel.contains('결과')) continue;
+      if (RegExp(r'^(이|가)\s*(끝난|종료)').hasMatch(afterLabel)) continue;
+      final parsed = _periodAfterLabel(body, idx, label);
+      if (parsed.start != null) periods.add(parsed);
+    }
+  }
+  return periods;
+}
+
+({String? start, String? end}) _expandLabeledDates(String body, int idx, ({String? start, String? end}) period) {
+  final endAt = (idx + 420).clamp(0, body.length);
+  final slice = body.substring(idx, endAt);
+  final stop = RegExp(r'서류심사|자격심사|서류제출|서류접수기간|당첨|합격자발표|대상자발표|입주가능일').firstMatch(slice);
+  final window = stop == null ? slice : slice.substring(0, stop.start);
+  var start = period.start;
+  var end = period.end;
+  final seen = <String>{};
+  for (final match in _fullDate.allMatches(window)) {
+    if (_dateIsSince(window, match.end)) continue;
+    final date = parseIsoDate(match.group(0));
+    if (date != null) seen.add(date);
+  }
+  for (final match in _shortYearDate.allMatches(window)) {
+    if (_dateIsSince(window, match.end)) continue;
+    final date = parseIsoDate('20${match.group(1)}-${match.group(2)}-${match.group(3)}');
+    if (date != null) seen.add(date);
+  }
+  for (final date in seen) {
+    if (start == null || date.compareTo(start) < 0) start = date;
+    if (end == null || date.compareTo(end) > 0) end = date;
+  }
+  return orderDateRange(start, end);
+}
+
+/// 여러 접수 기간을 하나의 창으로 합친다. 열린 마감이 있으면 마감을 비운다.
+({String? start, String? end}) unionApplicationPeriods(List<({String? start, String? end})> periods) {
+  String? start;
+  String? end;
+  var openEnded = false;
+  var any = false;
+  for (final period in periods) {
+    if (period.start == null && period.end == null) continue;
+    any = true;
+    if (period.start != null && (start == null || period.start!.compareTo(start) < 0)) start = period.start;
+    if (period.start != null && period.end == null) openEnded = true;
+    if (period.end != null && (end == null || period.end!.compareTo(end) > 0)) end = period.end;
+  }
+  if (!any) return (start: null, end: null);
+  if (openEnded) return (start: start, end: null);
+  return orderDateRange(start, end);
+}
+
+bool _isSchedulePeriodLabel(String label) => label.contains('일정') || label.contains('청약');
+
+/// 본문에서 접수 기간을 추출한다. 단지·회차가 여러 개면 가장 이른 시작과 가장 늦은 마감을 쓴다.
 ({String? start, String? end}) extractApplicationPeriod(String text) {
   final body = compactText(decodeHtml(text));
+  final application = _collectLabeledPeriods(body, [
+    for (final label in _periodLabels)
+      if (label != '서류접수' && !_isSchedulePeriodLabel(label)) label,
+  ]);
+  if (application.isNotEmpty) return unionApplicationPeriods(application);
   for (final label in _periodLabels) {
     var from = 0;
     while (true) {
@@ -140,8 +208,9 @@ int _findPeriodLabel(String body, String label, int from) {
     }
   }
   final ordered = orderDateRange(start, end);
-  if (!schedule || ordered.end == null) return ordered;
-  return _extendScheduleEnd(body, idx, ordered);
+  final withSchedule = !schedule || ordered.end == null ? ordered : _extendScheduleEnd(body, idx, ordered);
+  if (label != '신청접수' || withSchedule.start == null) return withSchedule;
+  return _expandLabeledDates(body, idx, withSchedule);
 }
 
 ({String? start, String? end}) _extendScheduleEnd(String body, int idx, ({String? start, String? end}) period) {
@@ -310,16 +379,17 @@ String? extractEligibilityExcerpt(String text, {int maxLength = 300}) {
 }
 
 final _excludeTitle = RegExp(
-  r'(당첨자|당첨선|당첨결과|추첨결과|선정결과|합격자|결과\s*(?:발표|안내)?|발표|경쟁률|계약\s*체결|계약안내|서류\s*(?:제출|심사)|심사대상|재계약|입주\s*(?:안내|예정)|동호수|접수\s*마감\s*안내|설명회|점검|견학|개최|질의|공급\s*일정\s*변경|일정\s*변경|분양\s*가격|가격\s*공개|출시)',
+  r'(당첨자|당첨선|당첨결과|추첨결과|선정결과|합격자|결과\s*(?:발표|안내)?|발표|경쟁률|계약\s*체결|계약안내|서류\s*(?:제출|심사)|심사대상|재계약|입주\s*(?:안내|예정)|동호수|접수\s*마감\s*안내|설명회|점검|견학|개최|질의|공급\s*일정\s*변경|일정\s*변경|분양\s*가격|가격\s*공개|출시|중지)',
 );
 final _excludeNonHousing = RegExp(r'(상가|토지(?!임대부)|점포|근린생활|주차장|공장|용지|산업시설|지식산업|창고|현상설계|입찰|공사\s*계약)');
-final _includeTitle = RegExp(r'(모집|공급|분양|청약|신청\s*접수)');
+final _includeTitle = RegExp(r'(모집|공급|분양|청약|신청\s*접수|매각)');
 
 /// 게시판 글 중 입주자 모집·분양·청약 공고만 남긴다.
 bool isRecruitmentTitle(String title) {
   final t = compactText(title);
   if (_excludeNonHousing.hasMatch(t)) return false;
   if (_excludeTitle.hasMatch(t)) return false;
+  if (t.contains('안내') && !t.contains('공고')) return false;
   return _includeTitle.hasMatch(t);
 }
 

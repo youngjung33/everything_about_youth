@@ -5,12 +5,13 @@ import type { NoticeRepository } from "../application/ports/notice-repository";
 import type { NoticeSourcePort } from "../application/ports/notice-source";
 import type { SavedNoticeRepository } from "../application/ports/saved-notice-repository";
 import type { SyncRunRepository } from "../application/ports/sync-run-repository";
+import { KeepFreshHousingCatalog } from "../application/keep-fresh-catalog";
 import { ManageSavedNotices } from "../application/use-cases/manage-saved-notices";
 import { EvaluateEligibility } from "../application/use-cases/evaluate-eligibility";
 import { GetNoticeDetail } from "../application/use-cases/get-notice-detail";
 import { SearchNotices } from "../application/use-cases/search-notices";
 import { SyncNoticesFromSource } from "../application/use-cases/sync-notices-from-source";
-import { loadHousingConfig, type HousingConfig } from "./config";
+import { loadHousingConfig, MIN_SYNC_INTERVAL_MINUTES, type HousingConfig } from "./config";
 import { createHousingRepositories } from "./create-repositories";
 import { ApplyhomeSource } from "./sources/applyhome/applyhome-source";
 import { BoardCrawlerSource } from "./sources/crawlers/board-crawler";
@@ -37,6 +38,7 @@ export interface HousingContainer {
   evaluateEligibility: EvaluateEligibility; // 자격 판정 유스케이스
   manageSavedNotices: ManageSavedNotices; // 관심 공고 유스케이스
   syncNotices: SyncNoticesFromSource; // 공고 수집 유스케이스
+  keepFresh: KeepFreshHousingCatalog; // 오래된 카탈로그를 다시 수집한다
 }
 
 /** 테스트·로컬용 설정 덮어쓰기 */
@@ -71,6 +73,11 @@ export function createHousingContainer(common: CommonContainer, overrides: Housi
   const active =
     config.enabledSources.length > 0 ? allSources.filter((s) => config.enabledSources.includes(s.id)) : allSources;
 
+  const syncNotices = new SyncNoticesFromSource(active, notices, syncRuns, clock, logger, async (today) => {
+    await new RefreshLhOfficialStatus(notices, fetchText, onWarn).execute(today);
+    await new RefreshOfficialApplicationPeriod(notices, fetchText, onWarn).execute(today);
+  });
+
   return {
     config,
     clock,
@@ -83,9 +90,15 @@ export function createHousingContainer(common: CommonContainer, overrides: Housi
     getNoticeDetail: new GetNoticeDetail(notices, clock),
     evaluateEligibility: new EvaluateEligibility(clock),
     manageSavedNotices: new ManageSavedNotices(savedNotices, notices, clock),
-    syncNotices: new SyncNoticesFromSource(active, notices, syncRuns, clock, logger, async (today) => {
-      await new RefreshLhOfficialStatus(notices, fetchText, onWarn).execute(today);
-      await new RefreshOfficialApplicationPeriod(notices, fetchText, onWarn).execute(today);
+    syncNotices,
+    keepFresh: new KeepFreshHousingCatalog({
+      staleMs: MIN_SYNC_INTERVAL_MINUTES * 60_000,
+      lastSuccessAt: () => syncRuns.lastSuccessAt(),
+      now: () => clock.now(),
+      run: async () => {
+        await syncNotices.execute();
+      },
+      logger,
     }),
   };
 }

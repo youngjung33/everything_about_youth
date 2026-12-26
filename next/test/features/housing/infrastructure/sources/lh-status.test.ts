@@ -38,6 +38,22 @@ describe("LH 공식 공고상태", () => {
     });
   });
 
+  it("스크립트 기간만 보고 본문의 더 이른 단지 시작을 버리면 실패한다", () => {
+    expect(
+      parseLhApplicationPeriod(
+        "공고상태 공고중 var sbscAcpStDt = '2026.12.30'; var sbscAcpClsgDt = '2026.12.30'; 접수기간 : 2026.12.30 ~ 2026.12.30 신청접수일 : 가단지('26.12.29 화) 나단지('26.12.30 수)",
+      ),
+    ).toEqual({ start: "2026-12-29", end: "2026-12-30" });
+  });
+
+  it("본문 접수기간만 보고 더 늦은 스크립트 마감을 버리면 실패한다", () => {
+    expect(
+      parseLhApplicationPeriod(
+        "var sbscAcpStDt = '2026.12.29'; var sbscAcpClsgDt = '2026.12.31'; 접수기간 : 2026.12.29 ~ 2026.12.30",
+      ),
+    ).toEqual({ start: "2026-12-29", end: "2026-12-31" });
+  });
+
   it("상태 문구가 없으면 마감으로 보면 실패한다", () => {
     expect(parseLhOfficialStatus("<html><body>공고문</body></html>")).toBeNull();
     expect(isLhOfficiallyClosed("<html><body>공고중</body></html>")).toBe(false);

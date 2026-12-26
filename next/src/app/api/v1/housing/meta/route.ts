@@ -12,7 +12,9 @@ export const runtime = "nodejs";
 /** 필터 선택지와 한글 라벨 (앱용 JSON) */
 export const GET = apiHandler(async () => {
   await assertHousingEnabled();
-  return respond(await handleGetMeta(getHousingContainer()));
+  const housing = getHousingContainer();
+  housing.keepFresh.kick();
+  return respond(await handleGetMeta(housing));
 });
 
 

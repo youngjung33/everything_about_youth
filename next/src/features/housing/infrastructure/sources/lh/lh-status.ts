@@ -1,5 +1,9 @@
 import { parseIsoDate, type IsoDate } from "@/common/domain/date";
-import { extractApplicationPeriod, htmlToPlain } from "@/features/housing/infrastructure/sources/crawlers/board-text";
+import {
+  extractApplicationPeriod,
+  htmlToPlain,
+  unionApplicationPeriods,
+} from "@/features/housing/infrastructure/sources/crawlers/board-text";
 
 /** LH 청약플러스 상세 HTML 에서 공식 공고상태를 읽는다. */
 export function parseLhOfficialStatus(html: string): string | null {
@@ -33,18 +37,24 @@ export function readLhWinnerAnnouncementDate(html: string): { found: boolean; da
   return { found: true, date: parseLhDate(match[1]) };
 }
 
-/** LH 상세 HTML 에서 공식 접수 기간을 읽는다. 스크립트 값·마감일·본문 라벨 순이다. */
+/** LH 상세 HTML 에서 공식 접수 기간을 읽는다. 스크립트 값·본문 라벨·단지별 신청일을 합친다. */
 export function parseLhApplicationPeriod(html: string): { start: IsoDate | null; end: IsoDate | null } {
-  const start = parseLhDate(html.match(/var sbscAcpStDt\s*=\s*'([^']*)'/)?.[1]);
-  const end = parseLhDate(html.match(/var sbscAcpClsgDt\s*=\s*'([^']*)'/)?.[1]);
-  if (start || end) return { start, end };
+  const script = {
+    start: parseLhDate(html.match(/var sbscAcpStDt\s*=\s*'([^']*)'/)?.[1]),
+    end: parseLhDate(html.match(/var sbscAcpClsgDt\s*=\s*'([^']*)'/)?.[1]),
+  };
+  const labeled = extractApplicationPeriod(htmlToPlain(html));
+  const period = unionApplicationPeriods([
+    script,
+    {
+      start: isLhSentinelDate(labeled.start) ? null : labeled.start,
+      end: isLhSentinelDate(labeled.end) ? null : labeled.end,
+    },
+  ]);
+  if (period.start || period.end) return period;
   const deadline = parseLhDate(html.replace(/<[^>]+>/g, " ").match(/마감일\s*(\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2})/)?.[1]);
   if (deadline) return { start: null, end: deadline };
-  const period = extractApplicationPeriod(htmlToPlain(html));
-  return {
-    start: isLhSentinelDate(period.start) ? null : period.start,
-    end: isLhSentinelDate(period.end) ? null : period.end,
-  };
+  return period;
 }
 
 /** 공식 상세가 접수마감·발표·계약마감이면 true. 상태를 못 읽으면 false. */

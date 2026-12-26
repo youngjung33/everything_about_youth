@@ -82,6 +82,32 @@ void main() {
     expect(period.end, '2025-10-01');
   });
 
+  test('단지별 신청접수일 중 더 이른 시작을 버리면 실패한다', () {
+    final period = extractApplicationPeriod(
+      "접수기간 : 2026.12.30 ~ 2026.12.30 단지별 공급일정은 공고문을 참조 신청접수일 : 가단지('26.12.29 화) 나단지('26.12.30 수) 당첨여부발표",
+    );
+    expect(period.start, '2026-12-29');
+    expect(period.end, '2026-12-30');
+  });
+
+  test('여러 접수기간 중 첫 기간만 쓰면 실패한다', () {
+    final period = extractApplicationPeriod('접수기간 : 2026.12.30 ~ 2026.12.30 다른 단지 접수기간 : 2026.12.29 ~ 2026.12.30');
+    expect(period.start, '2026-12-29');
+    expect(period.end, '2026-12-30');
+  });
+
+  test('일반매각 공고를 모집 공고가 아니라고 보면 실패한다', () {
+    expect(isRecruitmentTitle('구월 공공임대주택 분양전환 후 공가세대 일반매각 공고'), isTrue);
+  });
+
+  test('매각 중지 공고를 모집 공고로 보면 실패한다', () {
+    expect(isRecruitmentTitle('미분양 잔여세대 선착순 매각(공급) 중지 공고'), isFalse);
+  });
+
+  test('접수 사이트 안내 제목을 모집 공고로 보면 실패한다', () {
+    expect(isRecruitmentTitle('일반매각 모집 접수 사이트 안내'), isFalse);
+  });
+
   test('마감일 없는 온라인접수기간을 하루 접수로 보면 실패한다', () {
     final period = extractApplicationPeriod('온라인접수기간 : 2026.09.01 09:00 ~');
     expect(period.start, '2026-09-01');

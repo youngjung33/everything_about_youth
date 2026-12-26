@@ -144,8 +144,9 @@ function periodAfterLabel(body: string, idx: number, label: string): { start: Is
     }
   }
   const ordered = orderDateRange(start, end);
-  if (!schedule || ordered.end == null) return ordered;
-  return extendScheduleEnd(body, idx, ordered);
+  const withSchedule = !schedule || ordered.end == null ? ordered : extendScheduleEnd(body, idx, ordered);
+  if (label !== "신청접수" || withSchedule.start == null) return withSchedule;
+  return expandLabeledDates(body, idx, withSchedule);
 }
 
 /** 라벨이 더 긴 단어의 일부이면 건너뛴다. 예: 서류접수기간 안의 접수기간. */
@@ -162,9 +163,90 @@ function findPeriodLabel(body: string, label: string, from: number): number {
   }
 }
 
-/** 본문에서 "접수기간 : 2026. 10. 26.(월) ~ 2026.11. 06.(금)" 같은 접수 기간을 추출한다. */
+/** 라벨이 붙은 접수 기간을 모두 모은다. */
+function collectLabeledPeriods(
+  body: string,
+  labels: readonly string[],
+): Array<{ start: IsoDate | null; end: IsoDate | null }> {
+  const periods: Array<{ start: IsoDate | null; end: IsoDate | null }> = [];
+  for (const label of labels) {
+    let from = 0;
+    while (true) {
+      const idx = findPeriodLabel(body, label, from);
+      if (idx < 0) break;
+      from = idx + label.length;
+      const afterLabel = body.slice(from, from + 8).trimStart();
+      if (afterLabel.includes("결과")) continue;
+      if (/^(이|가)\s*(끝난|종료)/.test(afterLabel)) continue;
+      const parsed = periodAfterLabel(body, idx, label);
+      if (parsed.start != null) periods.push(parsed);
+    }
+  }
+  return periods;
+}
+
+/** 단지별 신청일처럼 한 라벨 뒤에 날짜가 여러 개면 가장 이른 시작과 늦은 마감을 쓴다. */
+function expandLabeledDates(
+  body: string,
+  idx: number,
+  period: { start: IsoDate | null; end: IsoDate | null },
+): { start: IsoDate | null; end: IsoDate | null } {
+  const slice = body.slice(idx, idx + 420);
+  const stop = /서류심사|자격심사|서류제출|서류접수기간|당첨|합격자발표|대상자발표|입주가능일/.exec(slice);
+  const window = stop ? slice.slice(0, stop.index) : slice;
+  let start = period.start;
+  let end = period.end;
+  const seen = new Set<string>();
+  for (const match of window.matchAll(new RegExp(FULL_DATE.source, "g"))) {
+    if (match.index === undefined || dateIsSince(window, match.index + match[0].length)) continue;
+    const date = parseIsoDate(match[0]);
+    if (date) seen.add(date);
+  }
+  for (const match of window.matchAll(new RegExp(SHORT_YEAR_DATE.source, "g"))) {
+    if (match.index === undefined || dateIsSince(window, match.index + match[0].length)) continue;
+    const date = parseIsoDate(`20${match[1]}-${match[2]}-${match[3]}`);
+    if (date) seen.add(date);
+  }
+  for (const date of seen) {
+    if (start == null || date < start) start = date;
+    if (end == null || date > end) end = date;
+  }
+  return orderDateRange(start, end);
+}
+
+/** 여러 접수 기간을 하나의 창으로 합친다. 열린 마감이 있으면 마감을 비운다. */
+export function unionApplicationPeriods(
+  periods: Array<{ start: IsoDate | null; end: IsoDate | null }>,
+): { start: IsoDate | null; end: IsoDate | null } {
+  let start: IsoDate | null = null;
+  let end: IsoDate | null = null;
+  let openEnded = false;
+  let any = false;
+  for (const period of periods) {
+    if (period.start == null && period.end == null) continue;
+    any = true;
+    if (period.start != null && (start == null || period.start < start)) start = period.start;
+    if (period.start != null && period.end == null) openEnded = true;
+    if (period.end != null && (end == null || period.end > end)) end = period.end;
+  }
+  if (!any) return { start: null, end: null };
+  if (openEnded) return { start, end: null };
+  return orderDateRange(start, end);
+}
+
+/** 메뉴·일정 라벨은 구체 접수기간이 없을 때만 쓴다. */
+function isSchedulePeriodLabel(label: string): boolean {
+  return label.includes("일정") || label.includes("청약");
+}
+
+/** 본문에서 "접수기간 : 2026. 10. 26.(월) ~ 2026.11. 06.(금)" 같은 접수 기간을 추출한다. 단지·회차가 여러 개면 가장 이른 시작과 가장 늦은 마감을 쓴다. */
 export function extractApplicationPeriod(text: string): { start: IsoDate | null; end: IsoDate | null } {
   const body = compactText(decodeHtml(text));
+  const application = collectLabeledPeriods(
+    body,
+    PERIOD_LABELS.filter((label) => label !== "서류접수" && !isSchedulePeriodLabel(label)),
+  );
+  if (application.length > 0) return unionApplicationPeriods(application);
   for (const label of PERIOD_LABELS) {
     let from = 0;
     while (true) {
@@ -247,15 +329,16 @@ export function extractEligibilityExcerpt(text: string, maxLength = 300): string
 }
 
 const EXCLUDE_TITLE =
-  /(당첨자|당첨선|당첨결과|추첨결과|선정결과|합격자|결과\s*(?:발표|안내)?|발표|경쟁률|계약\s*체결|계약안내|서류\s*(?:제출|심사)|심사대상|재계약|입주\s*(?:안내|예정)|동호수|접수\s*마감\s*안내|설명회|점검|견학|개최|질의|공급\s*일정\s*변경|일정\s*변경|분양\s*가격|가격\s*공개|출시)/;
+  /(당첨자|당첨선|당첨결과|추첨결과|선정결과|합격자|결과\s*(?:발표|안내)?|발표|경쟁률|계약\s*체결|계약안내|서류\s*(?:제출|심사)|심사대상|재계약|입주\s*(?:안내|예정)|동호수|접수\s*마감\s*안내|설명회|점검|견학|개최|질의|공급\s*일정\s*변경|일정\s*변경|분양\s*가격|가격\s*공개|출시|중지)/;
 const EXCLUDE_NON_HOUSING = /(상가|토지(?!임대부)|점포|근린생활|주차장|공장|용지|산업시설|지식산업|창고|현상설계|입찰|공사\s*계약)/;
-const INCLUDE_TITLE = /(모집|공급|분양|청약|신청\s*접수)/;
+const INCLUDE_TITLE = /(모집|공급|분양|청약|신청\s*접수|매각)/;
 
 /** 게시판 글 중 '입주자 모집/분양/청약' 공고만 남긴다. */
 export function isRecruitmentTitle(title: string): boolean {
   const t = compactText(title);
   if (EXCLUDE_NON_HOUSING.test(t)) return false;
   if (EXCLUDE_TITLE.test(t)) return false;
+  if (/안내/.test(t) && !/공고/.test(t)) return false;
   return INCLUDE_TITLE.test(t);
 }
 

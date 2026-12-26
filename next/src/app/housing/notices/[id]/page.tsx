@@ -18,7 +18,9 @@ export default async function NoticeDetailPage(props: PageProps<"/housing/notice
     return <PublicCatalogDisabled title="임대주택" />;
   }
   const { id } = await props.params;
-  const item = await getHousingContainer().getNoticeDetail.execute(id);
+  const housing = getHousingContainer();
+  housing.keepFresh.kick();
+  const item = await housing.getNoticeDetail.execute(id);
   if (!item) notFound();
   const { notice, status } = item;
   return (

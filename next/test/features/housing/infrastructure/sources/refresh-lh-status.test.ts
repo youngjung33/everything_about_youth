@@ -133,6 +133,15 @@ describe("RefreshLhOfficialStatus", () => {
     expect(repo.closed).toEqual([]);
   });
 
+  it("여러 회차 중 첫 상세 기간만 쓰면 실패한다", async () => {
+    const repo = new StatusRepo([{ id: "multi", urls: ["https://lh/a", "https://lh/b"] }]);
+    await new RefreshLhOfficialStatus(repo as unknown as NoticeRepository, async (url) => {
+      if (url.endsWith("/a")) return "공고상태 공고중 접수기간 : 2026.12.30 ~ 2026.12.30";
+      return "공고상태 공고중 접수기간 : 2026.12.29 ~ 2026.12.30";
+    }).execute("2026-12-26");
+    expect(repo.applied).toEqual([{ id: "multi", start: "2026-12-29", end: "2026-12-30" }]);
+  });
+
   it("공고중 본문 접수기간을 버리고 시작일을 비우면 실패한다", async () => {
     const repo = new StatusRepo([{ id: "seonun", urls: ["https://lh/seonun"] }]);
     await new RefreshLhOfficialStatus(repo as unknown as NoticeRepository, async () => {

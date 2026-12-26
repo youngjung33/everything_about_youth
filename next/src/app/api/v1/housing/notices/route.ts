@@ -11,7 +11,9 @@ export const runtime = "nodejs";
 /** 공고 목록 (앱용 JSON). 웹은 `page` 만 쓰고, API 는 필터와 `pageSize` 를 받는다. 상태 생략 시 접수중+접수예정. */
 export const GET = apiHandler(async (request) => {
   await assertHousingEnabled();
-  return respond(await handleListNotices(new URL(request.url).searchParams, getHousingContainer()));
+  const housing = getHousingContainer();
+  housing.keepFresh.kick();
+  return respond(await handleListNotices(new URL(request.url).searchParams, housing));
 });
 
 

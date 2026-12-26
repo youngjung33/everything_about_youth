@@ -147,6 +147,7 @@ class HousingBoardFetch {
 
   static const shListBase = 'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241';
   static const ihList = 'https://www.ih.co.kr/main/bbs/bbsMsgList.do?bcd=notice&cate1=general&pgdiv=general&pgno=1';
+  static const ihSaleList = 'https://www.ih.co.kr/main/bbs/bbsMsgList.do?bcd=sale_lease&cate1=a&pgno=1';
   static const ghList = 'https://apply.gh.or.kr/sb/sr/sr7150/selectPbancRentHouseList.do?pageIndex=1';
   static const ghPurchaseList = 'https://apply.gh.or.kr/sb/sr/sr7155/selectPbancRentHouseList.do?pageIndex=1';
 
@@ -223,6 +224,7 @@ class HousingBoardFetch {
       today: today,
       lists: [
         (maxPages: 10, url: (page) => 'https://www.ih.co.kr/main/bbs/bbsMsgList.do?bcd=notice&cate1=general&pgdiv=general&pgno=$page'),
+        (maxPages: 6, url: (page) => 'https://www.ih.co.kr/main/bbs/bbsMsgList.do?bcd=sale_lease&cate1=a&pgno=$page'),
       ],
       parseList: (html, _) => _parseIhList(html),
       parseDetail: (html) {
@@ -431,15 +433,20 @@ List<_BoardRow> _parseIhList(String html) {
     final uri = Uri.tryParse(href.startsWith('http') ? href : 'https://www.ih.co.kr$href');
     if (uri == null) continue;
     final seq = uri.queryParameters['msg_seq'];
-    if (seq == null || uri.queryParameters['bcd'] != 'notice') continue;
+    final bcd = uri.queryParameters['bcd'];
+    if (seq == null || (bcd != 'notice' && bcd != 'sale_lease')) continue;
     final title = htmlToPlain(match.group(2) ?? '');
     if (title.isEmpty) continue;
+    final sale = bcd == 'sale_lease';
+    final cate1 = uri.queryParameters['cate1'] ?? (sale ? 'a' : 'general');
     rows.add(
       _BoardRow(
-        externalId: seq,
+        externalId: sale ? 'sale_$seq' : seq,
         title: title,
         postedDate: parseIsoDate(_ihPostedDate(html, match.end) ?? '') ?? parseIsoDate(_nearbyDate(html, match.end)),
-        detailUrl: 'https://www.ih.co.kr/main/bbs/bbsMsgDetail.do?bcd=notice&cate1=general&msg_seq=$seq&pgdiv=general',
+        detailUrl: sale
+            ? 'https://www.ih.co.kr/main/bbs/bbsMsgDetail.do?bcd=sale_lease&cate1=$cate1&msg_seq=$seq'
+            : 'https://www.ih.co.kr/main/bbs/bbsMsgDetail.do?bcd=notice&cate1=general&msg_seq=$seq&pgdiv=general',
       ),
     );
   }

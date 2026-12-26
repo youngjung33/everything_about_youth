@@ -19,7 +19,9 @@ export default async function HomePage(props: {
   }
   const raw = await props.searchParams;
   const page = catalogPage(raw.page);
-  const result = await getHousingContainer().searchNotices.execute({
+  const housing = getHousingContainer();
+  housing.keepFresh.kick();
+  const result = await housing.searchNotices.execute({
     filters: { statuses: ["upcoming", "open", "closed"] },
     page,
   });
