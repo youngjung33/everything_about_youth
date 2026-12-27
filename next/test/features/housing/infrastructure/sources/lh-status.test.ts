@@ -7,6 +7,30 @@ import {
 } from "@/features/housing/infrastructure/sources/lh/lh-status";
 
 describe("LH 공식 공고상태", () => {
+  it("빈 접수기간 뒤 서류접수 마감을 공식 신청 마감으로 보면 실패한다", () => {
+    expect(
+      parseLhApplicationPeriod(
+        "공고상태 공고중 var sbscAcpStDt = '2027.01.04'; var sbscAcpClsgDt = '2027.01.06'; 접수기간 : 서류제출대상자 발표일 : 2027.01.08 서류접수기간 : 2027.01.11 ~ 2027.11.13 당첨자발표일 : 2027.03.11",
+      ),
+    ).toEqual({ start: "2027-01-04", end: "2027-01-06" });
+  });
+
+  it("정정 사유의 당첨발표일을 공식 신청 마감으로 보면 실패한다", () => {
+    expect(
+      parseLhApplicationPeriod(
+        "공고상태 접수마감 정정사유 순위별 접수일 변경, 예비입주자 당첨발표일 2027.03.31 → 2027.03.30 접수기간 : 2026.12.10 ~ 2026.12.14 서류접수기간 : 2026.12.29 ~ 2026.12.31",
+      ),
+    ).toEqual({ start: "2026-12-10", end: "2026-12-14" });
+  });
+
+  it("인터넷 접수 마감보다 늦은 서류접수 마감을 공식 마감으로 보면 실패한다", () => {
+    expect(
+      parseLhApplicationPeriod(
+        "공고상태 공고중 var sbscAcpStDt = '2026.12.28'; var sbscAcpClsgDt = '2026.12.30'; 접수기간 : 서류제출대상자 발표일 : 2026.12.31 서류접수기간 : 2027.01.04 ~ 2027.01.06",
+      ),
+    ).toEqual({ start: "2026-12-28", end: "2026-12-30" });
+  });
+
   it("당첨자발표일 라벨이 없으면 날짜를 만들면 실패한다", () => {
     expect(parseLhWinnerAnnouncementDate("<html><body>공고문</body></html>")).toBeNull();
   });

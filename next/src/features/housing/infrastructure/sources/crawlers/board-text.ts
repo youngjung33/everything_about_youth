@@ -105,16 +105,44 @@ function extendScheduleEnd(
   return orderDateRange(period.start, latest);
 }
 
+/** 신청 기간 창에서 서류·발표 일정은 잘라 낸다. 서류접수 라벨 자체는 그대로 둔다. */
+function clipBeforeDocumentSchedule(segment: string, label: string): string {
+  if (label === "서류접수" || label.includes("서류접수")) return segment;
+  const stop = /서류제출대상자|서류제출|서류\s*제출|서류접수|당첨자?\s*발표|합격자발표/.exec(segment);
+  return stop?.index !== undefined ? segment.slice(0, stop.index) : segment;
+}
+
+/** 운영시간 `09:00~17:30` 의 물결표는 날짜 기간 구분자가 아니다. */
+function findDateRangeSep(rest: string): number {
+  const window = rest.slice(0, 40);
+  const pattern = /[~∼～]/g;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(window))) {
+    const sep = match.index;
+    const around = rest.slice(Math.max(0, sep - 8), sep + 10);
+    if (/\d{1,2}:\d{2}\s*[~∼～]\s*\d{1,2}:\d{2}/.test(around)) continue;
+    return sep;
+  }
+  return -1;
+}
+
+/** 본문에 신청 접수 라벨이 따로 있으면 true. 서류접수기간 안의 접수기간은 제외한다. */
+function hasPrimaryApplicationPeriodLabel(body: string): boolean {
+  return PERIOD_LABELS.filter((label) => label !== "서류접수" && !isSchedulePeriodLabel(label)).some(
+    (label) => findPeriodLabel(body, label, 0) >= 0,
+  );
+}
+
 function periodAfterLabel(body: string, idx: number, label: string): { start: IsoDate | null; end: IsoDate | null } {
   const schedule = label.includes("일정") || label.includes("청약신청") || label.includes("청약");
   const window = schedule ? 420 : 220;
-  const segment = body.slice(idx + label.length, idx + label.length + window);
+  const segment = clipBeforeDocumentSchedule(body.slice(idx + label.length, idx + label.length + window), label);
   const m1 = firstPeriodDate(segment);
   const maxStart = schedule || label === "모집일정" || label === "서류접수" ? 180 : 40;
   if (!m1 || m1.start > maxStart) return { start: null, end: null };
   const start = m1.iso;
   const rest = segment.slice(m1.end);
-  const sep = rest.slice(0, 40).search(/[~∼～]/);
+  const sep = findDateRangeSep(rest);
   let end: IsoDate | null = start;
   if (sep >= 0) {
     end = null;
@@ -155,7 +183,7 @@ function findPeriodLabel(body: string, label: string, from: number): number {
   while (true) {
     idx = body.indexOf(label, idx);
     if (idx < 0) return -1;
-    if (label === "접수기간" && idx >= 2 && body.slice(idx - 2, idx) === "서류") {
+    if ((label === "접수기간" || label === "접수일") && idx >= 2 && body.slice(idx - 2, idx) === "서류") {
       idx += label.length;
       continue;
     }
@@ -178,6 +206,7 @@ function collectLabeledPeriods(
       const afterLabel = body.slice(from, from + 8).trimStart();
       if (afterLabel.includes("결과")) continue;
       if (/^(이|가)\s*(끝난|종료)/.test(afterLabel)) continue;
+      if (/^변경/.test(afterLabel)) continue;
       const parsed = periodAfterLabel(body, idx, label);
       if (parsed.start != null) periods.push(parsed);
     }
@@ -247,7 +276,9 @@ export function extractApplicationPeriod(text: string): { start: IsoDate | null;
     PERIOD_LABELS.filter((label) => label !== "서류접수" && !isSchedulePeriodLabel(label)),
   );
   if (application.length > 0) return unionApplicationPeriods(application);
+  const skipDocumentFallback = hasPrimaryApplicationPeriodLabel(body);
   for (const label of PERIOD_LABELS) {
+    if (skipDocumentFallback && label === "서류접수") continue;
     let from = 0;
     while (true) {
       const idx = findPeriodLabel(body, label, from);
@@ -256,6 +287,7 @@ export function extractApplicationPeriod(text: string): { start: IsoDate | null;
       const afterLabel = body.slice(from, from + 8).trimStart();
       if (afterLabel.includes("결과")) continue;
       if (/^(이|가)\s*(끝난|종료)/.test(afterLabel)) continue;
+      if (/^변경/.test(afterLabel)) continue;
       const parsed = periodAfterLabel(body, idx, label);
       if (parsed.start != null) return parsed;
     }

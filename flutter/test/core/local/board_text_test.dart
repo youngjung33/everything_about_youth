@@ -96,6 +96,22 @@ void main() {
     expect(period.end, '2026-12-30');
   });
 
+  test('빈 접수기간 뒤 서류제출대상자 발표일을 신청 시작으로 보면 실패한다', () {
+    final period = extractApplicationPeriod(
+      '접수기간 : 서류제출대상자 발표일 : 2027.01.08 서류접수기간 : 2027.01.11 ~ 2027.11.13 당첨자발표일 : 2027.03.11',
+    );
+    expect(period.start, isNull);
+    expect(period.end, isNull);
+  });
+
+  test('빈 접수기간 뒤 서류접수 마감을 신청 마감으로 보면 실패한다', () {
+    final period = extractApplicationPeriod(
+      '접수기간 : 서류제출대상자 발표일 : 2026.12.31 서류접수기간 : 2027.01.04 ~ 2027.01.06 당첨자발표일 : 2027.03.25',
+    );
+    expect(period.start, isNull);
+    expect(period.end, isNull);
+  });
+
   test('일반매각 공고를 모집 공고가 아니라고 보면 실패한다', () {
     expect(isRecruitmentTitle('구월 공공임대주택 분양전환 후 공가세대 일반매각 공고'), isTrue);
   });
@@ -120,6 +136,28 @@ void main() {
     );
     expect(period.start, '2026-09-01');
     expect(period.end, isNull);
+  });
+
+  test('신청일시 뒤 운영시간 물결표를 열린 마감으로 보면 실패한다', () {
+    final period = extractApplicationPeriod('■ 신청일정 및 장소 구분 신청일시 신청방법 무순위 공급 2026.11.23.(월) 09:00~17:30 인터넷 청약');
+    expect(period.start, '2026-11-23');
+    expect(period.end, '2026-11-23');
+  });
+
+  test('일정표의 본청약 접수일을 무순위 신청일로 보면 실패한다', () {
+    final period = extractApplicationPeriod(
+      '무순위 접수일 당첨자발표일 서류접수 계약체결 일정 2026.08.21.(금) 2026.11.18.(수) 2026.11.23.(월) 2026.11.30.(월) ■ 신청일정 및 장소 신청일시 2026.11.23.(월) 09:00~17:30',
+    );
+    expect(period.start, '2026-11-23');
+    expect(period.end, '2026-11-23');
+  });
+
+  test('정정 사유의 접수일 변경 뒤 당첨발표일을 신청 마감으로 보면 실패한다', () {
+    final period = extractApplicationPeriod(
+      '정정사유 공고문 11p 순위별 접수일 변경, 예비입주자 당첨발표일 2027.03.31 → 2027.03.30 접수기간 : 2026.12.10 ~ 2026.12.14 서류제출대상자 발표일 : 2026.12.23 서류접수기간 : 2026.12.29 ~ 2026.12.31',
+    );
+    expect(period.start, '2026-12-10');
+    expect(period.end, '2026-12-14');
   });
 
   test('신청접수 라벨의 기간을 못 읽으면 실패한다', () {
@@ -295,6 +333,11 @@ void main() {
   });
 
   test('접수기간에서 시작과 마감을 읽는다', () {
+    final separated = extractApplicationPeriod(
+      '접수기간 : 2026.12.28 ~ 2026.12.30 서류제출대상자 발표일 : 2026.12.31 서류접수기간 : 2027.01.04 ~ 2027.01.06',
+    );
+    expect(separated.start, '2026-12-28');
+    expect(separated.end, '2026-12-30');
     final period = extractApplicationPeriod('접수기간 : 2026. 12. 01. ~ 2026. 12. 20.');
     expect(period.start, '2026-12-01');
     expect(period.end, '2026-12-20');
@@ -306,6 +349,20 @@ void main() {
     );
     expect(period.start, '2027-01-11');
     expect(period.end, '2027-01-13');
+  });
+
+  test('신청일정 하루 접수의 시작과 마감을 읽는다', () {
+    final period = extractApplicationPeriod('■ 신청일정 및 장소 신청일시 2026.11.23.(월) 09:00 ~ 17:30');
+    expect(period.start, '2026-11-23');
+    expect(period.end, '2026-11-23');
+  });
+
+  test('정정 공고 본문의 접수기간에서 시작과 마감을 읽는다', () {
+    final period = extractApplicationPeriod(
+      '정정사유 순위별 접수일 변경 접수기간 : 2026.12.10 ~ 2026.12.14 서류접수기간 : 2026.12.29 ~ 2026.12.31',
+    );
+    expect(period.start, '2026-12-10');
+    expect(period.end, '2026-12-14');
   });
 
   test('모집신청일 한국어 기간에서 시작과 마감을 읽는다', () {

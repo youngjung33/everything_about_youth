@@ -69,7 +69,7 @@ int _findPeriodLabel(String body, String label, int from) {
   while (true) {
     idx = body.indexOf(label, idx);
     if (idx < 0) return -1;
-    if (label == '접수기간' && idx >= 2 && body.substring(idx - 2, idx) == '서류') {
+    if ((label == '접수기간' || label == '접수일') && idx >= 2 && body.substring(idx - 2, idx) == '서류') {
       idx += label.length;
       continue;
     }
@@ -88,6 +88,7 @@ List<({String? start, String? end})> _collectLabeledPeriods(String body, List<St
       final afterLabel = body.substring(from, (from + 8).clamp(0, body.length)).trimLeft();
       if (afterLabel.contains('결과')) continue;
       if (RegExp(r'^(이|가)\s*(끝난|종료)').hasMatch(afterLabel)) continue;
+      if (RegExp(r'^변경').hasMatch(afterLabel)) continue;
       final parsed = _periodAfterLabel(body, idx, label);
       if (parsed.start != null) periods.add(parsed);
     }
@@ -140,6 +141,35 @@ List<({String? start, String? end})> _collectLabeledPeriods(String body, List<St
 
 bool _isSchedulePeriodLabel(String label) => label.contains('일정') || label.contains('청약');
 
+/// 신청 기간 창에서 서류·발표 일정은 잘라 낸다. 서류접수 라벨 자체는 그대로 둔다.
+String _clipBeforeDocumentSchedule(String segment, String label) {
+  if (label == '서류접수' || label.contains('서류접수')) return segment;
+  final stop = RegExp(r'서류제출대상자|서류제출|서류\s*제출|서류접수|당첨자?\s*발표|합격자발표').firstMatch(segment);
+  return stop == null ? segment : segment.substring(0, stop.start);
+}
+
+/// 운영시간 `09:00~17:30` 의 물결표는 날짜 기간 구분자가 아니다.
+int _findDateRangeSep(String rest) {
+  final window = rest.substring(0, rest.length.clamp(0, 40));
+  final pattern = RegExp(r'[~∼～]');
+  for (final match in pattern.allMatches(window)) {
+    final sep = match.start;
+    final from = (sep - 8).clamp(0, rest.length);
+    final to = (sep + 10).clamp(0, rest.length);
+    final around = rest.substring(from, to);
+    if (RegExp(r'\d{1,2}:\d{2}\s*[~∼～]\s*\d{1,2}:\d{2}').hasMatch(around)) continue;
+    return sep;
+  }
+  return -1;
+}
+
+/// 본문에 신청 접수 라벨이 따로 있으면 true. 서류접수기간 안의 접수기간은 제외한다.
+bool _hasPrimaryApplicationPeriodLabel(String body) {
+  return _periodLabels
+      .where((label) => label != '서류접수' && !_isSchedulePeriodLabel(label))
+      .any((label) => _findPeriodLabel(body, label, 0) >= 0);
+}
+
 /// 본문에서 접수 기간을 추출한다. 단지·회차가 여러 개면 가장 이른 시작과 가장 늦은 마감을 쓴다.
 ({String? start, String? end}) extractApplicationPeriod(String text) {
   final body = compactText(decodeHtml(text));
@@ -148,7 +178,9 @@ bool _isSchedulePeriodLabel(String label) => label.contains('일정') || label.c
       if (label != '서류접수' && !_isSchedulePeriodLabel(label)) label,
   ]);
   if (application.isNotEmpty) return unionApplicationPeriods(application);
+  final skipDocumentFallback = _hasPrimaryApplicationPeriodLabel(body);
   for (final label in _periodLabels) {
+    if (skipDocumentFallback && label == '서류접수') continue;
     var from = 0;
     while (true) {
       final idx = _findPeriodLabel(body, label, from);
@@ -157,6 +189,7 @@ bool _isSchedulePeriodLabel(String label) => label.contains('일정') || label.c
       final afterLabel = body.substring(from, (from + 8).clamp(0, body.length)).trimLeft();
       if (afterLabel.contains('결과')) continue;
       if (RegExp(r'^(이|가)\s*(끝난|종료)').hasMatch(afterLabel)) continue;
+      if (RegExp(r'^변경').hasMatch(afterLabel)) continue;
       final parsed = _periodAfterLabel(body, idx, label);
       if (parsed.start != null) return parsed;
     }
@@ -168,7 +201,7 @@ bool _isSchedulePeriodLabel(String label) => label.contains('일정') || label.c
   final schedule = label.contains('일정') || label.contains('청약신청') || label.contains('청약');
   final window = schedule ? 420 : 220;
   final endAt = (idx + label.length + window).clamp(0, body.length);
-  final segment = body.substring(idx + label.length, endAt);
+  final segment = _clipBeforeDocumentSchedule(body.substring(idx + label.length, endAt), label);
   final m1 = _firstPeriodDate(segment);
   final maxStart = (schedule || label == '모집일정' || label == '서류접수') ? 180 : 40;
   if (m1 == null || m1.start > maxStart) return (start: null, end: null);
@@ -176,7 +209,7 @@ bool _isSchedulePeriodLabel(String label) => label.contains('일정') || label.c
   if (start == null) return (start: null, end: null);
 
   final rest = segment.substring(m1.end);
-  final sep = rest.substring(0, rest.length.clamp(0, 40)).indexOf(RegExp(r'[~∼～]'));
+  final sep = _findDateRangeSep(rest);
   String? end = start;
   if (sep >= 0) {
     end = null;

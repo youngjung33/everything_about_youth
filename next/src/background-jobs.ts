@@ -25,6 +25,7 @@ const globalKey = Symbol.for("everything_about_youth.background-jobs");
 type GlobalWithJobs = typeof globalThis & {
   [globalKey]?: {
     housingSync?: SyncScheduler; // 임대주택 자동 수집
+    housingKeepFresh?: boolean; // 시작 때 오래된 임대주택 카탈로그를 다시 수집했는지
     benefitsSync?: BenefitsSyncScheduler; // 혜택 자동 수집
     financeSync?: FinanceSyncScheduler; // 주거·자금 자동 수집
     livingSync?: LivingSyncScheduler; // 이사·생활 자동 수집
@@ -35,11 +36,17 @@ type GlobalWithJobs = typeof globalThis & {
 /**
  * 서버 프로세스 안에서 도는 백그라운드 작업을 시작한다. (`instrumentation.ts` 가 서버 시작 때 한 번 부른다)
  *
- * `HOUSING_SYNC_INTERVAL_MINUTES` / `BENEFITS_SYNC_INTERVAL_MINUTES` / `FINANCE_SYNC_INTERVAL_MINUTES` / `JOBS_SYNC_INTERVAL_MINUTES` / `LIVING_SYNC_INTERVAL_MINUTES` 가 0 이면 해당 수집은 하지 않는다.
+ * `HOUSING_SYNC_INTERVAL_MINUTES` / `BENEFITS_SYNC_INTERVAL_MINUTES` / `FINANCE_SYNC_INTERVAL_MINUTES` / `JOBS_SYNC_INTERVAL_MINUTES` / `LIVING_SYNC_INTERVAL_MINUTES` 가 0 이면 해당 주기 수집은 하지 않는다.
+ * 임대주택은 간격이 0이어도 서버가 뜰 때 카탈로그가 오래됐으면 한 번 다시 수집한다.
  */
 export async function startBackgroundJobs(): Promise<void> {
   const g = globalThis as GlobalWithJobs;
   const jobs = (g[globalKey] ??= {});
+
+  if (!jobs.housingKeepFresh) {
+    jobs.housingKeepFresh = true;
+    getHousingContainer().keepFresh.kick();
+  }
 
   if (!jobs.housingSync) {
     const housing = getHousingContainer();
