@@ -3,6 +3,77 @@ import 'package:everything_about_youth/core/local/iso_date.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('글자마다 띄어 쓴 접수기간 라벨을 못 읽으면 실패한다', () {
+    final period = extractApplicationPeriod(
+      '6. 본 게시글은 27. 1. 28. 일까지 게시될 예정입니다 . ▷ 접 수 기 간 : 2026.12.28.( 월 ) ~ 2027.01.04.( 월 ) 까지 ※ 계약자가 없는 경우 , 모집 완료 시까지 접수 진행 ▷ 대상자 발표 : 2027 년 01 월 05 일',
+    );
+    expect(period.start, '2026-12-28');
+    expect(period.end, '2027-01-04');
+    final recruiting = extractApplicationPeriod('모 집 기 간 : 2026.12.28 ~ 2027.01.04');
+    expect(recruiting.start, '2026-12-28');
+    expect(recruiting.end, '2027-01-04');
+  });
+
+  test('띄어 쓴 서류 접수기간을 신청 접수기간으로 보면 실패한다', () {
+    for (final text in [
+      '접 수 기 간 : 2026.12.28 ~ 2026.12.30 서류 접수 기간 : 2027.01.11 ~ 2027.01.13',
+      '접수기간 : 2026.12.28 ~ 2026.12.30 서 류 접 수 기 간 : 2027.01.11 ~ 2027.01.13',
+    ]) {
+      final period = extractApplicationPeriod(text);
+      expect(period.start, '2026-12-28');
+      expect(period.end, '2026-12-30');
+    }
+  });
+
+  test('등기접수일을 접수 라벨로 보고 일정표의 접수기간을 버리면 실패한다', () {
+    final period = extractApplicationPeriod(
+      'Ⅰ . 모집일정 모집공고 ⇨ 서류접수 ⇨ 자격심사 ⇨ 주택개방 ⇨ 대상자발표 ⇨ 계약체결 26.12.14 26.12.14~ 26.12.15 26.12.16 ~ 개별안내 * 상기 일정은 변경될 수 있음 1. 건물등기부등본 : 등기접수일 ( 미등기 주택인 경우에는 처리일 )',
+    );
+    expect(period.start, '2026-12-14');
+    expect(period.end, '2026-12-15');
+  });
+
+  test('소진 시까지인 상시모집을 시작일에 마감하면 실패한다', () {
+    final period = extractApplicationPeriod(
+      '온라인접수기간 : 2026.09.01 09:00 ~ 접수처 정보 신청접수 일자 및 방법 - (신청일자) 2026. 9. 1.(화) 09:00 ∼ 호실 소진 시 까지',
+    );
+    expect(period.start, '2026-09-01');
+    expect(period.end, isNull);
+  });
+
+  test('신청접수 라벨만 있어도 소진 시까지를 하루짜리로 읽으면 실패한다', () {
+    final period = extractApplicationPeriod('신청접수 일자 및 방법 - (신청일자) 2026. 9. 1.(화) 09:00 ∼ 호실 소진 시 까지');
+    expect(period.start, '2026-09-01');
+    expect(period.end, isNull);
+  });
+
+  test('같은 회차의 모집완료시 문구 때문에 적힌 마감일을 버리면 실패한다', () {
+    final same = extractApplicationPeriod(
+      '접수기간 : 2026.08.12 ~ 2027.07.31 당첨자발표일 : 2027.07.31 · 접 수 기 간 : 2026.08.12(수) 10:00 ~ 모집완료시',
+    );
+    expect(same.start, '2026-08-12');
+    expect(same.end, '2027-07-31');
+    final other = extractApplicationPeriod('접수기간 : 2026.08.12 ~ 2026.08.20 접수기간 : 2026.09.01 ~ 모집완료시');
+    expect(other.start, '2026-08-12');
+    expect(other.end, isNull);
+  });
+
+  test('토지가 주택을 꾸미는 제목을 토지 매각으로 보고 버리면 실패한다', () {
+    expect(isRecruitmentTitle('[토지지원 사회주택]유니버설디자인하우스_창동 입주자 모집 공고'), isTrue);
+    expect(isRecruitmentTitle('토지지원리츠 사회주택 입주자 모집 공고'), isTrue);
+    expect(isRecruitmentTitle('산업시설 근로자 기숙사 입주자 모집 공고'), isTrue);
+    expect(isRecruitmentTitle('토지지원 임대주택 입주자 모집 공고'), isTrue);
+  });
+
+  test('주택 단지의 상가나 주택용 토지 공급을 모집 공고로 보면 실패한다', () {
+    expect(isRecruitmentTitle('행복주택 단지 내 상가 입주자 모집 공고'), isFalse);
+    expect(isRecruitmentTitle('단지 내 상가 임차인 모집 공고(국민임대주택)'), isFalse);
+    expect(isRecruitmentTitle('단지 내 상가 수서아파트 임차인 모집 공고'), isFalse);
+    expect(isRecruitmentTitle('근린생활시설(행복주택 1단지) 임차인 모집 공고'), isFalse);
+    expect(isRecruitmentTitle('토지(단독주택용지) 공급 공고'), isFalse);
+    expect(isRecruitmentTitle('주택 건설용 토지 매각 공고'), isFalse);
+  });
+
   test('PDF에서 입주자격이 요약안내에 붙어 읽히면 발췌가 실패한다', () {
     expect(
       extractEligibilityExcerpt(

@@ -12,11 +12,15 @@ import type {
 import type { HousingType, SourceId, SupplyType } from "@/features/housing/domain/enums";
 import { isSameNotice, normalizeOrganization, normalizeTitle } from "@/features/housing/domain/identity";
 import { summarizeUnits, type Complex, type Notice, type NoticeSourceRef } from "@/features/housing/domain/notice";
+import { agencyUrlFromRaw, isLhApplyUrl } from "@/features/housing/infrastructure/sources/official-links";
 import type { SqliteDb } from "@/common/infrastructure/persistence/sqlite/client";
 import { complexes, noticeHousingTypes, noticeRegions, noticeSources, notices, unitTypes } from "./schema";
 
 /** SQLite 기반 공고 저장소. Postgres 이전 시 쿼리 조건 로직만 포팅한다. */
 const CHUNK = 500; // IN 절·배치 조회 분할 크기
+
+/** 닫힌 LH 공고를 다시 확인하는 기간(일). 마지막 날 접수 시간이 끝나 하루 앞당겨 닫은 공고의 공식 마감일을 되찾는다. */
+const LH_RECHECK_DAYS = 7;
 
 /** 배열을 고정 크기 청크로 나눈다. */
 function chunk<T>(items: T[], size = CHUNK): T[][] {
@@ -411,7 +415,7 @@ export class SqliteNoticeRepository implements NoticeRepository {
       ...new Set(rows.filter((row) => !keep.has(row.externalId) && !keptNoticeIds.has(row.id)).map((row) => row.id)),
     ];
     if (staleIds.length === 0) return 0;
-    const end = previousDay(today);
+    const end = shiftDays(today, -1);
     const nowIso = new Date().toISOString();
     this.db.transaction((tx) => {
       for (const id of staleIds) {
@@ -489,7 +493,7 @@ export class SqliteNoticeRepository implements NoticeRepository {
       ),
     ];
     if (staleIds.length === 0) return 0;
-    const end = previousDay(today);
+    const end = shiftDays(today, -1);
     const nowIso = new Date().toISOString();
     this.db.transaction((tx) => {
       for (const id of staleIds) {
@@ -499,7 +503,7 @@ export class SqliteNoticeRepository implements NoticeRepository {
     return staleIds.length;
   }
 
-  /** 아직 접수·예정이거나 어제 닫힌 LH, 그리고 마이홈 LH 원문 상세 주소를 반환한다. */
+  /** 아직 접수·예정이거나 최근에 닫힌 LH, 그리고 마이홈 LH 원문 상세 주소를 반환한다. */
   async listLhStatusTargets(today: IsoDate): Promise<Array<{ id: string; urls: string[] }>> {
     const rows = this.db
       .select({
@@ -512,7 +516,7 @@ export class SqliteNoticeRepository implements NoticeRepository {
       .where(
         or(
           isNull(notices.applicationEnd),
-          gte(notices.applicationEnd, previousDay(today)),
+          gte(notices.applicationEnd, shiftDays(today, -LH_RECHECK_DAYS)),
           exists(
             this.db
               .select({ one: sql`1` })
@@ -525,7 +529,7 @@ export class SqliteNoticeRepository implements NoticeRepository {
     const byId = new Map<string, Set<string>>();
     for (const row of rows) {
       for (const url of [row.sourceUrl, row.url]) {
-        if (!url || !url.includes("apply.lh.or.kr")) continue;
+        if (!isLhApplyUrl(url)) continue;
         const urls = byId.get(row.id) ?? new Set<string>();
         urls.add(url);
         byId.set(row.id, urls);
@@ -553,10 +557,10 @@ export class SqliteNoticeRepository implements NoticeRepository {
     for (const row of rows) {
       const current = grouped.get(row.id) ?? { title: row.title, urls: new Set<string>(), hasMyhome: false, hasLhUrl: false };
       if (row.source === "myhome") current.hasMyhome = true;
-      for (const url of [row.url, row.sourceUrl, pcUrlFromRaw(row.rawPayload)]) {
+      for (const url of [row.url, row.sourceUrl, row.rawPayload ? agencyUrlFromRaw(safeParse(row.rawPayload)) : null]) {
         if (!url) continue;
         current.urls.add(url);
-        if (url.includes("apply.lh.or.kr")) current.hasLhUrl = true;
+        if (isLhApplyUrl(url)) current.hasLhUrl = true;
       }
       grouped.set(row.id, current);
     }
@@ -595,7 +599,7 @@ export class SqliteNoticeRepository implements NoticeRepository {
   async closeNoticeIds(ids: readonly string[], today: IsoDate): Promise<number> {
     const unique = [...new Set(ids.filter(Boolean))];
     if (unique.length === 0) return 0;
-    const end = previousDay(today);
+    const end = shiftDays(today, -1);
     const nowIso = new Date().toISOString();
     this.db.transaction((tx) => {
       for (const id of unique) {
@@ -606,18 +610,10 @@ export class SqliteNoticeRepository implements NoticeRepository {
   }
 }
 
-function previousDay(date: IsoDate): IsoDate {
+function shiftDays(date: IsoDate, days: number): IsoDate {
   const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - 1);
+  d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
-}
-
-function pcUrlFromRaw(rawPayload: string | null): string | null {
-  if (!rawPayload) return null;
-  const raw = safeParse(rawPayload);
-  const item = Array.isArray(raw) ? raw[0] : raw;
-  if (!isRecord(item)) return null;
-  return str(item, "pcUrl", "mobileUrl");
 }
 
 /** raw JSON 파싱 실패 시 원문 문자열을 반환 */

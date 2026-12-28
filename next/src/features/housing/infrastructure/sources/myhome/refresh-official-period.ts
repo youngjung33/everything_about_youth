@@ -16,18 +16,22 @@ const LIST_PATH = /(?:href=["']|url\s*:\s*["'])([^"']*notice_list\.jsp[^"']*)/gi
 
 /** 마이홈 날짜가 실제 접수와 다를 때 공식 원문 기간으로 고친다. */
 export class RefreshOfficialApplicationPeriod {
+  private readonly pages: OfficialPageReader;
+
   constructor(
     private readonly repo: NoticeRepository,
-    private readonly getText: FetchText,
+    getText: FetchText,
     private readonly onWarn?: (message: string) => void,
-  ) {}
+  ) {
+    this.pages = new OfficialPageReader(getText, onWarn);
+  }
 
   /** 공식 원문에서 접수 기간을 읽은 공고만 날짜를 바꾼다. 조회 실패·미확인은 그대로 둔다. */
   async execute(_today: IsoDate): Promise<void> {
     const targets = (await this.repo.listOfficialPeriodTargets?.(_today)) ?? [];
     for (const target of targets) {
       try {
-        const period = await this.resolvePeriod(target.title, target.urls);
+        const { period } = await this.pages.read(target.title, target.urls);
         if (!period?.end) continue;
         await this.repo.applyOfficialPeriod?.(target.id, period.start, period.end);
       } catch (error) {
@@ -37,30 +41,46 @@ export class RefreshOfficialApplicationPeriod {
       }
     }
   }
+}
 
-  private async resolvePeriod(
+/** 원문을 따라가며 이미 본 주소와 조회 실패 여부를 기록한다. */
+interface PageWalk {
+  seen: Set<string>; // 이미 연 주소
+  failed: boolean; // 한 번이라도 조회에 실패했으면 true
+}
+
+/** 기관 원문과 거기서 이어지는 공지·첨부에서 접수기간을 읽는다. */
+export class OfficialPageReader {
+  constructor(
+    private readonly getText: FetchText,
+    private readonly onWarn?: (message: string) => void,
+  ) {}
+
+  /** 기간을 못 찾았을 때 failed 가 true 이면 "기간 없음"이 아니라 "모름"이다. */
+  async read(
     title: string,
     urls: string[],
-  ): Promise<{ start: IsoDate | null; end: IsoDate | null } | null> {
-    const seen = new Set<string>();
+  ): Promise<{ period: { start: IsoDate | null; end: IsoDate | null } | null; failed: boolean }> {
+    const walk: PageWalk = { seen: new Set(), failed: false };
     for (const url of urls) {
-      const found = await this.periodFromUrl(title, url, seen);
-      if (found?.end) return found;
+      const found = await this.periodFromUrl(title, url, walk);
+      if (found?.end) return { period: found, failed: walk.failed };
     }
-    return null;
+    return { period: null, failed: walk.failed };
   }
 
   private async periodFromUrl(
     title: string,
     url: string,
-    seen: Set<string>,
+    walk: PageWalk,
   ): Promise<{ start: IsoDate | null; end: IsoDate | null } | null> {
-    if (!url || seen.has(url) || url.startsWith("javascript:")) return null;
-    seen.add(url);
+    if (!url || walk.seen.has(url) || url.startsWith("javascript:")) return null;
+    walk.seen.add(url);
     let html: string;
     try {
       html = await this.getText(url);
     } catch (error) {
+      walk.failed = true;
       this.onWarn?.(`[myhome] 공식 페이지 조회 실패 ${url}: ${error instanceof Error ? error.message : String(error)}`);
       return null;
     }
@@ -68,16 +88,16 @@ export class RefreshOfficialApplicationPeriod {
     const fromPage = extractApplicationPeriod(htmlToPlain(html));
     if (fromPage.end) return fromPage;
 
-    const fromFile = await this.periodFromAttachments(html, url);
+    const fromFile = await this.periodFromAttachments(html, url, walk);
     if (fromFile?.end) return fromFile;
 
     for (const opened of matchAll(html, OPEN_URL)) {
-      const nested = await this.periodFromUrl(title, opened, seen);
+      const nested = await this.periodFromUrl(title, opened, walk);
       if (nested?.end) return nested;
     }
 
     if (isHomepage(url)) {
-      const followed = await this.periodFromNoticeBoard(title, url, html, seen);
+      const followed = await this.periodFromNoticeBoard(title, url, html, walk);
       if (followed?.end) return followed;
     }
     return null;
@@ -86,6 +106,7 @@ export class RefreshOfficialApplicationPeriod {
   private async periodFromAttachments(
     html: string,
     pageUrl: string,
+    walk: PageWalk,
   ): Promise<{ start: IsoDate | null; end: IsoDate | null } | null> {
     const fetchBytes = this.getText.bytes;
     if (!fetchBytes) return null;
@@ -101,6 +122,7 @@ export class RefreshOfficialApplicationPeriod {
         const period = extractApplicationPeriod(text);
         if (period.end) return period;
       } catch (error) {
+        walk.failed = true;
         this.onWarn?.(
           `[myhome] 공식 첨부 조회 실패 ${fileUrl}: ${error instanceof Error ? error.message : String(error)}`,
         );
@@ -113,7 +135,7 @@ export class RefreshOfficialApplicationPeriod {
     title: string,
     homepage: string,
     html: string,
-    seen: Set<string>,
+    walk: PageWalk,
   ): Promise<{ start: IsoDate | null; end: IsoDate | null } | null> {
     const origin = new URL(homepage).origin;
     const lists = new Set<string>();
@@ -123,19 +145,20 @@ export class RefreshOfficialApplicationPeriod {
     }
 
     for (const listUrl of lists) {
-      if (seen.has(listUrl)) continue;
-      seen.add(listUrl);
+      if (walk.seen.has(listUrl)) continue;
+      walk.seen.add(listUrl);
       let listHtml: string;
       try {
         listHtml = await this.getText(listUrl);
       } catch (error) {
+        walk.failed = true;
         this.onWarn?.(
           `[myhome] 공지 목록 조회 실패 ${listUrl}: ${error instanceof Error ? error.message : String(error)}`,
         );
         continue;
       }
       for (const detailUrl of matchingDetailUrls(listHtml, origin, title)) {
-        const period = await this.periodFromUrl(title, detailUrl, seen);
+        const period = await this.periodFromUrl(title, detailUrl, walk);
         if (period?.end) return period;
       }
     }

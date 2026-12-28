@@ -20,8 +20,12 @@ import { ihStrategy } from "./sources/crawlers/ih/ih-strategy";
 import { shStrategy } from "./sources/crawlers/sh/sh-strategy";
 import { LhSource } from "./sources/lh/lh-source";
 import { RefreshLhOfficialStatus } from "./sources/lh/refresh-lh-status";
+import { OfficialPeriodResolver } from "./sources/official-period-resolver";
 import { RefreshOfficialApplicationPeriod } from "./sources/myhome/refresh-official-period";
 import { MyhomeSource } from "./sources/myhome/myhome-source";
+
+/** 수집에 실패한 소스를 처음 다시 시도할 때까지의 간격 */
+const RETRY_MS = 5 * 60_000;
 
 /** 임대주택 섹션 의존성 묶음. */
 export interface HousingContainer {
@@ -73,10 +77,18 @@ export function createHousingContainer(common: CommonContainer, overrides: Housi
   const active =
     config.enabledSources.length > 0 ? allSources.filter((s) => config.enabledSources.includes(s.id)) : allSources;
 
-  const syncNotices = new SyncNoticesFromSource(active, notices, syncRuns, clock, logger, async (today) => {
-    await new RefreshLhOfficialStatus(notices, fetchText, onWarn).execute(today);
-    await new RefreshOfficialApplicationPeriod(notices, fetchText, onWarn).execute(today);
-  });
+  const syncNotices = new SyncNoticesFromSource(
+    active,
+    notices,
+    syncRuns,
+    clock,
+    logger,
+    async (today) => {
+      await new RefreshLhOfficialStatus(notices, fetchText, onWarn).execute(today);
+      await new RefreshOfficialApplicationPeriod(notices, fetchText, onWarn).execute(today);
+    },
+    new OfficialPeriodResolver(fetchText, onWarn),
+  );
 
   return {
     config,
@@ -93,10 +105,14 @@ export function createHousingContainer(common: CommonContainer, overrides: Housi
     syncNotices,
     keepFresh: new KeepFreshHousingCatalog({
       staleMs: MIN_SYNC_INTERVAL_MINUTES * 60_000,
-      lastSuccessAt: () => syncRuns.lastSuccessAt(),
+      retryMs: RETRY_MS,
+      sources: active.map((s) => s.id),
+      freshness: () => syncRuns.freshnessPerSource(),
       now: () => clock.now(),
-      run: async () => {
-        await syncNotices.execute();
+      run: async (sourceIds) => {
+        const results = await syncNotices.execute(sourceIds);
+        const failed = results.filter((r) => r.status === "failed").length;
+        logger.info(`[housing] 카탈로그 갱신 끝: 소스 ${results.length}개 중 실패 ${failed}개`);
       },
       logger,
     }),

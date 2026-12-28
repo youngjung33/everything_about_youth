@@ -36,7 +36,7 @@ type GlobalWithJobs = typeof globalThis & {
 /**
  * 서버 프로세스 안에서 도는 백그라운드 작업을 시작한다. (`instrumentation.ts` 가 서버 시작 때 한 번 부른다)
  *
- * `HOUSING_SYNC_INTERVAL_MINUTES` / `BENEFITS_SYNC_INTERVAL_MINUTES` / `FINANCE_SYNC_INTERVAL_MINUTES` / `JOBS_SYNC_INTERVAL_MINUTES` / `LIVING_SYNC_INTERVAL_MINUTES` 가 0 이면 해당 주기 수집은 하지 않는다.
+ * `HOUSING_SYNC_INTERVAL_MINUTES` / `BENEFITS_SYNC_INTERVAL_MINUTES` / `FINANCE_SYNC_INTERVAL_MINUTES` / `JOBS_SYNC_INTERVAL_MINUTES` / `LIVING_SYNC_INTERVAL_MINUTES` 가 0 이면 해당 주기 수집은 하지 않는다. 비어 있으면 임대주택만 60분마다 수집한다.
  * 임대주택은 간격이 0이어도 서버가 뜰 때 카탈로그가 오래됐으면 한 번 다시 수집한다.
  */
 export async function startBackgroundJobs(): Promise<void> {
@@ -61,9 +61,7 @@ export async function startBackgroundJobs(): Promise<void> {
         },
         isEnabled: () => getFeatureFlags().isEnabled(HOUSING_FEATURE_ID),
         run: async () => {
-          const results = await housing.syncNotices.execute();
-          const failed = results.filter((r) => r.status === "failed").length;
-          housing.logger.info(`[sync-scheduler] 임대주택 자동 수집 끝: 소스 ${results.length}개 중 실패 ${failed}개`);
+          await housing.keepFresh.execute();
         },
         now: () => housing.clock.now(),
         logger: housing.logger,

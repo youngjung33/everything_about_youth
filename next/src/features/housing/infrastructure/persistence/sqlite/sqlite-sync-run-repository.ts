@@ -1,5 +1,5 @@
-import { and, desc, eq, isNotNull } from "drizzle-orm";
-import type { SyncRun, SyncRunFinish, SyncRunRepository, SyncRunStatus } from "@/features/housing/application/ports/sync-run-repository";
+import { and, count, desc, eq, gt, isNotNull, max, sql } from "drizzle-orm";
+import type { SourceFreshness, SyncRun, SyncRunFinish, SyncRunRepository, SyncRunStatus } from "@/features/housing/application/ports/sync-run-repository";
 import type { SourceId } from "@/features/housing/domain/enums";
 import type { SqliteDb } from "@/common/infrastructure/persistence/sqlite/client";
 import { syncRuns } from "./schema";
@@ -56,6 +56,36 @@ export class SqliteSyncRunRepository implements SyncRunRepository {
       .limit(1)
       .get();
     return row?.finishedAt ?? null;
+  }
+
+  async freshnessPerSource(): Promise<SourceFreshness[]> {
+    const groups = this.db
+      .select({
+        source: syncRuns.source,
+        lastId: max(syncRuns.id),
+        successId: sql<number | null>`max(case when ${syncRuns.status} = 'success' then ${syncRuns.id} end)`,
+      })
+      .from(syncRuns)
+      .groupBy(syncRuns.source)
+      .all();
+    const byId = (id: number) => this.db.select().from(syncRuns).where(eq(syncRuns.id, id)).get();
+    return groups.flatMap(({ source, lastId, successId }) => {
+      const last = lastId === null ? undefined : byId(lastId);
+      if (!last) return [];
+      const failures = this.db
+        .select({ n: count() })
+        .from(syncRuns)
+        .where(and(eq(syncRuns.source, source), gt(syncRuns.id, successId ?? 0)))
+        .get();
+      return [
+        {
+          source: source as SourceId,
+          lastSuccessAt: successId === null ? null : (byId(successId)?.finishedAt ?? null),
+          lastAttemptAt: last.finishedAt ?? last.startedAt,
+          failures: failures?.n ?? 0,
+        },
+      ];
+    });
   }
 
   async latestPerSource(): Promise<SyncRun[]> {

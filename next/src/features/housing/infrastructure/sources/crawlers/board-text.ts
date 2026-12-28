@@ -8,19 +8,14 @@ const DAY_ONLY = /(\d{1,2})\s*일/;
 
 const PERIOD_LABELS = [
   "온라인접수기간",
-  "접수처 운영기간",
   "접수처운영기간",
   "접수기간",
   "신청기간",
-  "접수 기간",
-  "신청 기간",
   "청약접수",
   "신청접수",
   "접수일정",
-  "접수 일정",
   "모집기간",
   "접수일",
-  "청약신청 일정",
   "청약신청일정",
   "인터넷 청약",
   "인터넷청약",
@@ -28,6 +23,26 @@ const PERIOD_LABELS = [
   "모집일정",
   "서류접수",
 ];
+
+/** "…기간" 라벨. 어디를 띄어 써도 같은 라벨로 읽는다. */
+const PERIOD_WORDS = ["온라인접수기간", "접수처운영기간", "서류접수기간", "접수기간", "신청기간", "모집기간"];
+/** 낱말 사이만 띄어 쓴 라벨. "접수일 정정"을 접수일정으로 읽지 않도록 낱말 안은 붙어 있어야 한다. */
+const SPLIT_WORDS = [["청약신청", "일정"], ["접수", "일정"], ["신청", "일정"], ["모집", "일정"], ["서류", "접수"]];
+/** 글자마다 띄어 썼을 때만 붙이는 라벨과 중단어. 긴 것부터 적는다. */
+const SPACED_WORDS = [
+  "서류제출대상자", "청약신청일정", "당첨자발표", "합격자발표", "대상자발표", "입주가능일", "인터넷청약",
+  "접수일정", "신청일정", "모집일정", "서류접수", "서류제출", "서류심사", "자격심사", "청약접수", "신청접수", "접수일",
+];
+const LABEL_SPACING: Array<[RegExp, string]> = [
+  ...PERIOD_WORDS.map((word): [RegExp, string] => [new RegExp([...word].join("\\s*"), "g"), word]),
+  ...SPACED_WORDS.map((word): [RegExp, string] => [new RegExp([...word].join("\\s+"), "g"), word]),
+  ...SPLIT_WORDS.map((parts): [RegExp, string] => [new RegExp(parts.join("\\s+"), "g"), parts.join("")]),
+];
+
+/** "접 수 기 간"처럼 띄어 쓴 라벨을 붙여 띄어쓰기와 상관없이 찾게 한다. */
+function joinSpacedLabels(body: string): string {
+  return LABEL_SPACING.reduce((text, [pattern, word]) => text.replace(pattern, word), body);
+}
 
 /** 연속 공백을 한 칸으로 */
 export function compactText(text: string): string {
@@ -177,13 +192,13 @@ function periodAfterLabel(body: string, idx: number, label: string): { start: Is
   return expandLabeledDates(body, idx, withSchedule);
 }
 
-/** 라벨이 더 긴 단어의 일부이면 건너뛴다. 예: 서류접수기간 안의 접수기간. */
+/** 라벨이 더 긴 단어의 일부이면 건너뛴다. 예: 서류접수기간 안의 접수기간, 무주택 판정에 쓰는 등기접수일. */
 function findPeriodLabel(body: string, label: string, from: number): number {
   let idx = from;
   while (true) {
     idx = body.indexOf(label, idx);
     if (idx < 0) return -1;
-    if ((label === "접수기간" || label === "접수일") && idx >= 2 && body.slice(idx - 2, idx) === "서류") {
+    if ((label === "접수기간" || label === "접수일") && /(?:서류|등기) ?$/.test(body.slice(Math.max(0, idx - 3), idx))) {
       idx += label.length;
       continue;
     }
@@ -240,10 +255,17 @@ function expandLabeledDates(
     if (start == null || date < start) start = date;
     if (end == null || date > end) end = date;
   }
+  // "9.1 ~ 소진 시까지"는 시작일을 다시 읽은 것뿐이므로 마감이 아니다.
+  if (period.end == null && end === start) end = null;
   return orderDateRange(start, end);
 }
 
-/** 여러 접수 기간을 하나의 창으로 합친다. 열린 마감이 있으면 마감을 비운다. */
+/** 같은 날 시작하는 기간에 마감일이 따로 적혀 있으면 true. 시작일만 읽힌 하루짜리는 마감이 적힌 것으로 보지 않는다. */
+function hasDatedEnd(periods: Array<{ start: IsoDate | null; end: IsoDate | null }>, start: IsoDate): boolean {
+  return periods.some((p) => p.start === start && p.end != null && p.end > start);
+}
+
+/** 여러 접수 기간을 하나의 창으로 합친다. 열린 마감이 있으면 마감을 비우되, 시작일이 같은 기간에 마감이 적혀 있으면 같은 회차로 보고 그 마감을 쓴다. */
 export function unionApplicationPeriods(
   periods: Array<{ start: IsoDate | null; end: IsoDate | null }>,
 ): { start: IsoDate | null; end: IsoDate | null } {
@@ -255,7 +277,7 @@ export function unionApplicationPeriods(
     if (period.start == null && period.end == null) continue;
     any = true;
     if (period.start != null && (start == null || period.start < start)) start = period.start;
-    if (period.start != null && period.end == null) openEnded = true;
+    if (period.start != null && period.end == null && !hasDatedEnd(periods, period.start)) openEnded = true;
     if (period.end != null && (end == null || period.end > end)) end = period.end;
   }
   if (!any) return { start: null, end: null };
@@ -270,7 +292,7 @@ function isSchedulePeriodLabel(label: string): boolean {
 
 /** 본문에서 "접수기간 : 2026. 10. 26.(월) ~ 2026.11. 06.(금)" 같은 접수 기간을 추출한다. 단지·회차가 여러 개면 가장 이른 시작과 가장 늦은 마감을 쓴다. */
 export function extractApplicationPeriod(text: string): { start: IsoDate | null; end: IsoDate | null } {
-  const body = compactText(decodeHtml(text));
+  const body = joinSpacedLabels(compactText(decodeHtml(text)));
   const application = collectLabeledPeriods(
     body,
     PERIOD_LABELS.filter((label) => label !== "서류접수" && !isSchedulePeriodLabel(label)),
@@ -362,13 +384,41 @@ export function extractEligibilityExcerpt(text: string, maxLength = 300): string
 
 const EXCLUDE_TITLE =
   /(당첨자|당첨선|당첨결과|추첨결과|선정결과|합격자|결과\s*(?:발표|안내)?|발표|경쟁률|계약\s*체결|계약안내|서류\s*(?:제출|심사)|심사대상|재계약|입주\s*(?:안내|예정)|동호수|접수\s*마감\s*안내|설명회|점검|견학|개최|질의|공급\s*일정\s*변경|일정\s*변경|분양\s*가격|가격\s*공개|출시|중지)/;
-const EXCLUDE_NON_HOUSING = /(상가|토지(?!임대부)|점포|근린생활|주차장|공장|용지|산업시설|지식산업|창고|현상설계|입찰|공사\s*계약)/;
+const EXCLUDE_ALWAYS = /(현상설계|입찰|공사\s*계약|(?:단지|아파트|주택)\s*내\s*(?:상가|점포|근린생활|주차장))/;
+const NON_HOUSING_WORD = /상가|토지(?!임대부)|점포|근린생활|주차장|공장|용지|산업시설|지식산업|창고/g;
+const HOUSING_NOUN = /주택(?!\s*(?:용지|건설))|아파트|오피스텔|기숙사|하우스|빌라|원룸/;
+/** 무엇을 모집·거래하는지 가르는 말. "임대주택"처럼 주택을 꾸미면 해당하지 않는다. */
+const DEAL_WORD = /(?:입점|입주|임차|분양|공급|매각|임대(?!부)|모집)(?!\s*(?:주택|아파트|오피스텔))/;
+const SHOP_WORD = /상가|점포|근린생활/;
 const INCLUDE_TITLE = /(모집|공급|분양|청약|신청\s*접수|매각)/;
+
+/**
+ * 모집 대상이 상가·토지 같은 비주택이면 true.
+ * 비주택 단어 뒤에 주택이 먼저 나오면("토지지원 사회주택") 꾸미는 말로 보고, 거래하는 말이 먼저면("토지 매각") 대상으로 본다.
+ */
+function targetsNonHousing(title: string): boolean {
+  if (EXCLUDE_ALWAYS.test(title)) return true;
+  return [...title.matchAll(NON_HOUSING_WORD)].some((match) => {
+    const rest = title.slice(match.index + match[0].length);
+    const housing = HOUSING_NOUN.exec(rest);
+    if (!housing) return true;
+    if (/[(（[]/.test(rest.slice(0, housing.index))) return true;
+    const deal = DEAL_WORD.exec(rest);
+    return deal !== null && deal.index < housing.index;
+  });
+}
+
+/** 제목 규칙이 버렸지만 주택 모집공고로 보이면 true. 규칙이 놓친 글을 로그로 드러낼 때 쓴다. */
+export function looksLikeDroppedRecruitment(title: string): boolean {
+  const t = compactText(title);
+  if (isRecruitmentTitle(t) || EXCLUDE_TITLE.test(t) || SHOP_WORD.test(t)) return false;
+  return HOUSING_NOUN.test(t) && t.includes("모집");
+}
 
 /** 게시판 글 중 '입주자 모집/분양/청약' 공고만 남긴다. */
 export function isRecruitmentTitle(title: string): boolean {
   const t = compactText(title);
-  if (EXCLUDE_NON_HOUSING.test(t)) return false;
+  if (targetsNonHousing(t)) return false;
   if (EXCLUDE_TITLE.test(t)) return false;
   if (/안내/.test(t) && !/공고/.test(t)) return false;
   return INCLUDE_TITLE.test(t);

@@ -3,6 +3,7 @@ import type { NoticeDraft, Notice } from "@/features/housing/domain/notice";
 import { createNotice, isSameNotice } from "@/features/housing/domain/identity";
 import type { NoticeRepository, NoticeSearchQuery } from "@/features/housing/application/ports/notice-repository";
 import { SourceSkippedError, type NoticeSourcePort } from "@/features/housing/application/ports/notice-source";
+import type { OfficialPeriodCheck, OfficialPeriodPort } from "@/features/housing/application/ports/official-period";
 import type { SyncRun, SyncRunFinish, SyncRunRepository } from "@/features/housing/application/ports/sync-run-repository";
 import { silentLogger, type Clock } from "@/common/application/system";
 import { SearchNotices } from "@/features/housing/application/use-cases/search-notices";
@@ -83,6 +84,9 @@ class FakeRuns implements SyncRunRepository {
   async latestPerSource() {
     return this.runs;
   }
+  async freshnessPerSource() {
+    return [];
+  }
   async lastSuccessAt() {
     const done = this.runs.filter((r) => r.status === "success" && r.finishedAt).map((r) => r.finishedAt!);
     return done.length > 0 ? done.sort().at(-1)! : null;
@@ -109,7 +113,124 @@ describe("dedupeBatch", () => {
   });
 });
 
+/** 저장될 때마다 값을 기록해 중간에 틀린 날짜가 저장됐는지 본다. */
+class RecordingRepo extends FakeRepo {
+  savedEnds: Array<string | null> = [];
+  override async upsertMany(notices: Notice[]) {
+    this.savedEnds.push(...notices.map((n) => n.applicationEnd));
+    return super.upsertMany(notices);
+  }
+}
+
+const official = (result: OfficialPeriodCheck | Error): OfficialPeriodPort => ({
+  check: async () => {
+    if (result instanceof Error) throw result;
+    return result;
+  },
+});
+
+describe("SyncNoticesFromSource 공식 기간 확인", () => {
+  const raw = (end: string) => ({ beginDe: "20260922", endDe: end });
+  const myhome = (end: string, rawEnd = end): NoticeDraft =>
+    draft({
+      title: "영주시 매입임대 모집",
+      organization: "경북개발공사",
+      applicationStart: "2026-09-22",
+      applicationEnd: end,
+      sources: [{ source: "lh", externalId: "yj", url: null, raw: raw(rawEnd), fetchedAt: "" }],
+    });
+  /** 공식 원문으로 이미 마감 처리된 공고가 있는 저장소 */
+  const corrected = async () => {
+    const repo = new RecordingRepo();
+    const saved = createNotice(myhome("2027-01-31"));
+    repo.store.set(saved.id, { ...saved, applicationStart: "2026-10-07", applicationEnd: "2026-10-08" });
+    return repo;
+  };
+  const sync = (repo: FakeRepo, incoming: NoticeDraft, port: OfficialPeriodPort) =>
+    new SyncNoticesFromSource([source("lh", [incoming])], repo, new FakeRuns(), clock, silentLogger, undefined, port).execute();
+
+  it("공식 마감 공고가 수집 중에 API 날짜로 다시 열리면 실패한다", async () => {
+    const repo = await corrected();
+    await sync(repo, myhome("2027-01-31"), official({ status: "confirmed", start: "2026-10-07", end: "2026-10-08" }));
+    expect(repo.savedEnds).toEqual(["2026-10-08"]);
+  });
+
+  it("공식 원문 조회가 실패했는데 API 날짜로 되돌리면 실패한다", async () => {
+    for (const port of [official({ status: "failed" }), official(new Error("timeout"))]) {
+      const repo = await corrected();
+      await sync(repo, myhome("2027-01-31"), port);
+      const only = [...repo.store.values()][0]!;
+      expect(only).toMatchObject({ applicationStart: "2026-10-07", applicationEnd: "2026-10-08" });
+    }
+  });
+
+  it("조회가 실패해도 API 가 새 날짜를 주면 옛 날짜에 묶이면 실패한다", async () => {
+    const repo = await corrected();
+    await sync(repo, myhome("2027-02-28"), official({ status: "failed" }));
+    expect([...repo.store.values()][0]!.applicationEnd).toBe("2027-02-28");
+  });
+
+  it("이미 마감된 공고의 확인된 날짜를 API 날짜로 흔들면 실패한다", async () => {
+    const repo = new RecordingRepo();
+    const saved = createNotice(myhome("2026-08-04"));
+    repo.store.set(saved.id, { ...saved, applicationStart: "2026-07-07", applicationEnd: "2026-09-22" });
+    await sync(repo, myhome("2026-08-04"), official(new Error("부르면 안 된다")));
+    expect(repo.savedEnds).toEqual(["2026-09-22"]);
+  });
+
+  it("새 공고를 공식 시작일 없이 접수중으로 먼저 저장하면 실패한다", async () => {
+    const repo = new RecordingRepo();
+    await sync(
+      repo,
+      draft({ applicationStart: null, applicationEnd: "2026-10-30" }),
+      official({ status: "confirmed", start: "2026-10-26", end: "2026-10-30" }),
+    );
+    expect([...repo.store.values()][0]).toMatchObject({ applicationStart: "2026-10-26", applicationEnd: "2026-10-30" });
+  });
+
+  it("날짜가 그대로인 공고까지 매번 원문을 조회하면 실패한다", async () => {
+    const repo = new RecordingRepo();
+    let checks = 0;
+    const port: OfficialPeriodPort = {
+      check: async () => {
+        checks++;
+        return { status: "unknown" };
+      },
+    };
+    await sync(repo, draft(), port);
+    await sync(repo, draft(), port);
+    expect(checks).toBe(1);
+  });
+
+  it("공식 원문에 기간이 없으면 API 날짜를 쓴다", async () => {
+    const repo = await corrected();
+    await sync(repo, myhome("2027-01-31"), official({ status: "unknown" }));
+    expect([...repo.store.values()][0]!.applicationEnd).toBe("2027-01-31");
+  });
+});
+
 describe("SyncNoticesFromSource", () => {
+  it("수집이 겹쳤을 때 같은 소스를 두 번 가져오면 실패한다", async () => {
+    let fetches = 0;
+    const slow: NoticeSourcePort = {
+      id: "lh",
+      label: "lh",
+      checkAvailability: () => ({ available: true }),
+      fetchNotices: async () => {
+        fetches++;
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return [draft()];
+      },
+    };
+    const uc = new SyncNoticesFromSource([slow, source("sh", [])], new FakeRepo(), new FakeRuns(), clock, silentLogger);
+    const [all, only] = await Promise.all([uc.execute(), uc.execute(["lh"])]);
+    expect(fetches).toBe(1);
+    expect(all).toHaveLength(2);
+    expect(only.map((r) => r.source)).toEqual(["lh"]);
+    await uc.execute(["lh"]);
+    expect(fetches).toBe(2);
+  });
+
   it("마이홈만 수집해도 공식 접수기간 보정이 빠지면 실패한다", async () => {
     const repo = new FakeRepo();
     let refreshed = false;

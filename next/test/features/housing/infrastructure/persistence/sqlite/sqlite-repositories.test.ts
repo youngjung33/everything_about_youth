@@ -167,6 +167,20 @@ describe("SqliteNoticeRepository", () => {
     expect(targets.map((item) => item.id)).toContain(stale.id);
   });
 
+  it("마지막 날 하루 앞당겨 닫힌 LH 공고를 다시 확인하지 않으면 실패한다", async () => {
+    const lhOnly = (panId: string, applicationEnd: string) =>
+      make({
+        title: `LH 공고 ${panId}`,
+        applicationEnd,
+        url: `https://apply.lh.or.kr/${panId}`,
+        sources: [{ source: "lh", externalId: panId, url: `https://apply.lh.or.kr/${panId}`, raw: {}, fetchedAt: "2026-10-12T00:00:00Z" }],
+      });
+    const recent = lhOnly("recent", "2026-10-10");
+    const old = lhOnly("old", "2026-09-01");
+    await repo.upsertMany([recent, old]);
+    expect((await repo.listLhStatusTargets!(TODAY)).map((item) => item.id)).toEqual([recent.id]);
+  });
+
   it("마이홈만 있는 LH 상세 주소가 공식상태 대상에서 빠지면 실패한다", async () => {
     const stale = make({
       title: "울산광역시 국민임대주택 예비입주자 정례모집 공고(2025.09.15.)",
@@ -536,6 +550,25 @@ describe("SqliteNoticeRepository", () => {
 });
 
 describe("SqliteSyncRunRepository", () => {
+  it("성공 뒤의 실패·미완료를 세지 않으면 실패한다", async () => {
+    const conn = openSqlite(":memory:");
+    runMigrations(conn.db);
+    const runs = new SqliteSyncRunRepository(conn.db);
+    expect(await runs.freshnessPerSource()).toEqual([]);
+    const counts = { fetchedCount: 0, insertedCount: 0, updatedCount: 0 };
+    await runs.finish(await runs.start("lh", "2026-10-12T00:00:00Z"), { status: "failed", finishedAt: "2026-10-12T00:01:00Z", ...counts });
+    await runs.finish(await runs.start("lh", "2026-10-12T01:00:00Z"), { status: "success", finishedAt: "2026-10-12T01:01:00Z", ...counts });
+    await runs.finish(await runs.start("lh", "2026-10-12T02:00:00Z"), { status: "failed", finishedAt: "2026-10-12T02:01:00Z", ...counts });
+    await runs.start("lh", "2026-10-12T03:00:00Z");
+    await runs.finish(await runs.start("sh", "2026-10-12T03:00:00Z"), { status: "failed", finishedAt: "2026-10-12T03:01:00Z", ...counts });
+    await runs.finish(await runs.start("gh", "2026-10-12T04:00:00Z"), { status: "success", finishedAt: "2026-10-12T04:01:00Z", ...counts });
+
+    const rows = new Map((await runs.freshnessPerSource()).map((row) => [row.source, row]));
+    expect(rows.get("lh")).toEqual({ source: "lh", lastSuccessAt: "2026-10-12T01:01:00Z", lastAttemptAt: "2026-10-12T03:00:00Z", failures: 2 });
+    expect(rows.get("sh")).toEqual({ source: "sh", lastSuccessAt: null, lastAttemptAt: "2026-10-12T03:01:00Z", failures: 1 });
+    expect(rows.get("gh")).toMatchObject({ lastSuccessAt: "2026-10-12T04:01:00Z", failures: 0 });
+  });
+
   it("실행 이력을 기록하고 소스별 최신을 조회한다", async () => {
     const conn = openSqlite(":memory:");
     runMigrations(conn.db);

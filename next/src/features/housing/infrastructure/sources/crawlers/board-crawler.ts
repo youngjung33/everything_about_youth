@@ -10,6 +10,7 @@ import {
   extractHouseholds,
   extractWinnerAnnouncementDate,
   isRecruitmentTitle,
+  looksLikeDroppedRecruitment,
 } from "./board-text";
 import { extractDocumentText } from "@/common/infrastructure/crawler/pdf-text";
 import { RobotsDisallowedError, type FetchBytes, type FetchText } from "@/common/infrastructure/crawler/crawl-fetcher";
@@ -60,6 +61,15 @@ export interface BoardCrawlerOptions {
   onWarn?: (message: string) => void; // 경고 콜백
 }
 
+/** 로그 한 줄에 적을 제목 수 */
+const WARN_TITLES = 5;
+
+/** 사람이 확인할 제목을 한 줄로 줄인다. */
+function summarizeTitles(titles: string[]): string {
+  const shown = titles.slice(0, WARN_TITLES).join(" / ");
+  return titles.length > WARN_TITLES ? `${shown} 외 ${titles.length - WARN_TITLES}건` : shown;
+}
+
 function shiftDays(date: IsoDate, days: number): IsoDate {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -90,6 +100,7 @@ export class BoardCrawlerSource implements NoticeSourcePort {
     const undatedCutoff = shiftDays(today, -(options.undatedMaxAgeDays ?? 90));
 
     const rows = new Map<string, BoardRow>();
+    const dropped = new Set<string>(); // 버렸지만 모집공고로 보이는 제목
     for (const list of strategy.lists) {
       for (let page = 1; page <= list.maxPages; page++) {
         const listUrl = list.url(page);
@@ -106,7 +117,10 @@ export class BoardCrawlerSource implements NoticeSourcePort {
         for (const row of pageRows) {
           const rollingOpen = !row.closed && row.applicationEnd === null;
           if (row.postedDate && row.postedDate < cutoff && !rollingOpen) continue;
-          if (!isRecruitmentTitle(row.title)) continue;
+          if (!isRecruitmentTitle(row.title)) {
+            if (looksLikeDroppedRecruitment(row.title)) dropped.add(row.title.replace(/\s+/g, " ").trim());
+            continue;
+          }
           rows.set(row.externalId, row);
         }
         // 최신순 정렬 가정: 마지막 글이 기준일보다 오래되면 다음 페이지는 볼 필요 없음
@@ -115,18 +129,28 @@ export class BoardCrawlerSource implements NoticeSourcePort {
       }
     }
 
+    if (dropped.size > 0) {
+      options.onWarn?.(`[${strategy.id}] 모집공고로 보이지만 제외한 글 ${dropped.size}건: ${summarizeTitles([...dropped])}`);
+    }
+
     const drafts: NoticeDraft[] = [];
+    const undated: string[] = []; // 접수기간을 못 읽은 채 남긴 제목
     for (const row of rows.values()) {
       try {
         const html = await options.fetchText(row.detailUrl);
         const detail = strategy.parseDetail(html);
         const text = await this.withAttachments(strategy, html, row.detailUrl, detail.text);
         const draft = this.toDraft(row, { text }, ctx.fetchedAt, today, undatedCutoff);
-        if (draft) drafts.push(draft);
+        if (!draft) continue;
+        drafts.push(draft);
+        if (!draft.applicationStart && !draft.applicationEnd) undated.push(draft.title);
       } catch (e) {
         // 상세 한 건의 실패가 전체 수집을 막지 않는다.
         options.onWarn?.(`[${strategy.id}] 상세 조회 실패 ${row.detailUrl}: ${e instanceof Error ? e.message : String(e)}`);
       }
+    }
+    if (undated.length > 0) {
+      options.onWarn?.(`[${strategy.id}] 접수기간을 읽지 못했습니다 ${undated.length}건: ${summarizeTitles(undated)}`);
     }
     return drafts;
   }

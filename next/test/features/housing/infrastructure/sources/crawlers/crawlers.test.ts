@@ -11,6 +11,7 @@ import {
   guessSigungu,
   INCHEON_SIGUNGU,
   isRecruitmentTitle,
+  looksLikeDroppedRecruitment,
   SEOUL_GU,
 } from "@/features/housing/infrastructure/sources/crawlers/board-text";
 import { ghStrategy, guessGhSigungu, parseGhDate } from "@/features/housing/infrastructure/sources/crawlers/gh/gh-strategy";
@@ -20,6 +21,81 @@ import { shStrategy } from "@/features/housing/infrastructure/sources/crawlers/s
 const FETCHED_AT = "2026-10-12T03:00:00.000Z";
 
 describe("board text 추출", () => {
+  it("글자마다 띄어 쓴 접수기간 라벨을 못 읽으면 실패한다", () => {
+    expect(
+      extractApplicationPeriod(
+        "6. 본 게시글은 27. 1. 28. 일까지 게시될 예정입니다 . ▷ 접 수 기 간 : 2026.12.28.( 월 ) ~ 2027.01.04.( 월 ) 까지 ※ 계약자가 없는 경우 , 모집 완료 시까지 접수 진행 ▷ 대상자 발표 : 2027 년 01 월 05 일",
+      ),
+    ).toEqual({ start: "2026-12-28", end: "2027-01-04" });
+    expect(extractApplicationPeriod("모 집 기 간 : 2026.12.28 ~ 2027.01.04")).toEqual({ start: "2026-12-28", end: "2027-01-04" });
+  });
+
+  it("띄어 쓴 서류 접수기간을 신청 접수기간으로 보면 실패한다", () => {
+    expect(
+      extractApplicationPeriod("접 수 기 간 : 2026.12.28 ~ 2026.12.30 서류 접수 기간 : 2027.01.11 ~ 2027.01.13"),
+    ).toEqual({ start: "2026-12-28", end: "2026-12-30" });
+    expect(
+      extractApplicationPeriod("접수기간 : 2026.12.28 ~ 2026.12.30 서 류 접 수 기 간 : 2027.01.11 ~ 2027.01.13"),
+    ).toEqual({ start: "2026-12-28", end: "2026-12-30" });
+  });
+
+  it("등기접수일을 접수 라벨로 보고 일정표의 접수기간을 버리면 실패한다", () => {
+    expect(
+      extractApplicationPeriod(
+        "Ⅰ . 모집일정 모집공고 ⇨ 서류접수 ⇨ 자격심사 ⇨ 주택개방 ⇨ 대상자발표 ⇨ 계약체결 26.12.14 26.12.14~ 26.12.15 26.12.16 ~ 개별안내 * 상기 일정은 변경될 수 있음 1. 건물등기부등본 : 등기접수일 ( 미등기 주택인 경우에는 처리일 )",
+      ),
+    ).toEqual({ start: "2026-12-14", end: "2026-12-15" });
+  });
+
+  it("소진 시까지인 상시모집을 시작일에 마감하면 실패한다", () => {
+    expect(
+      extractApplicationPeriod(
+        "온라인접수기간 : 2026.09.01 09:00 ~ 접수처 정보 신청접수 일자 및 방법 - (신청일자) 2026. 9. 1.(화) 09:00 ∼ 호실 소진 시 까지",
+      ),
+    ).toEqual({ start: "2026-09-01", end: null });
+  });
+
+  it("신청접수 라벨만 있어도 소진 시까지를 하루짜리로 읽으면 실패한다", () => {
+    expect(extractApplicationPeriod("신청접수 일자 및 방법 - (신청일자) 2026. 9. 1.(화) 09:00 ∼ 호실 소진 시 까지")).toEqual({
+      start: "2026-09-01",
+      end: null,
+    });
+  });
+
+  it("같은 회차의 모집완료시 문구 때문에 적힌 마감일을 버리면 실패한다", () => {
+    expect(
+      extractApplicationPeriod("접수기간 : 2026.08.12 ~ 2027.07.31 당첨자발표일 : 2027.07.31 · 접 수 기 간 : 2026.08.12(수) 10:00 ~ 모집완료시"),
+    ).toEqual({ start: "2026-08-12", end: "2027-07-31" });
+    // 시작일이 다른 상시 회차는 여전히 마감을 비운다
+    expect(extractApplicationPeriod("접수기간 : 2026.08.12 ~ 2026.08.20 접수기간 : 2026.09.01 ~ 모집완료시")).toEqual({
+      start: "2026-08-12",
+      end: null,
+    });
+  });
+
+  it("토지가 주택을 꾸미는 제목을 토지 매각으로 보고 버리면 실패한다", () => {
+    expect(isRecruitmentTitle("[토지지원 사회주택]유니버설디자인하우스_창동 입주자 모집 공고")).toBe(true);
+    expect(isRecruitmentTitle("토지지원리츠 사회주택 입주자 모집 공고")).toBe(true);
+    expect(isRecruitmentTitle("산업시설 근로자 기숙사 입주자 모집 공고")).toBe(true);
+    expect(isRecruitmentTitle("토지지원 임대주택 입주자 모집 공고")).toBe(true);
+  });
+
+  it("주택 단지의 상가나 주택용 토지 공급을 모집 공고로 보면 실패한다", () => {
+    expect(isRecruitmentTitle("행복주택 단지 내 상가 입주자 모집 공고")).toBe(false);
+    expect(isRecruitmentTitle("단지 내 상가 임차인 모집 공고(국민임대주택)")).toBe(false);
+    expect(isRecruitmentTitle("단지 내 상가 수서아파트 임차인 모집 공고")).toBe(false);
+    expect(isRecruitmentTitle("근린생활시설(행복주택 1단지) 임차인 모집 공고")).toBe(false);
+    expect(isRecruitmentTitle("토지(단독주택용지) 공급 공고")).toBe(false);
+    expect(isRecruitmentTitle("주택 건설용 토지 매각 공고")).toBe(false);
+  });
+
+  it("버린 글이 모집공고로 보이는데 의심하지 않으면 실패한다", () => {
+    expect(looksLikeDroppedRecruitment("청년주택 창고 입주자 모집 공고")).toBe(true);
+    expect(looksLikeDroppedRecruitment("행복주택 입주자 모집공고 당첨자 발표")).toBe(false);
+    expect(looksLikeDroppedRecruitment("임대아파트 단지 내 상가 입점자 모집 공고")).toBe(false);
+    expect(looksLikeDroppedRecruitment("행복주택 입주자 모집 공고")).toBe(false);
+  });
+
   it("PDF에서 입주자격이 요약안내에 붙어 읽히면 발췌가 실패한다", () => {
     expect(
       extractEligibilityExcerpt(
@@ -353,6 +429,31 @@ describe("SH 크롤러", () => {
     const drafts = await source.fetchNotices({ fetchedAt: FETCHED_AT });
     expect(drafts).toHaveLength(0);
     expect(warnings).toHaveLength(1);
+  });
+
+  it("모집공고로 보이는 글을 버리고 알리지 않으면 실패한다", async () => {
+    const warnings: string[] = [];
+    const list = shListHtml([{ seq: "7", title: "청년주택 창고 입주자 모집 공고", date: "2026-10-10" }]);
+    const source = new BoardCrawlerSource(shStrategy, {
+      onWarn: (m) => warnings.push(m),
+      fetchText: async (url) => (url.includes("page=1") && url.includes("multi_itm_seq=2") ? list : shListHtml([])),
+    });
+    expect(await source.fetchNotices({ fetchedAt: FETCHED_AT })).toHaveLength(0);
+    expect(warnings.join("\n")).toContain("청년주택 창고 입주자 모집 공고");
+  });
+
+  it("접수기간을 못 읽은 공고를 알리지 않으면 실패한다", async () => {
+    const warnings: string[] = [];
+    const list = shListHtml([{ seq: "8", title: "청년주택 입주자 모집 공고", date: "2026-10-10" }]);
+    const source = new BoardCrawlerSource(shStrategy, {
+      onWarn: (m) => warnings.push(m),
+      fetchText: async (url) => {
+        if (url.includes("list.do")) return url.includes("page=1") && url.includes("multi_itm_seq=2") ? list : shListHtml([]);
+        return "<table><tr><td>등록일 자세한 내용은 문의</td></tr></table>";
+      },
+    });
+    expect(await source.fetchNotices({ fetchedAt: FETCHED_AT })).toHaveLength(1);
+    expect(warnings.join("\n")).toContain("접수기간을 읽지 못했습니다");
   });
 
   it("목록 파싱", () => {

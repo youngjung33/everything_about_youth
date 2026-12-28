@@ -7,19 +7,14 @@ final _dayOnly = RegExp(r'(\d{1,2})\s*일');
 
 const _periodLabels = [
   '온라인접수기간',
-  '접수처 운영기간',
   '접수처운영기간',
   '접수기간',
   '신청기간',
-  '접수 기간',
-  '신청 기간',
   '청약접수',
   '신청접수',
   '접수일정',
-  '접수 일정',
   '모집기간',
   '접수일',
-  '청약신청 일정',
   '청약신청일정',
   '인터넷 청약',
   '인터넷청약',
@@ -27,6 +22,49 @@ const _periodLabels = [
   '모집일정',
   '서류접수',
 ];
+
+/// "…기간" 라벨. 어디를 띄어 써도 같은 라벨로 읽는다.
+const _periodWords = ['온라인접수기간', '접수처운영기간', '서류접수기간', '접수기간', '신청기간', '모집기간'];
+
+/// 낱말 사이만 띄어 쓴 라벨. "접수일 정정"을 접수일정으로 읽지 않도록 낱말 안은 붙어 있어야 한다.
+const _splitWords = [
+  ['청약신청', '일정'],
+  ['접수', '일정'],
+  ['신청', '일정'],
+  ['모집', '일정'],
+  ['서류', '접수'],
+];
+
+/// 글자마다 띄어 썼을 때만 붙이는 라벨과 중단어. 긴 것부터 적는다.
+const _spacedWords = [
+  '서류제출대상자',
+  '청약신청일정',
+  '당첨자발표',
+  '합격자발표',
+  '대상자발표',
+  '입주가능일',
+  '인터넷청약',
+  '접수일정',
+  '신청일정',
+  '모집일정',
+  '서류접수',
+  '서류제출',
+  '서류심사',
+  '자격심사',
+  '청약접수',
+  '신청접수',
+  '접수일',
+];
+
+final _labelSpacing = <(RegExp, String)>[
+  for (final word in _periodWords) (RegExp(word.split('').join(r'\s*')), word),
+  for (final word in _spacedWords) (RegExp(word.split('').join(r'\s+')), word),
+  for (final parts in _splitWords) (RegExp(parts.join(r'\s+')), parts.join()),
+];
+
+/// "접 수 기 간"처럼 띄어 쓴 라벨을 붙여 띄어쓰기와 상관없이 찾게 한다.
+String _joinSpacedLabels(String body) =>
+    _labelSpacing.fold(body, (text, rule) => text.replaceAll(rule.$1, rule.$2));
 
 /// HTML 엔티티를 글자로 되돌린다.
 String decodeHtml(String text) {
@@ -63,13 +101,13 @@ String htmlToPlain(String html) => compactText(
   ),
 );
 
-/// 라벨이 더 긴 단어의 일부이면 건너뛴다. 예: 서류접수기간 안의 접수기간.
+/// 라벨이 더 긴 단어의 일부이면 건너뛴다. 예: 서류접수기간 안의 접수기간, 무주택 판정에 쓰는 등기접수일.
 int _findPeriodLabel(String body, String label, int from) {
   var idx = from;
   while (true) {
     idx = body.indexOf(label, idx);
     if (idx < 0) return -1;
-    if ((label == '접수기간' || label == '접수일') && idx >= 2 && body.substring(idx - 2, idx) == '서류') {
+    if ((label == '접수기간' || label == '접수일') && RegExp(r'(?:서류|등기) ?$').hasMatch(body.substring((idx - 3).clamp(0, idx), idx))) {
       idx += label.length;
       continue;
     }
@@ -118,10 +156,17 @@ List<({String? start, String? end})> _collectLabeledPeriods(String body, List<St
     if (start == null || date.compareTo(start) < 0) start = date;
     if (end == null || date.compareTo(end) > 0) end = date;
   }
+  // "9.1 ~ 소진 시까지"는 시작일을 다시 읽은 것뿐이므로 마감이 아니다.
+  if (period.end == null && end == start) end = null;
   return orderDateRange(start, end);
 }
 
-/// 여러 접수 기간을 하나의 창으로 합친다. 열린 마감이 있으면 마감을 비운다.
+/// 같은 날 시작하는 기간에 마감일이 따로 적혀 있으면 true. 시작일만 읽힌 하루짜리는 마감이 적힌 것으로 보지 않는다.
+bool _hasDatedEnd(List<({String? start, String? end})> periods, String start) =>
+    periods.any((p) => p.start == start && p.end != null && p.end!.compareTo(start) > 0);
+
+/// 여러 접수 기간을 하나의 창으로 합친다. 열린 마감이 있으면 마감을 비우되,
+/// 시작일이 같은 기간에 마감이 적혀 있으면 같은 회차로 보고 그 마감을 쓴다.
 ({String? start, String? end}) unionApplicationPeriods(List<({String? start, String? end})> periods) {
   String? start;
   String? end;
@@ -131,7 +176,7 @@ List<({String? start, String? end})> _collectLabeledPeriods(String body, List<St
     if (period.start == null && period.end == null) continue;
     any = true;
     if (period.start != null && (start == null || period.start!.compareTo(start) < 0)) start = period.start;
-    if (period.start != null && period.end == null) openEnded = true;
+    if (period.start != null && period.end == null && !_hasDatedEnd(periods, period.start!)) openEnded = true;
     if (period.end != null && (end == null || period.end!.compareTo(end) > 0)) end = period.end;
   }
   if (!any) return (start: null, end: null);
@@ -172,7 +217,7 @@ bool _hasPrimaryApplicationPeriodLabel(String body) {
 
 /// 본문에서 접수 기간을 추출한다. 단지·회차가 여러 개면 가장 이른 시작과 가장 늦은 마감을 쓴다.
 ({String? start, String? end}) extractApplicationPeriod(String text) {
-  final body = compactText(decodeHtml(text));
+  final body = _joinSpacedLabels(compactText(decodeHtml(text)));
   final application = _collectLabeledPeriods(body, [
     for (final label in _periodLabels)
       if (label != '서류접수' && !_isSchedulePeriodLabel(label)) label,
@@ -414,13 +459,32 @@ String? extractEligibilityExcerpt(String text, {int maxLength = 300}) {
 final _excludeTitle = RegExp(
   r'(당첨자|당첨선|당첨결과|추첨결과|선정결과|합격자|결과\s*(?:발표|안내)?|발표|경쟁률|계약\s*체결|계약안내|서류\s*(?:제출|심사)|심사대상|재계약|입주\s*(?:안내|예정)|동호수|접수\s*마감\s*안내|설명회|점검|견학|개최|질의|공급\s*일정\s*변경|일정\s*변경|분양\s*가격|가격\s*공개|출시|중지)',
 );
-final _excludeNonHousing = RegExp(r'(상가|토지(?!임대부)|점포|근린생활|주차장|공장|용지|산업시설|지식산업|창고|현상설계|입찰|공사\s*계약)');
+final _excludeAlways = RegExp(r'(현상설계|입찰|공사\s*계약|(?:단지|아파트|주택)\s*내\s*(?:상가|점포|근린생활|주차장))');
+final _nonHousingWord = RegExp(r'상가|토지(?!임대부)|점포|근린생활|주차장|공장|용지|산업시설|지식산업|창고');
+final _housingNoun = RegExp(r'주택(?!\s*(?:용지|건설))|아파트|오피스텔|기숙사|하우스|빌라|원룸');
+
+/// 무엇을 모집·거래하는지 가르는 말. "임대주택"처럼 주택을 꾸미면 해당하지 않는다.
+final _dealWord = RegExp(r'(?:입점|입주|임차|분양|공급|매각|임대(?!부)|모집)(?!\s*(?:주택|아파트|오피스텔))');
 final _includeTitle = RegExp(r'(모집|공급|분양|청약|신청\s*접수|매각)');
+
+/// 모집 대상이 상가·토지 같은 비주택이면 true.
+/// 비주택 단어 뒤에 주택이 먼저 나오면("토지지원 사회주택") 꾸미는 말로 보고, 거래하는 말이 먼저면("토지 매각") 대상으로 본다.
+bool _targetsNonHousing(String title) {
+  if (_excludeAlways.hasMatch(title)) return true;
+  return _nonHousingWord.allMatches(title).any((match) {
+    final rest = title.substring(match.end);
+    final housing = _housingNoun.firstMatch(rest);
+    if (housing == null) return true;
+    if (RegExp(r'[(（\[]').hasMatch(rest.substring(0, housing.start))) return true;
+    final deal = _dealWord.firstMatch(rest);
+    return deal != null && deal.start < housing.start;
+  });
+}
 
 /// 게시판 글 중 입주자 모집·분양·청약 공고만 남긴다.
 bool isRecruitmentTitle(String title) {
   final t = compactText(title);
-  if (_excludeNonHousing.hasMatch(t)) return false;
+  if (_targetsNonHousing(t)) return false;
   if (_excludeTitle.hasMatch(t)) return false;
   if (t.contains('안내') && !t.contains('공고')) return false;
   return _includeTitle.hasMatch(t);

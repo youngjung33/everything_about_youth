@@ -26,6 +26,14 @@ export interface SyncRunFinish {
   error?: string | null; // 오류 메시지
 }
 
+/** 소스 하나가 얼마나 최신인지 */
+export interface SourceFreshness {
+  source: SourceId; // 데이터 소스
+  lastSuccessAt: string | null; // 마지막 성공 수집이 끝난 시각(ISO)
+  lastAttemptAt: string; // 마지막 시도가 끝난 시각(ISO). 끝나지 않았으면 시작 시각
+  failures: number; // 마지막 성공 뒤에 성공하지 못한 시도 수(실패·건너뜀·미완료)
+}
+
 /** 수집 실행 이력 저장소 포트 */
 export interface SyncRunRepository {
   start(source: SourceId, startedAt: string): Promise<number>; // 수집 실행 시작
@@ -33,6 +41,8 @@ export interface SyncRunRepository {
   listRecent(limit: number): Promise<SyncRun[]>; // 최근 실행 이력
   /** 소스별 가장 최근 실행 */
   latestPerSource(): Promise<SyncRun[]>; // 소스별 가장 최근 실행
+  /** 소스별 마지막 성공과 그 뒤의 실패 수. 수집한 적 없는 소스는 빠진다. */
+  freshnessPerSource(): Promise<SourceFreshness[]>; // 소스별 최신 여부 판단용 이력
   /** 어느 소스든 마지막으로 성공한 수집이 끝난 시각(ISO). 한 번도 성공한 적이 없으면 null. 공고 데이터가 마지막으로 갱신된 시각으로 쓴다. */
   lastSuccessAt(): Promise<string | null>; // 어느 소스든 마지막으로 성공한 수집이 끝난 시각(ISO). 한 번도 성공한 적이 없으면 null. 공고 데이터가 마지막으로 갱신된 시각으로 쓴다
 }
