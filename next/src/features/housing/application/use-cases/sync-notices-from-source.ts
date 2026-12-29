@@ -7,7 +7,7 @@ import { SourceSkippedError, type NoticeSourcePort } from "../ports/notice-sourc
 import type { OfficialPeriodCheck, OfficialPeriodPort } from "../ports/official-period";
 import type { SyncRunRepository, SyncRunStatus } from "../ports/sync-run-repository";
 import type { Clock, Logger } from "@/common/application/system";
-import { orderDateRange, todayInKst } from "@/common/domain/date";
+import { orderDateRange, shiftDays, todayInKst } from "@/common/domain/date";
 
 /** 소스별 수집 실행 결과 요약 */
 export interface SourceSyncResult {
@@ -34,14 +34,27 @@ function isClosed(notice: Notice, today: string): boolean {
   return getNoticeStatus(notice, today) === "closed";
 }
 
-/** 새로 병합한 공고에 저장돼 있던 날짜를 되돌린다. */
+/** 새로 병합한 공고에 저장돼 있던 날짜와 공식 마감 여부를 되돌린다. */
 function keepDates(notice: Notice, before: Notice): Notice {
-  const { applicationStart, applicationEnd, winnerAnnouncementDate } = before;
-  return { ...notice, applicationStart, applicationEnd, winnerAnnouncementDate };
+  const { applicationStart, applicationEnd, winnerAnnouncementDate, receptionClosed } = before;
+  return { ...notice, applicationStart, applicationEnd, winnerAnnouncementDate, receptionClosed };
+}
+
+/** LH 상세 주소가 있는 공고인지 본다. */
+function isLhNotice(notice: Notice): boolean {
+  return [notice.url, ...notice.sources.map((source) => source.url)].some((url) => Boolean(url?.includes("apply.lh.or.kr")));
+}
+
+/** 최근에 닫혔거나 아직 마감일이 남은 LH 공고는 저장 전에 공식 원문을 다시 본다. */
+function needsRecentOfficialRecheck(notice: Notice, today: string): boolean {
+  if (!isLhNotice(notice)) return false;
+  const end = orderDateRange(notice.applicationStart, notice.applicationEnd).end;
+  return !end || end >= shiftDays(today, -7);
 }
 
 /** 이미 끝난 공고가 아니고, 새 공고이거나 저장된 날짜와 달라지면 true. */
 function needsOfficialCheck(before: Notice | undefined, after: Notice, today: string): boolean {
+  if (needsRecentOfficialRecheck(after, today) || (before && needsRecentOfficialRecheck(before, today))) return true;
   const closed = isClosed(after, today);
   if (!before) return !closed;
   if (closed && isClosed(before, today)) return false;
@@ -111,19 +124,27 @@ export class SyncNoticesFromSource {
     for (const notice of notices) {
       const before = saved.get(notice.id);
       const unchanged = before !== undefined && hasSameSourceDates(knownSources, notice.sources); // API 가 새 날짜를 주지 않음
-      if (before && unchanged && isClosed(before, today) && isClosed(notice, today)) {
+      if (
+        before &&
+        unchanged &&
+        isClosed(before, today) &&
+        isClosed(notice, today) &&
+        !needsRecentOfficialRecheck(before, today) &&
+        !needsRecentOfficialRecheck(notice, today)
+      ) {
         result.push(keepDates(notice, before));
         continue;
       }
       if (!needsOfficialCheck(before, notice, today)) {
-        result.push(notice);
+        result.push(before ? { ...notice, receptionClosed: before.receptionClosed ?? notice.receptionClosed } : notice);
         continue;
       }
       const checked = await this.checkOfficial(notice, today);
       if (checked.status === "confirmed") {
         const { start, end } = orderDateRange(checked.start, checked.end);
         const winner = checked.winner === undefined ? notice.winnerAnnouncementDate : checked.winner;
-        result.push({ ...notice, applicationStart: start, applicationEnd: end, winnerAnnouncementDate: winner });
+        const receptionClosed = checked.closed === undefined ? Boolean(notice.receptionClosed) : checked.closed;
+        result.push({ ...notice, applicationStart: start, applicationEnd: end, winnerAnnouncementDate: winner, receptionClosed });
       } else if (checked.status === "failed" && before && unchanged) {
         // 원문은 못 읽었고 API 도 새 날짜를 주지 않았다. 지난번에 확인한 날짜를 지킨다.
         result.push(keepDates(notice, before));

@@ -17,6 +17,7 @@ export const notices = sqliteTable(
     supplyType: text("supply_type").notNull(),
     applicationStart: text("application_start"),
     applicationEnd: text("application_end"),
+    receptionClosed: integer("reception_closed", { mode: "boolean" }).notNull().default(false),
     announcementDate: text("announcement_date"),
     winnerAnnouncementDate: text("winner_announcement_date"),
     totalHouseholds: integer("total_households"),

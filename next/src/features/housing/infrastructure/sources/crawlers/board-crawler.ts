@@ -179,12 +179,12 @@ export class BoardCrawlerSource implements NoticeSourcePort {
     return parts.join(" ");
   }
 
-  private toDraft(row: BoardRow, detail: BoardDetail, fetchedAt: string, today: IsoDate, undatedCutoff: IsoDate): NoticeDraft | null {
+  private toDraft(row: BoardRow, detail: BoardDetail, fetchedAt: string, _today: IsoDate, undatedCutoff: IsoDate): NoticeDraft | null {
     const { strategy } = this;
     const parsed = extractApplicationPeriod(detail.text);
     const start = parsed.start ?? row.applicationStart ?? null;
-    let end = parsed.end ?? row.applicationEnd ?? null;
-    if (row.closed && (!end || end >= today)) end = shiftDays(today, -1);
+    const end = parsed.end ?? row.applicationEnd ?? null;
+    const receptionClosed = Boolean(row.closed);
 
     // 접수기간을 알 수 없는 글은 오래되었으면 이미 끝난 것으로 보고 버린다.
     if (!end && !start && row.postedDate && row.postedDate < undatedCutoff) return null;
@@ -204,6 +204,7 @@ export class BoardCrawlerSource implements NoticeSourcePort {
       regions: [region],
       applicationStart: start,
       applicationEnd: end,
+      receptionClosed,
       announcementDate: extractAnnouncementDate(detail.text) ?? row.postedDate,
       winnerAnnouncementDate: extractWinnerAnnouncementDate(detail.text),
       totalHouseholds: extractHouseholds(detail.text),

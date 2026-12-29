@@ -44,7 +44,9 @@ export class SqliteNoticeRepository implements NoticeRepository {
     const conds: SQL[] = [];
 
     const statuses = q.statuses && q.statuses.length > 0 ? q.statuses : (["open", "upcoming"] as const);
-    conds.push(or(...catalogStatusConds(statuses, notices.applicationStart, notices.applicationEnd, q.today))!);
+    conds.push(
+      or(...catalogStatusConds(statuses, notices.applicationStart, notices.applicationEnd, q.today, notices.receptionClosed))!,
+    );
 
     if (q.sidos && q.sidos.length > 0) {
       const regionConds: SQL[] = [inArray(noticeRegions.sido, q.sidos)];
@@ -126,7 +128,7 @@ export class SqliteNoticeRepository implements NoticeRepository {
     const orderBy =
       q.sort === "latest"
         ? [sql`coalesce(${notices.announcementDate}, ${notices.applicationStart}, substr(${notices.createdAt}, 1, 10)) DESC`, asc(notices.id)]
-        : deadlineOrderBy(notices.applicationStart, notices.applicationEnd, notices.id, q.today);
+        : deadlineOrderBy(notices.applicationStart, notices.applicationEnd, notices.id, q.today, notices.receptionClosed);
 
     let query = this.db.select({ id: notices.id }).from(notices).where(where).orderBy(...orderBy).$dynamic();
     if (q.limit !== undefined) query = query.limit(q.limit).offset(q.offset ?? 0);
@@ -265,6 +267,7 @@ export class SqliteNoticeRepository implements NoticeRepository {
         regions: (regionsBy.get(id) ?? []).map((x) => ({ sido: x.sido as Sido, sigungu: x.sigungu || null })),
         applicationStart: orderDateRange(r.applicationStart, r.applicationEnd).start,
         applicationEnd: orderDateRange(r.applicationStart, r.applicationEnd).end,
+        receptionClosed: Boolean(r.receptionClosed),
         announcementDate:
           r.announcementDate &&
           orderDateRange(r.applicationStart, r.applicationEnd).end &&
@@ -309,6 +312,7 @@ export class SqliteNoticeRepository implements NoticeRepository {
           supplyType: n.supplyType,
           applicationStart: orderDateRange(n.applicationStart, n.applicationEnd).start,
           applicationEnd: orderDateRange(n.applicationStart, n.applicationEnd).end,
+          receptionClosed: Boolean(n.receptionClosed),
           announcementDate: n.announcementDate,
           winnerAnnouncementDate: n.winnerAnnouncementDate,
           totalHouseholds: n.totalHouseholds,
@@ -595,15 +599,27 @@ export class SqliteNoticeRepository implements NoticeRepository {
       .run();
   }
 
-  /** 지정한 공고를 어제 마감으로 닫는다. */
-  async closeNoticeIds(ids: readonly string[], today: IsoDate): Promise<number> {
+  /** 지정한 공고를 공식 마감으로 표시한다. 접수 마감일은 그대로 둔다. */
+  async closeNoticeIds(ids: readonly string[], _today: IsoDate): Promise<number> {
     const unique = [...new Set(ids.filter(Boolean))];
     if (unique.length === 0) return 0;
-    const end = shiftDays(today, -1);
     const nowIso = new Date().toISOString();
     this.db.transaction((tx) => {
       for (const id of unique) {
-        tx.update(notices).set({ applicationEnd: end, updatedAt: nowIso }).where(eq(notices.id, id)).run();
+        tx.update(notices).set({ receptionClosed: true, updatedAt: nowIso }).where(eq(notices.id, id)).run();
+      }
+    });
+    return unique.length;
+  }
+
+  /** 공식 원문이 다시 열린 공고의 공식 마감 표시를 해제한다. */
+  async reopenNoticeIds(ids: readonly string[]): Promise<number> {
+    const unique = [...new Set(ids.filter(Boolean))];
+    if (unique.length === 0) return 0;
+    const nowIso = new Date().toISOString();
+    this.db.transaction((tx) => {
+      for (const id of unique) {
+        tx.update(notices).set({ receptionClosed: false, updatedAt: nowIso }).where(eq(notices.id, id)).run();
       }
     });
     return unique.length;

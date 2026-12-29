@@ -8,7 +8,10 @@ import type { Clock } from "@/common/application/system";
 export class EvaluateEligibility {
   constructor(private readonly clock: Clock) {}
 
-  execute(notice: Pick<Notice, "supplyType" | "applicationStart" | "applicationEnd">, profile: ApplicantProfile): EligibilityResult {
+  execute(
+    notice: Pick<Notice, "supplyType" | "applicationStart" | "applicationEnd" | "receptionClosed">,
+    profile: ApplicantProfile,
+  ): EligibilityResult {
     return evaluateEligibility(notice, profile, todayInKst(this.clock.now()));
   }
 }

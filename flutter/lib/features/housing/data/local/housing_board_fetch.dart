@@ -21,6 +21,7 @@ class BoardNotice {
     this.winnerAnnouncementDate,
     this.applicationStart,
     this.applicationEnd,
+    this.receptionClosed = false,
     this.eligibilityText,
     this.totalHouseholds,
     this.minDeposit,
@@ -45,6 +46,7 @@ class BoardNotice {
   final String? winnerAnnouncementDate; // winnerAnnouncementDate
   final String? applicationStart; // applicationStart
   final String? applicationEnd; // applicationEnd
+  final bool receptionClosed; // 목록이 접수마감이면 true
   final String? eligibilityText; // eligibilityText
   final int? totalHouseholds; // totalHouseholds
   final int? minDeposit; // minDeposit
@@ -69,6 +71,7 @@ class BoardNotice {
     'winnerAnnouncementDate': winnerAnnouncementDate,
     'applicationStart': applicationStart,
     'applicationEnd': applicationEnd,
+    'receptionClosed': receptionClosed,
     'eligibilityText': eligibilityText,
     'totalHouseholds': totalHouseholds,
     'minDeposit': minDeposit,
@@ -104,6 +107,7 @@ class BoardNotice {
       winnerAnnouncementDate: raw['winnerAnnouncementDate'] is String ? raw['winnerAnnouncementDate'] as String : null,
       applicationStart: raw['applicationStart'] is String ? raw['applicationStart'] as String : null,
       applicationEnd: raw['applicationEnd'] is String ? raw['applicationEnd'] as String : null,
+      receptionClosed: raw['receptionClosed'] == true,
       eligibilityText: raw['eligibilityText'] is String ? raw['eligibilityText'] as String : null,
       totalHouseholds: raw['totalHouseholds'] is num ? (raw['totalHouseholds'] as num).toInt() : int.tryParse('${raw['totalHouseholds'] ?? ''}'),
       minDeposit: raw['minDeposit'] is num ? (raw['minDeposit'] as num).toInt() : int.tryParse('${raw['minDeposit'] ?? ''}'),
@@ -317,9 +321,7 @@ class HousingBoardFetch {
       if (period.end == null && row.applicationEnd != null) {
         period = (start: period.start, end: row.applicationEnd);
       }
-      if (row.closed && (period.end == null || period.end!.compareTo(today) >= 0)) {
-        period = (start: period.start, end: shiftIsoDate(today, -1));
-      }
+      final receptionClosed = row.closed;
       final eligibility = extractEligibilityExcerpt(text);
       if (period.end == null && period.start == null && row.postedDate != null && row.postedDate!.compareTo(undatedCutoff) < 0) continue;
 
@@ -341,6 +343,7 @@ class HousingBoardFetch {
           winnerAnnouncementDate: extractWinnerAnnouncementDate(text),
           applicationStart: period.start,
           applicationEnd: period.end,
+          receptionClosed: receptionClosed,
           eligibilityText: eligibility,
           totalHouseholds: extractHouseholds(text),
           minDeposit: extractMinDepositWon(text),
@@ -435,7 +438,7 @@ List<_BoardRow> _parseIhList(String html) {
     final seq = uri.queryParameters['msg_seq'];
     final bcd = uri.queryParameters['bcd'];
     if (seq == null || (bcd != 'notice' && bcd != 'sale_lease')) continue;
-    final title = htmlToPlain(match.group(2) ?? '');
+    final title = htmlToPlain(match.group(2) ?? '').replaceAll(RegExp(r'\bnew\b', caseSensitive: false), '').trim();
     if (title.isEmpty) continue;
     final sale = bcd == 'sale_lease';
     final cate1 = uri.queryParameters['cate1'] ?? (sale ? 'a' : 'general');

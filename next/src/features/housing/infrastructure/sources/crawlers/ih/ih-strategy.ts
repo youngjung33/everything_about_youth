@@ -50,7 +50,11 @@ export const ihStrategy: BoardStrategy = {
       const posted = parseIsoDate(li.find("li[title='작성일']").first().text());
       rows.push({
         externalId: ihExternalId(bcd, seq),
-        title: $(a).text().replace(/\s+/g, " ").trim(),
+        title: $(a)
+          .text()
+          .replace(/\bnew\b/gi, "")
+          .replace(/\s+/g, " ")
+          .trim(),
         postedDate: posted,
         detailUrl: ihDetailUrl(bcd, params.get("cate1") ?? "", seq),
       });

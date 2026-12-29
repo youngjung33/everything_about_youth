@@ -228,6 +228,23 @@ void main() {
     expect(page.items.any((item) => item.id == 'local_sh_111'), isFalse);
   });
 
+  test('iH 목록 제목에 남은 new 표시를 공고 제목으로 남기면 실패한다', () async {
+    const saleHtml = '''
+      <p class="title" title="제목">
+        <a href="/main/bbs/bbsMsgDetail.do?msg_seq=228&amp;cate1=a&amp;bcd=sale_lease&amp;pgno=1">운북예단포빌 공가세대 일반매각 공고 new</a>
+      </p>
+      <div class="writer_info"><ul><li class="center" title="작성일">2026.12.29</li></ul></div>
+    ''';
+    const saleDetail = '작성일 2026.12.29 접수기간 : 2027.01.18 ~ 2027.01.18 신청자격 : 무주택';
+    final items = await HousingBoardFetch(
+      MemoryCatalogFetcher({
+        HousingBoardFetch.ihSaleList: saleHtml,
+        'https://www.ih.co.kr/main/bbs/bbsMsgDetail.do?bcd=sale_lease&cate1=a&msg_seq=228': saleDetail,
+      }),
+    ).load(today: '2026-12-29');
+    expect(items.singleWhere((item) => item.id == 'local_ih_sale_228').title, '운북예단포빌 공가세대 일반매각 공고');
+  });
+
   test('iH 분양 게시판 글을 일반임대로만 보면 실패한다', () async {
     const saleHtml = '''
       <p class="title" title="제목">
@@ -487,6 +504,45 @@ void main() {
     final item = page.items.firstWhere((e) => e.id == 'local_gh_sr7150-811');
     expect(item.applicationStart, '2026-09-01');
     expect(item.applicationEnd, isNull);
+  });
+
+  test('GH 마감일 당일 접수마감인데 마감일을 어제로 당기면 실패한다', () async {
+    const html = '''
+      <table class="board_tbl"><tbody>
+        <tr>
+          <td>1</td>
+          <td>장기전세</td>
+          <td><a href="#a" data-pbancNo="931" data-pbancKndCd="01">안산 장기전세주택 예비입주자 모집</a></td>
+          <td>안산시</td>
+          <td></td>
+          <td>2026-12-11</td>
+          <td>2026-12-22</td>
+          <td>접수마감</td>
+          <td>확인</td>
+          <td>10</td>
+        </tr>
+      </tbody></table>
+    ''';
+    const detail = '온라인접수기간 : 2026. 12. 12. ~ 2026. 12. 22. 신청자격 : 무주택';
+    final repo = LocalHousingRepository(
+      saved: _MemorySaved(),
+      fetcher: MemoryCatalogFetcher({
+        'https://apply.gh.or.kr/robots.txt': 'User-agent: *\nAllow: /',
+        HousingBoardFetch.ghList: html,
+        'https://apply.gh.or.kr/sb/sr/sr7150/selectPbancDetailView.do?pbancKndCd=01&pbancNo=931': detail,
+      }),
+      now: () => DateTime.utc(2026, 12, 22),
+    );
+    final closed = await repo.searchNotices(
+      filters: HousingFilters.initial.copyWith(statuses: {'closed'}),
+      profile: ApplicantProfile.empty,
+    );
+    final hit = closed.items.where((item) => item.id == 'local_gh_sr7150-931');
+    expect(hit, isNotEmpty);
+    expect(hit.first.applicationEnd, '2026-12-22');
+    expect(hit.first.status.name, 'closed');
+    final open = await repo.searchNotices(filters: HousingFilters.initial, profile: ApplicantProfile.empty);
+    expect(open.items.any((item) => item.id == 'local_gh_sr7150-931'), isFalse);
   });
 
   test('칸이 닫히지 않은 GH 목록의 접수마감 공고는 접수로 보지 않는다', () async {

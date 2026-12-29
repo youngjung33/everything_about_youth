@@ -64,6 +64,7 @@ export class RefreshLhOfficialStatus {
   async execute(today: IsoDate): Promise<void> {
     const targets = (await this.repo.listLhStatusTargets?.(today)) ?? [];
     const closedIds: string[] = [];
+    const reopenIds: string[] = [];
     for (const target of targets) {
       const detail = await readLhOfficialDetail(target.id, target.urls, this.getText, this.onWarn);
       if (detail.incomplete) continue;
@@ -75,8 +76,10 @@ export class RefreshLhOfficialStatus {
         await this.repo.applyOfficialPeriod?.(target.id, detail.period.start ?? current?.applicationStart ?? null, end);
       }
       if (detail.closed && (!end || end >= today)) closedIds.push(target.id);
+      else if (!detail.closed && current?.receptionClosed) reopenIds.push(target.id);
     }
     if (closedIds.length > 0) await this.repo.closeNoticeIds?.(closedIds, today);
+    if (reopenIds.length > 0) await this.repo.reopenNoticeIds?.(reopenIds);
   }
 }
 

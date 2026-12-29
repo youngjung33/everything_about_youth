@@ -13,6 +13,7 @@ export type OfficialPeriodCheck =
       start: IsoDate | null; // 공식 접수 시작일
       end: IsoDate | null; // 공식 접수 마감일
       winner?: IsoDate | null; // 공식 당첨자 발표일. 원문에 없으면 undefined
+      closed?: boolean; // 공식 원문이 접수마감이면 true. 모르면 생략
     }
   | { status: "unknown" }
   | { status: "failed" };

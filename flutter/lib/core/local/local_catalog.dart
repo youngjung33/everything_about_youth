@@ -54,7 +54,8 @@ class LocalCatalog {
   }
 
   /// 날짜가 없으면 접수중으로 본다. 서버와 같다.
-  static String statusOf({String? start, String? end, required String today}) {
+  static String statusOf({String? start, String? end, required String today, bool receptionClosed = false}) {
+    if (receptionClosed) return 'closed';
     if (start != null && start.isNotEmpty && today.compareTo(start) < 0) return 'upcoming';
     if (end != null && end.isNotEmpty && today.compareTo(end) > 0) return 'closed';
     return 'open';

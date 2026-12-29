@@ -147,7 +147,7 @@ function bestOutcome(outcomes: Outcome[]): Outcome | undefined {
  *  - 모두 충족 → eligible
  */
 export function evaluateEligibility(
-  notice: Pick<Notice, "supplyType" | "applicationStart" | "applicationEnd">,
+  notice: Pick<Notice, "supplyType" | "applicationStart" | "applicationEnd" | "receptionClosed">,
   profile: ApplicantProfile,
   today: IsoDate,
 ): EligibilityResult {

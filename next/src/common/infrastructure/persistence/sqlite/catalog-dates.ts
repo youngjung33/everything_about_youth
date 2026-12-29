@@ -19,31 +19,49 @@ export function catalogStatusConds(
   startCol: DateCol,
   endCol: DateCol,
   today: IsoDate,
+  closedCol?: DateCol,
 ): SQL[] {
   const start = orderedStartSql(startCol, endCol);
   const end = orderedEndSql(startCol, endCol);
+  const officiallyClosed = closedCol ? sql`${closedCol} = 1` : sql`0`;
+  const notOfficiallyClosed = closedCol ? sql`(${closedCol} IS NULL OR ${closedCol} = 0)` : sql`1`;
   const out: SQL[] = [];
   for (const status of statuses) {
     if (status === "open") {
-      out.push(and(sql`(${start} IS NULL OR ${start} <= ${today})`, sql`(${end} IS NULL OR ${end} >= ${today})`)!);
+      out.push(
+        and(
+          notOfficiallyClosed,
+          sql`(${start} IS NULL OR ${start} <= ${today})`,
+          sql`(${end} IS NULL OR ${end} >= ${today})`,
+        )!,
+      );
     } else if (status === "upcoming") {
       out.push(
-        and(sql`${start} IS NOT NULL`, sql`${start} > ${today}`, sql`(${end} IS NULL OR ${end} >= ${today})`)!,
+        and(
+          notOfficiallyClosed,
+          sql`${start} IS NOT NULL`,
+          sql`${start} > ${today}`,
+          sql`(${end} IS NULL OR ${end} >= ${today})`,
+        )!,
       );
     } else {
-      out.push(sql`${end} IS NOT NULL AND ${end} < ${today}`);
+      out.push(sql`(${officiallyClosed} OR (${end} IS NOT NULL AND ${end} < ${today}))`);
     }
   }
   return out;
 }
 
 /** 마감을 뒤로 두고, 그다음 마감 임박순. */
-export function deadlineOrderBy(startCol: DateCol, endCol: DateCol, idCol: DateCol, today: IsoDate): SQL[] {
+export function deadlineOrderBy(
+  startCol: DateCol,
+  endCol: DateCol,
+  idCol: DateCol,
+  today: IsoDate,
+  closedCol?: DateCol,
+): SQL[] {
   const end = orderedEndSql(startCol, endCol);
-  return [
-    sql`CASE WHEN ${end} IS NOT NULL AND ${end} < ${today} THEN 1 ELSE 0 END`,
-    sql`${end} IS NULL`,
-    sql`${end} ASC`,
-    asc(idCol),
-  ];
+  const closed = closedCol
+    ? sql`CASE WHEN ${closedCol} = 1 OR (${end} IS NOT NULL AND ${end} < ${today}) THEN 1 ELSE 0 END`
+    : sql`CASE WHEN ${end} IS NOT NULL AND ${end} < ${today} THEN 1 ELSE 0 END`;
+  return [closed, sql`${end} IS NULL`, sql`${end} ASC`, asc(idCol)];
 }

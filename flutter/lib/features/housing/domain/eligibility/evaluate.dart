@@ -125,7 +125,8 @@ _Outcome? _bestOutcome(List<_Outcome> outcomes) {
   return sorted.first;
 }
 
-String _noticeStatus({String? start, String? end, required String today}) {
+String _noticeStatus({String? start, String? end, required String today, bool receptionClosed = false}) {
+  if (receptionClosed) return 'closed';
   if (start != null && start.isNotEmpty && today.compareTo(start) < 0) return 'upcoming';
   if (end != null && end.isNotEmpty && today.compareTo(end) > 0) return 'closed';
   return 'open';
@@ -136,6 +137,7 @@ EligibilityResult evaluateHousingEligibility({
   required String supplyType,
   String? applicationStart,
   String? applicationEnd,
+  bool receptionClosed = false,
   required ApplicantProfile profile,
   required String today,
 }) {
@@ -150,7 +152,7 @@ EligibilityResult evaluateHousingEligibility({
   final fails = <String>[];
   final unknowns = <String>[];
 
-  if (_noticeStatus(start: applicationStart, end: applicationEnd, today: today) == 'closed') {
+  if (_noticeStatus(start: applicationStart, end: applicationEnd, today: today, receptionClosed: receptionClosed) == 'closed') {
     return EligibilityResult(verdict: 'ineligible', reasons: const ['접수가 마감되었습니다.'], notes: notes);
   }
 

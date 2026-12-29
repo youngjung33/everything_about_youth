@@ -130,6 +130,61 @@ const official = (result: OfficialPeriodCheck | Error): OfficialPeriodPort => ({
 });
 
 describe("SyncNoticesFromSource 공식 기간 확인", () => {
+  const later: Clock = { now: () => new Date("2026-12-29T03:00:00Z") };
+  const lhUrl = "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300021213";
+
+  it("하루 앞당겨 닫힌 LH 마감일을 다음 수집에서 공식 날짜로 되돌리지 않으면 실패한다", async () => {
+    const repo = new RecordingRepo();
+    const incoming = draft({
+      title: "김포 여기가 예비입주자 모집",
+      applicationStart: "2026-12-22",
+      applicationEnd: "2026-12-27",
+      url: lhUrl,
+      sources: [{ source: "lh", externalId: "gimpo", url: lhUrl, raw: { CLSG_DT: "20261227", PAN_SS: "접수마감" }, fetchedAt: "" }],
+    });
+    const saved = createNotice(incoming);
+    repo.store.set(saved.id, saved);
+    await new SyncNoticesFromSource(
+      [source("lh", [incoming])],
+      repo,
+      new FakeRuns(),
+      later,
+      silentLogger,
+      undefined,
+      official({ status: "confirmed", start: "2026-12-22", end: "2026-12-28", closed: true }),
+    ).execute();
+    expect([...repo.store.values()][0]).toMatchObject({ applicationEnd: "2026-12-28", receptionClosed: true });
+  });
+
+  it("마감일 당일 공식 마감인데 접수중으로 저장하면 실패한다", async () => {
+    const repo = new RecordingRepo();
+    await new SyncNoticesFromSource(
+      [
+        source("lh", [
+          draft({
+            title: "양산시 행복주택 예비입주자 모집",
+            applicationStart: "2026-12-28",
+            applicationEnd: "2026-12-29",
+            url: lhUrl,
+            sources: [{ source: "lh", externalId: "yangsan", url: lhUrl, raw: { CLSG_DT: "20261229", PAN_SS: "접수중" }, fetchedAt: "" }],
+          }),
+        ]),
+      ],
+      repo,
+      new FakeRuns(),
+      later,
+      silentLogger,
+      undefined,
+      official({ status: "confirmed", start: "2026-12-28", end: "2026-12-29", closed: true }),
+    ).execute();
+    expect([...repo.store.values()][0]).toMatchObject({
+      applicationStart: "2026-12-28",
+      applicationEnd: "2026-12-29",
+      receptionClosed: true,
+    });
+    expect(repo.savedEnds).toEqual(["2026-12-29"]);
+  });
+
   const raw = (end: string) => ({ beginDe: "20260922", endDe: end });
   const myhome = (end: string, rawEnd = end): NoticeDraft =>
     draft({

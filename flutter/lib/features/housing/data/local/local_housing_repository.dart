@@ -342,6 +342,7 @@ class _LocalNotice {
     this.winnerAnnouncementDate,
     this.applicationStart,
     this.applicationEnd,
+    this.receptionClosed = false,
     this.eligibilityText,
     this.totalHouseholds,
     this.housingTypes = const [],
@@ -367,6 +368,7 @@ class _LocalNotice {
     winnerAnnouncementDate: row.winnerAnnouncementDate,
     applicationStart: row.applicationStart,
     applicationEnd: row.applicationEnd,
+    receptionClosed: row.receptionClosed,
     eligibilityText: row.eligibilityText,
     totalHouseholds: row.totalHouseholds,
     housingTypes: row.housingTypes,
@@ -403,6 +405,7 @@ class _LocalNotice {
   final String? winnerAnnouncementDate; // winnerAnnouncementDate
   final String? applicationStart; // applicationStart
   final String? applicationEnd; // applicationEnd
+  final bool receptionClosed; // 목록이 접수마감이면 true
   final String? eligibilityText; // eligibilityText
   final int? totalHouseholds; // totalHouseholds
   final List<String> housingTypes; // housingTypes
@@ -435,7 +438,12 @@ class _LocalNotice {
   }
 
   NoticeSummary summary(ApplicantProfile profile, String today) {
-    final status = LocalCatalog.statusOf(start: applicationStart, end: applicationEnd, today: today);
+    final status = LocalCatalog.statusOf(
+      start: applicationStart,
+      end: applicationEnd,
+      today: today,
+      receptionClosed: receptionClosed,
+    );
     Eligibility? eligibility;
     if (addressOnly) {
       final portal = LocalCatalog.eligibility(hasProfile: !profile.isEmpty, addressOnly: true, closed: status == 'closed');
@@ -450,6 +458,7 @@ class _LocalNotice {
         supplyType: supplyType,
         applicationStart: applicationStart,
         applicationEnd: applicationEnd,
+        receptionClosed: receptionClosed,
         profile: profile,
         today: today,
       );

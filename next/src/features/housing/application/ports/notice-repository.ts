@@ -67,6 +67,8 @@ export interface NoticeRepository {
   applyOfficialPeriod?(id: string, start: IsoDate | null, end: IsoDate | null): Promise<void>; // 공식 원문에서 읽은 접수 기간으로 날짜를 고친다
   /** 공식 원문에서 읽은 당첨자 발표일로 고친다. */
   applyOfficialWinnerDate?(id: string, date: IsoDate | null): Promise<void>; // 공식 원문에서 읽은 당첨자 발표일로 고친다
-  /** 지정한 공고를 어제 마감으로 닫는다. */
-  closeNoticeIds?(ids: readonly string[], today: IsoDate): Promise<number>; // 지정한 공고를 어제 마감으로 닫는다
+  /** 지정한 공고를 공식 마감으로 표시한다. 접수 마감일은 그대로 둔다. */
+  closeNoticeIds?(ids: readonly string[], today: IsoDate): Promise<number>; // 지정한 공고를 공식 마감으로 표시한다
+  /** 공식 원문이 다시 열린 공고의 공식 마감 표시를 해제한다. */
+  reopenNoticeIds?(ids: readonly string[]): Promise<number>; // 공식 원문이 다시 열린 공고의 공식 마감 표시를 해제한다
 }

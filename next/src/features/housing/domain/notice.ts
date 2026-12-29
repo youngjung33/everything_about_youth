@@ -46,6 +46,8 @@ export interface Notice {
   regions: Region[]; // 지역 목록
   applicationStart: IsoDate | null; // 신청·접수 시작일
   applicationEnd: IsoDate | null; // 신청·접수 종료일
+  /** 공식 원문·목록이 접수마감이면 true. 마감일이 오늘이어도 마감으로 본다. */
+  receptionClosed?: boolean; // 공식 접수마감 여부
   announcementDate: IsoDate | null; // 공고일
   winnerAnnouncementDate: IsoDate | null; // 당첨자 발표일
   totalHouseholds: number | null; // 전체 공급 세대
@@ -62,9 +64,10 @@ export type NoticeDraft = Omit<Notice, "id" | "mergeKey">;
 
 /** 접수 상태. 날짜가 모두 없으면 상시모집으로 보고 접수중으로 취급한다. */
 export function getNoticeStatus(
-  notice: Pick<Notice, "applicationStart" | "applicationEnd">,
+  notice: Pick<Notice, "applicationStart" | "applicationEnd" | "receptionClosed">,
   today: IsoDate,
 ): NoticeStatus {
+  if (notice.receptionClosed) return "closed";
   const { start, end } = orderDateRange(notice.applicationStart, notice.applicationEnd);
   if (end && end < today) return "closed";
   if (start && start > today) return "upcoming";

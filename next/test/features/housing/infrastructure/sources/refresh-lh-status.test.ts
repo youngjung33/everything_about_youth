@@ -36,6 +36,16 @@ class StatusRepo
 }
 
 describe("RefreshLhOfficialStatus", () => {
+  it("마감일 당일 접수마감인데 공식 마감일을 어제로 당기면 실패한다", async () => {
+    const repo = new StatusRepo([{ id: "yangsan", urls: ["https://lh/yangsan"] }], { yangsan: "2026-12-29" });
+    await new RefreshLhOfficialStatus(repo as unknown as NoticeRepository, async () => {
+      return "공고상태 접수마감 접수기간 : 2026.12.28 ~ 2026.12.29";
+    }).execute("2026-12-29");
+    expect(repo.applied).toEqual([{ id: "yangsan", start: "2026-12-28", end: "2026-12-29" }]);
+    expect(repo.closed).toEqual(["yangsan"]);
+    expect((await repo.findById("yangsan"))?.applicationEnd).toBe("2026-12-29");
+  });
+
   it("이전 회차만 접수마감이고 정정 상세가 공고중이면 닫으면 실패한다", async () => {
     const repo = new StatusRepo([{ id: "daejeon", urls: ["https://lh/old", "https://lh/fix"] }]);
     const html: Record<string, string> = {

@@ -56,6 +56,30 @@ describe("SqliteNoticeRepository", () => {
     expect(await repo.findByIds([])).toEqual([]);
   });
 
+  it("공식 마감인데 마감일이 오늘인 공고가 접수중 검색에 남으면 실패한다", async () => {
+    const n = make({
+      title: "당일공식마감",
+      applicationStart: "2026-10-01",
+      applicationEnd: TODAY,
+      receptionClosed: true,
+    });
+    await repo.upsertMany([n]);
+    const open = await repo.search({ today: TODAY, sort: "deadline", statuses: ["open"] });
+    expect(open.items.map((i) => i.title)).not.toContain("당일공식마감");
+    const closed = await repo.search({ today: TODAY, sort: "deadline", statuses: ["closed"] });
+    expect(closed.items.map((i) => i.title)).toContain("당일공식마감");
+    expect((await repo.findById(n.id))?.receptionClosed).toBe(true);
+  });
+
+  it("공식 마감 표시가 마감일을 어제로 덮으면 실패한다", async () => {
+    const n = make({ title: "공식마감유지", applicationStart: "2026-10-01", applicationEnd: TODAY });
+    await repo.upsertMany([n]);
+    await repo.closeNoticeIds([n.id], TODAY);
+    expect((await repo.findById(n.id))?.applicationEnd).toBe(TODAY);
+    expect((await repo.findById(n.id))?.receptionClosed).toBe(true);
+  });
+
+
   it("공고일이 같은데 마감만 다른 정정 공고를 findExistingFor 가 못 찾으면 실패한다", async () => {
     const closed = make({
       title: "[정정공고]2026 하남시 장기전세 예비입주자 모집공고",

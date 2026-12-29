@@ -39,6 +39,13 @@ export function orderDateRange(
   return { start, end };
 }
 
+/** ISO 날짜를 일 단위로 옮긴다. */
+export function shiftDays(date: IsoDate, days: number): IsoDate {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 /** 접수 기간만 순서대로 맞춘 복사본. 병합키는 호출 쪽에서 원래 날짜로 만든다. */
 export function withOrderedDates<T extends { applicationStart: IsoDate | null; applicationEnd: IsoDate | null }>(item: T): T {
   const dates = orderDateRange(item.applicationStart, item.applicationEnd);

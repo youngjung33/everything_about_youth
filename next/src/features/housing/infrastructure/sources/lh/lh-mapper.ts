@@ -7,8 +7,8 @@ import { str, type Json } from "@/common/infrastructure/http/mapping";
 /** LH 응답을 공고로 바꿀 때 쓰는 값. */
 export interface LhMapContext {
   fetchedAt: string; // 수집 시각
-  /** 오늘(KST) */
-  today: IsoDate; // 오늘(KST)
+  /** 오늘(KST). 공식 마감 여부는 날짜를 덮지 않는다. */
+  today: IsoDate; // 오늘(KST). 공식 마감 여부는 날짜를 덮지 않는다
 }
 
 const LH_APPLY_URL = "https://apply.lh.or.kr";
@@ -55,12 +55,6 @@ function lhAnnouncementDate(item: Json, title: string, end: IsoDate | null): Iso
   return null;
 }
 
-function previousDay(date: IsoDate): IsoDate {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - 1);
-  return d.toISOString().slice(0, 10);
-}
-
 /**
  * LH 분양임대공고문 조회 서비스(lhLeaseNoticeInfo1) 목록 항목 → NoticeDraft.
  * 목록 API 는 단지/면적/금액 정보가 없으므로 complexes 는 비운다.
@@ -83,11 +77,11 @@ export function mapLhItem(item: Json, ctx: LhMapContext): NoticeDraft | null {
   const housingTypes: HousingType[] = housing === "other" ? [] : [housing];
 
   const sidos = parseSidos(str(item, "CNP_CD_NM"));
-  let end = parseIsoDate(str(item, "CLSG_DT"));
+  const end = parseIsoDate(str(item, "CLSG_DT"));
 
-  // 상태가 이미 마감/당첨자발표인데 마감일이 미래로 남아 있는 경우 보정
+  // 상태가 이미 마감/당첨자발표이면 공식 마감일을 유지한 채 마감으로 표시한다.
   const status = str(item, "PAN_SS") ?? "";
-  if (/마감|발표/.test(status) && (!end || end >= ctx.today)) end = previousDay(ctx.today);
+  const receptionClosed = /마감|발표/.test(status);
   const posted = lhAnnouncementDate(item, title, end);
 
   return {
@@ -98,6 +92,7 @@ export function mapLhItem(item: Json, ctx: LhMapContext): NoticeDraft | null {
     regions: sidos.map((sido) => ({ sido, sigungu: null })),
     applicationStart: null,
     applicationEnd: end,
+    receptionClosed,
     announcementDate: posted,
     winnerAnnouncementDate: null,
     totalHouseholds: null,

@@ -180,7 +180,7 @@ export function toNoticeSummaryDto(item: NoticeListItem, today: IsoDate): Notice
     housingTypeLabels: notice.housingTypes.map((h) => HOUSING_TYPE_LABELS[h]),
     status,
     statusLabel: NOTICE_STATUS_LABELS[status],
-    dday: formatDday(dates.start, dates.end, today),
+    dday: status === "closed" ? "마감" : formatDday(dates.start, dates.end, today),
     regions: notice.regions.map((r) => ({ sido: r.sido, sigungu: r.sigungu })),
     regionLabel: regionLabel(notice.regions),
     applicationStart: dates.start,

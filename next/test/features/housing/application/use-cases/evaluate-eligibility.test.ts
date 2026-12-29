@@ -28,6 +28,11 @@ describe("EvaluateEligibility (application)", () => {
   const uc = new EvaluateEligibility(clock);
   const notice = createNotice(draft());
 
+  it("공식 마감인데 마감일이 오늘이면 신청 가능으로 보면 실패한다", () => {
+    const closed = createNotice(draft({ applicationEnd: "2026-10-12", receptionClosed: true }));
+    expect(uc.execute(closed, { age: 25, isHomeless: true }).verdict).toBe("ineligible");
+  });
+
   it("오늘(KST) 기준으로 domain evaluate 를 호출한다", () => {
     const r = uc.execute(notice, { age: 30, isHomeless: true });
     expect(r.verdict).toBe("check");

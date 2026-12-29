@@ -54,9 +54,22 @@ describe("OfficialPeriodResolver", () => {
     expect(await resolver.check(notice([myhome("https://agency.example/a")]), TODAY)).toEqual({ status: "failed" });
   });
 
-  it("LH 가 접수마감인데 남은 마감일을 그대로 두면 실패한다", async () => {
+  it("마감일 당일 LH 가 접수마감인데 공식 마감일을 어제로 바꾸면 실패한다", async () => {
+    const resolver = new OfficialPeriodResolver(
+      pages({ [LH]: "공고상태 접수마감 접수기간 : 2026.12.28 ~ 2026.12.29" }),
+    );
+    expect(
+      await resolver.check(notice([ref({ url: LH })], { applicationStart: "2026-12-28", applicationEnd: "2026-12-29" }), "2026-12-29"),
+    ).toMatchObject({ status: "confirmed", start: "2026-12-28", end: "2026-12-29", closed: true });
+  });
+
+  it("LH 가 접수마감인데 남은 공식 마감일을 어제로 덮으면 실패한다", async () => {
     const resolver = new OfficialPeriodResolver(pages({ [LH]: "공고상태 접수마감" }));
-    expect(await resolver.check(notice([ref({ url: LH })]), TODAY)).toMatchObject({ status: "confirmed", end: "2026-12-27" });
+    expect(await resolver.check(notice([ref({ url: LH })]), TODAY)).toMatchObject({
+      status: "confirmed",
+      end: "2027-01-31",
+      closed: true,
+    });
   });
 
   it("원문에 기간이 없거나 확인할 원문이 없으면 unknown 이다", async () => {
@@ -79,6 +92,7 @@ describe("OfficialPeriodResolver", () => {
       start: "2027-01-04",
       end: "2027-01-06",
       winner: "2027-02-02",
+      closed: false,
     });
     expect(await resolver.check(notice([myhome("https://agency.example/a")]), TODAY)).toEqual({
       status: "confirmed",

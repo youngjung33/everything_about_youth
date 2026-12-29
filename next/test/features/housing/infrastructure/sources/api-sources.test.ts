@@ -55,7 +55,8 @@ describe("LH", () => {
       { ...item, PAN_SS: "접수마감", CLSG_DT: "2026.12.23", PAN_NT_ST_DT: "2026.12.10" },
       { fetchedAt: FETCHED_AT, today: "2026-12-23" },
     )!;
-    expect(d.applicationEnd).toBe("2026-12-22");
+    expect(d.applicationEnd).toBe("2026-12-23");
+    expect(d.receptionClosed).toBe(true);
   });
 
   const item = {
@@ -88,7 +89,8 @@ describe("LH", () => {
   it("분양주택은 공공분양, 마감 상태는 종료일을 과거로 보정", () => {
     const d = mapLhItem({ ...item, UPP_AIS_TP_NM: "분양주택", AIS_TP_CD_NM: "공공분양", PAN_SS: "접수마감" }, ctx)!;
     expect(d.supplyType).toBe("public_sale");
-    expect(d.applicationEnd).toBe("2026-10-11");
+    expect(d.applicationEnd).toBe("2026-10-20");
+    expect(d.receptionClosed).toBe(true);
   });
 
   it("필수값이 없으면 건너뛴다", () => {

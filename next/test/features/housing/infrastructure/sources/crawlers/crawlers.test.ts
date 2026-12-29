@@ -534,6 +534,16 @@ const ihSaleDetailHtml = `<html><body><div>작성일 2026년 12월 4일
 ○ 접수기간 : 2026.12.08 ~ 2026.12.10 신청자격 : 공고일 기준 무주택</div></body></html>`;
 
 describe("iH 크롤러", () => {
+  it("목록 제목에 남은 new 표시를 공고 제목으로 남기면 실패한다", () => {
+    const html = `<ul class="bbs_list">
+<li><p class="title" title="제목"><a href="/main/bbs/bbsMsgDetail.do?msg_seq=228&cate1=a&bcd=sale_lease&pgno=1">운북예단포빌 공가세대 일반매각 공고 <img alt="new" src="/new.gif"> new</a></p>
+<div class="writer_info"><ul><li class="center" title="작성일">2026.12.29</li></ul></div></li>
+</ul>`;
+    const rows = ihStrategy.parseList(html, "https://www.ih.co.kr/main/bbs/bbsMsgList.do?bcd=sale_lease");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.title).toBe("운북예단포빌 공가세대 일반매각 공고");
+  });
+
   it("분양 게시판 글을 일반임대로만 보면 실패한다", () => {
     const rows = ihStrategy.parseList(ihSaleListHtml, "https://www.ih.co.kr/main/bbs/bbsMsgList.do?bcd=sale_lease");
     expect(rows.map((r) => r.externalId)).toEqual(["sale:214", "sale:220"]);
@@ -613,6 +623,24 @@ describe("GH 크롤러", () => {
       "https://apply.gh.or.kr/sb/sr/sr7150/selectPbancDetailView.do?pbancKndCd=01&pbancNo=811",
     );
     expect(files?.[0]?.filename).toMatch(/\.hwp$/i);
+  });
+
+  it("접수마감이고 마감일이 남아 있으면 공식 마감일을 버리고 어제 마감으로 보면 실패한다", async () => {
+    const closedList = `<table class="board_tbl"><tbody>
+${ghApplyRow("931", "안산 장기전세주택 예비입주자 모집", "안산시", "2026-10-06", "2026-10-20", "접수마감")}
+</tbody></table>`;
+    const source = new BoardCrawlerSource(ghStrategy, {
+      fetchText: async (url) =>
+        url.includes("selectPbancRentHouseList")
+          ? url.includes("sr7150") && url.includes("pageIndex=1")
+            ? closedList
+            : "<table class='board_tbl'><tbody></tbody></table>"
+          : "<html><body>온라인접수기간 : 2026.10.12 10:00 ~ 2026.10.20 16:00</body></html>",
+    });
+    const drafts = await source.fetchNotices({ fetchedAt: FETCHED_AT });
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]!.applicationEnd).toBe("2026-10-20");
+    expect(drafts[0]!.receptionClosed).toBe(true);
   });
 
   it("조회 기간보다 오래 게시된 상시 공고를 버리면 실패한다", async () => {
@@ -703,23 +731,6 @@ ${ghApplyRow("852", "경기도형 창업특화주택 입주자 추가 모집 공
     const drafts = await source.fetchNotices({ fetchedAt: "2026-12-22T03:00:00.000Z" });
     expect(drafts).toHaveLength(1);
     expect(drafts[0]!.applicationEnd).toBeNull();
-  });
-
-  it("접수마감이고 마감일이 남아 있으면 어제 마감으로 본다", async () => {
-    const closedList = `<table class="board_tbl"><tbody>
-${ghApplyRow("931", "안산 장기전세주택 예비입주자 모집", "안산시", "2026-10-06", "2026-10-20", "접수마감")}
-</tbody></table>`;
-    const source = new BoardCrawlerSource(ghStrategy, {
-      fetchText: async (url) =>
-        url.includes("selectPbancRentHouseList")
-          ? url.includes("sr7150") && url.includes("pageIndex=1")
-            ? closedList
-            : "<table class='board_tbl'><tbody></tbody></table>"
-          : "<html><body>온라인접수기간 : 2026.10.12 10:00 ~ 2026.10.20 16:00</body></html>",
-    });
-    const drafts = await source.fetchNotices({ fetchedAt: FETCHED_AT });
-    expect(drafts).toHaveLength(1);
-    expect(drafts[0]!.applicationEnd).toBe("2026-10-11");
   });
 
   it("목록 마감일이 없으면 상세 접수처 운영기간을 읽는다", async () => {

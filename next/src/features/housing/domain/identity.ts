@@ -7,19 +7,21 @@ import type { Complex, Notice, NoticeDraft, NoticeSourceRef } from "./notice";
 /** 접수 기간·공고일·발췌를 저장용으로 정규화한다. 병합키는 호출 전 원본으로 만든다. */
 function withNormalizedCatalogFields(notice: Notice): Notice {
   const ordered = withOrderedDates(notice);
+  const title = ordered.title.replace(/\s+new$/i, "").trim();
   return {
     ...ordered,
+    title,
     announcementDate: normalizeAnnouncementDate(
       ordered.announcementDate,
       ordered.applicationStart,
       ordered.applicationEnd,
-      ordered.title,
+      title,
     ),
     eligibilityText: normalizeEligibilityText(
       ordered.eligibilityText,
       ordered.applicationStart,
       ordered.applicationEnd,
-      ordered.title,
+      title,
     ),
   };
 }
@@ -75,7 +77,12 @@ export function buildNoticeId(mergeKey: string): string {
 /** 초안에 id·mergeKey 를 부여해 Notice 를 만든다. */
 export function createNotice(draft: NoticeDraft): Notice {
   const mergeKey = buildMergeKey(draft);
-  return withNormalizedCatalogFields({ ...draft, mergeKey, id: buildNoticeId(mergeKey) });
+  return withNormalizedCatalogFields({
+    ...draft,
+    receptionClosed: Boolean(draft.receptionClosed),
+    mergeKey,
+    id: buildNoticeId(mergeKey),
+  });
 }
 
 /** 제목에서 단지·블록 식별자를 뽑는다. 블록 표기가 없으면 null. */
@@ -223,6 +230,15 @@ function laterDate(a: IsoDate | null, b: IsoDate | null): IsoDate | null {
   return a >= b ? a : b;
 }
 
+/** 공식 상태를 아는 출처이면 그 마감 여부를 쓰고, 아니면 이미 저장된 공식 마감을 지킨다. */
+function pickReceptionClosed(existing: Notice, incoming: Notice): boolean {
+  const incomingKnows = incoming.sources.some(
+    (source) => source.source === "lh" || source.source === "sh" || source.source === "ih" || source.source === "gh",
+  );
+  if (incomingKnows) return Boolean(incoming.receptionClosed);
+  return Boolean(existing.receptionClosed || incoming.receptionClosed);
+}
+
 /** 기존 공고(existing)에 새로 수집한 공고(incoming)를 병합한다. id는 기존 것을 유지한다. */
 export function mergeNotice(existing: Notice, incoming: Notice): Notice {
   const housingTypes = [...new Set<HousingType>([...existing.housingTypes, ...incoming.housingTypes])];
@@ -245,6 +261,7 @@ export function mergeNotice(existing: Notice, incoming: Notice): Notice {
     regions: uniqueRegions([...existing.regions, ...incoming.regions]),
     applicationStart: pickMergedDate(existing, incoming, "applicationStart"),
     applicationEnd,
+    receptionClosed: pickReceptionClosed(existing, incoming),
     announcementDate: incoming.announcementDate ?? existing.announcementDate,
     winnerAnnouncementDate: incoming.winnerAnnouncementDate ?? existing.winnerAnnouncementDate,
     totalHouseholds: incoming.totalHouseholds ?? existing.totalHouseholds,

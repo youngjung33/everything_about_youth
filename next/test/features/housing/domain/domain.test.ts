@@ -39,6 +39,15 @@ describe("notice", () => {
     expect(getNoticeStatus({ applicationStart: "2026-11-30", applicationEnd: "2025-12-04" }, "2026-10-12")).toBe("open");
   });
 
+  it("공식 마감인데 마감일이 오늘이면 접수중으로 보면 실패한다", () => {
+    expect(
+      getNoticeStatus(
+        { applicationStart: "2026-12-28", applicationEnd: "2026-12-29", receptionClosed: true },
+        "2026-12-29",
+      ),
+    ).toBe("closed");
+  });
+
   it("접수 상태를 계산한다", () => {
     const n = { applicationStart: "2026-10-10", applicationEnd: "2026-10-20" };
     expect(getNoticeStatus(n, "2026-10-09")).toBe("upcoming");
@@ -68,6 +77,13 @@ describe("notice", () => {
 });
 
 describe("identity", () => {
+  it("저장된 제목 끝의 new 표시를 다음 수집에서 지우지 않으면 실패한다", () => {
+    const saved = createNotice(baseDraft({ title: "운북예단포빌 공가세대 일반매각 공고 new" }));
+    const incoming = createNotice(baseDraft({ title: "운북예단포빌 공가세대 일반매각 공고" }));
+    expect(saved.title).toBe("운북예단포빌 공가세대 일반매각 공고");
+    expect(mergeNotice(saved, incoming).title).toBe("운북예단포빌 공가세대 일반매각 공고");
+  });
+
   it("블록이 다르거나 마감이 다른 LH·청약홈 공고를 같다고 보면 실패한다", () => {
     const lh = createNotice(
       baseDraft({

@@ -6,12 +6,6 @@ import { readLhOfficialDetail } from "./lh/refresh-lh-status";
 import { OfficialPageReader } from "./myhome/refresh-official-period";
 import { agencyUrlFromRaw, isLhApplyUrl } from "./official-links";
 
-function previousDay(date: IsoDate): IsoDate {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - 1);
-  return d.toISOString().slice(0, 10);
-}
-
 /** LH 상세나 기관 원문에서 저장 전 공고의 공식 접수기간을 확인한다. */
 export class OfficialPeriodResolver implements OfficialPeriodPort {
   private readonly pages: OfficialPageReader;
@@ -41,13 +35,12 @@ export class OfficialPeriodResolver implements OfficialPeriodPort {
     return { status: failed ? "failed" : "unknown" };
   }
 
-  private async checkLh(notice: Notice, urls: string[], today: IsoDate): Promise<OfficialPeriodCheck> {
+  private async checkLh(notice: Notice, urls: string[], _today: IsoDate): Promise<OfficialPeriodCheck> {
     const detail = await readLhOfficialDetail(notice.id, urls, this.getText, this.onWarn);
     if (detail.incomplete) return { status: "failed" };
     const start = detail.period?.start ?? notice.applicationStart;
-    let end = detail.period?.end ?? notice.applicationEnd;
-    if (detail.closed && (!end || end >= today)) end = previousDay(today);
+    const end = detail.period?.end ?? notice.applicationEnd;
     if (!detail.period && !detail.closed && detail.winner === undefined) return { status: "unknown" };
-    return { status: "confirmed", start, end, winner: detail.winner };
+    return { status: "confirmed", start, end, winner: detail.winner, closed: detail.closed };
   }
 }
