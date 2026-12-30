@@ -37,24 +37,22 @@ export function readLhWinnerAnnouncementDate(html: string): { found: boolean; da
   return { found: true, date: parseLhDate(match[1]) };
 }
 
-/** LH 상세 HTML 에서 공식 접수 기간을 읽는다. 스크립트 값·본문 라벨·단지별 신청일을 합친다. */
+/** LH 상세 HTML 에서 공식 접수 기간을 읽는다. 스크립트 값·본문 라벨·단지별 신청일·상세 마감일을 합친다. */
 export function parseLhApplicationPeriod(html: string): { start: IsoDate | null; end: IsoDate | null } {
   const script = {
     start: parseLhDate(html.match(/var sbscAcpStDt\s*=\s*'([^']*)'/)?.[1]),
     end: parseLhDate(html.match(/var sbscAcpClsgDt\s*=\s*'([^']*)'/)?.[1]),
   };
   const labeled = extractApplicationPeriod(htmlToPlain(html));
-  const period = unionApplicationPeriods([
+  const deadline = parseLhDate(html.replace(/<[^>]+>/g, " ").match(/마감일\s*(\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2})/)?.[1]);
+  return unionApplicationPeriods([
     script,
     {
       start: isLhSentinelDate(labeled.start) ? null : labeled.start,
       end: isLhSentinelDate(labeled.end) ? null : labeled.end,
     },
+    { start: null, end: deadline },
   ]);
-  if (period.start || period.end) return period;
-  const deadline = parseLhDate(html.replace(/<[^>]+>/g, " ").match(/마감일\s*(\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2})/)?.[1]);
-  if (deadline) return { start: null, end: deadline };
-  return period;
 }
 
 /** 공식 상세가 접수마감·발표·계약마감이면 true. 상태를 못 읽으면 false. */

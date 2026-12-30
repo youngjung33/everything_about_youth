@@ -97,11 +97,32 @@ export function housingBlockKey(title: string): string | null {
   return `${m[1]}|${m[2]}`;
 }
 
-/** 같은 기관·마감·블록이면 LH 목록과 청약홈 제목이 달라도 같은 공급으로 본다. */
+/** 공고 출처에 해당 소스가 있으면 true. */
+function hasSource(notice: Notice, source: NoticeSourceRef["source"]): boolean {
+  return notice.sources.some((item) => item.source === source);
+}
+
+/** LH 공고와 청약홈 공고의 짝이면 true. 청약홈 기관명이 시공사여도 된다. */
+function isLhApplyhomePair(a: Notice, b: Notice): boolean {
+  const lh = (notice: Notice) => hasSource(notice, "lh") || normalizeOrganization(notice.organization) === "lh";
+  const applyhome = (notice: Notice) => hasSource(notice, "applyhome");
+  return (lh(a) && applyhome(b)) || (lh(b) && applyhome(a));
+}
+
+/** 같은 블록이라도 공급 상품이 다르면 구분한다. */
+function housingProductKey(title: string): string {
+  const compact = normalizeTitle(title);
+  return [compact.includes("지분적립") ? "share" : "", compact.includes("오피스텔") ? "officetel" : "", compact.includes("기존임차인") ? "tenant" : ""].join(
+    "|",
+  );
+}
+
+/** 같은 마감·블록이면 LH 목록과 청약홈 제목·기관이 달라도 같은 공급으로 본다. */
 function isSameHousingBlockNotice(a: Notice, b: Notice): boolean {
   if (!a.applicationEnd || a.applicationEnd !== b.applicationEnd) return false;
-  if (normalizeOrganization(a.organization) !== normalizeOrganization(b.organization)) return false;
+  if (normalizeOrganization(a.organization) !== normalizeOrganization(b.organization) && !isLhApplyhomePair(a, b)) return false;
   if (a.supplyType !== "other" && b.supplyType !== "other" && a.supplyType !== b.supplyType) return false;
+  if (housingProductKey(a.title) !== housingProductKey(b.title)) return false;
   const left = housingBlockKey(a.title);
   const right = housingBlockKey(b.title);
   return left !== null && left === right;

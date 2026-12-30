@@ -7,6 +7,14 @@ import {
 } from "@/features/housing/infrastructure/sources/lh/lh-status";
 
 describe("LH 공식 공고상태", () => {
+  it("본문 신청기간 마감보다 늦은 상세 마감일을 버리면 실패한다", () => {
+    expect(
+      parseLhApplicationPeriod(
+        "공고상태 공고중 마감일 2027.01.27 신청기간 : ’27.01.04.(월) 10:00 ~ 01.24.(일) 16:00",
+      ),
+    ).toEqual({ start: "2027-01-04", end: "2027-01-27" });
+  });
+
   it("빈 접수기간 뒤 서류접수 마감을 공식 신청 마감으로 보면 실패한다", () => {
     expect(
       parseLhApplicationPeriod(

@@ -352,6 +352,35 @@ describe("SyncNoticesFromSource", () => {
     expect([...repo.store.values()][0]!.applicationEnd).toBe("2026-10-11");
   });
 
+  it("청약홈 사업주체가 시공사인 같은 블록 공고가 LH와 따로 남으면 실패한다", async () => {
+    const repo = new FakeRepo();
+    const lh = draft({
+      title: "안산신길2 A-1블록 신혼희망타운(공공분양) 입주자모집공고",
+      organization: "한국토지주택공사",
+      supplyType: "public_sale",
+      applicationStart: null,
+      applicationEnd: "2027-01-19",
+    });
+    const applyhome = draft({
+      title: "안산신길2 A-1블록 신혼희망타운(공공분양)(본청약)",
+      organization: "지평토건(주), 주식회사 동원개발",
+      supplyType: "public_sale",
+      applicationStart: "2027-01-11",
+      applicationEnd: "2027-01-19",
+      sources: [{ source: "applyhome", externalId: "apt:ansan", url: null, raw: {}, fetchedAt: "" }],
+    });
+    await new SyncNoticesFromSource([source("lh", [lh])], repo, new FakeRuns(), clock, silentLogger).execute();
+    const applyhomeSource: NoticeSourcePort = {
+      id: "applyhome",
+      label: "applyhome",
+      checkAvailability: () => ({ available: true }),
+      fetchNotices: async () => [applyhome],
+    };
+    await new SyncNoticesFromSource([applyhomeSource], repo, new FakeRuns(), clock, silentLogger).execute();
+    expect(repo.store.size).toBe(1);
+    expect([...repo.store.values()][0]!.applicationStart).toBe("2027-01-11");
+  });
+
   it("같은 블록의 LH·청약홈 중복이 목록에 남으면 실패한다", async () => {
     const repo = new FakeRepo();
     const lh = draft({

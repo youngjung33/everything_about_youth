@@ -77,6 +77,53 @@ describe("notice", () => {
 });
 
 describe("identity", () => {
+  it("청약홈 사업주체가 시공사가 아니면 LH와 다른 공고로 보면 실패한다", () => {
+    const lh = createNotice(
+      baseDraft({
+        title: "안산신길2 A-1블록 신혼희망타운(공공분양) 입주자모집공고",
+        organization: "한국토지주택공사",
+        supplyType: "public_sale",
+        applicationStart: null,
+        applicationEnd: "2027-01-19",
+      }),
+    );
+    const applyhome = createNotice(
+      baseDraft({
+        title: "안산신길2 A-1블록 신혼희망타운(공공분양)(본청약)",
+        organization: "지평토건(주), 주식회사 동원개발",
+        supplyType: "public_sale",
+        applicationStart: "2027-01-11",
+        applicationEnd: "2027-01-19",
+        sources: [{ source: "applyhome", externalId: "apt:ansan", url: null, raw: {}, fetchedAt: "" }],
+      }),
+    );
+    expect(isSameNotice(lh, applyhome)).toBe(true);
+    expect(mergeNotice(lh, applyhome).applicationStart).toBe("2027-01-11");
+  });
+
+  it("같은 블록의 지분적립형과 공공분양을 같다고 보면 실패한다", () => {
+    const sale = createNotice(
+      baseDraft({
+        title: "고양창릉 S-2블록 공공분양주택 입주자모집공고",
+        organization: "한국토지주택공사",
+        supplyType: "public_sale",
+        applicationStart: "2027-01-04",
+        applicationEnd: "2027-01-27",
+      }),
+    );
+    const share = createNotice(
+      baseDraft({
+        title: "고양창릉지구 S-2블록 지분적립형 분양주택",
+        organization: "(주)라인건설",
+        supplyType: "public_sale",
+        applicationStart: "2027-01-25",
+        applicationEnd: "2027-01-27",
+        sources: [{ source: "applyhome", externalId: "apt:share", url: null, raw: {}, fetchedAt: "" }],
+      }),
+    );
+    expect(isSameNotice(sale, share)).toBe(false);
+  });
+
   it("저장된 제목 끝의 new 표시를 다음 수집에서 지우지 않으면 실패한다", () => {
     const saved = createNotice(baseDraft({ title: "운북예단포빌 공가세대 일반매각 공고 new" }));
     const incoming = createNotice(baseDraft({ title: "운북예단포빌 공가세대 일반매각 공고" }));
