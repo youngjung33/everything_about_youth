@@ -48,6 +48,21 @@ describe("identity", () => {
     expect(isSameJobPosting(a, b)).toBe(true);
   });
 
+  it("다시 수집한 catalog 주소·기관을 기존 값으로 덮으면 실패한다", () => {
+    const existing = createJobPosting(baseDraft({ url: "https://www.gosi.go.kr", organization: "사이버국가고시센터" }));
+    const incoming = createJobPosting(
+      baseDraft({
+        url: "https://gongmuwon.gosi.kr/intro.do",
+        organization: "인사혁신처",
+        title: "국가공무원 채용시스템",
+      }),
+    );
+    const merged = mergeJobPosting(existing, incoming);
+    expect(merged.url).toBe("https://gongmuwon.gosi.kr/intro.do");
+    expect(merged.organization).toBe("인사혁신처");
+    expect(merged.title).toBe("국가공무원 채용시스템");
+  });
+
   it("병합 시 태그·지역·소스를 합친다", () => {
     const existing = createJobPosting(baseDraft({ tags: ["a"] }));
     const incoming = createJobPosting(baseDraft({ tags: ["b"], regions: [{ sido: "경기", sigungu: null }] }));

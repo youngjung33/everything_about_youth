@@ -3,6 +3,28 @@ import 'package:everything_about_youth/core/local/iso_date.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('빈 접수기간 뒤 서류접수 마감을 공식 신청 마감으로 보면 실패한다', () {
+    final period = parseLhApplicationPeriod(
+      "공고상태 공고중 var sbscAcpStDt = '2027.01.04'; var sbscAcpClsgDt = '2027.01.06'; 접수기간 : 서류제출대상자 발표일 : 2027.01.08 서류접수기간 : 2027.01.11 ~ 2027.11.13 당첨자발표일 : 2027.03.11",
+    );
+    expect(period.start, '2027-01-04');
+    expect(period.end, '2027-01-06');
+  });
+
+  test('스크립트 접수 마감이 있는데 빈 접수기간 라벨만 보면 실패한다', () {
+    final period = parseLhApplicationPeriod(
+      "공고상태 접수마감 <label id=\"sta_acpDt\"> </label> var sbscAcpStDt = '2026.12.16'; var sbscAcpClsgDt = '2026.12.22';",
+    );
+    expect(period.start, '2026-12-16');
+    expect(period.end, '2026-12-22');
+  });
+
+  test('9999 스크립트 접수일을 실제 날짜로 보면 실패한다', () {
+    final period = parseLhApplicationPeriod("var sbscAcpStDt = '9999.01.01'; var sbscAcpClsgDt = '9999.12.31';");
+    expect(period.start, isNull);
+    expect(period.end, isNull);
+  });
+
   test('글자마다 띄어 쓴 접수기간 라벨을 못 읽으면 실패한다', () {
     final period = extractApplicationPeriod(
       '6. 본 게시글은 27. 1. 28. 일까지 게시될 예정입니다 . ▷ 접 수 기 간 : 2026.12.28.( 월 ) ~ 2027.01.04.( 월 ) 까지 ※ 계약자가 없는 경우 , 모집 완료 시까지 접수 진행 ▷ 대상자 발표 : 2027 년 01 월 05 일',

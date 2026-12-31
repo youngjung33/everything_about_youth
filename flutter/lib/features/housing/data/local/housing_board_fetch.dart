@@ -143,7 +143,7 @@ class _BoardRow {
   final String? sigungu; // sigungu
 }
 
-/// 키 없이 가져올 수 있는 SH·iH·GH 게시판. 실패하거나 robots 가 막으면 빈 목록.
+/// 키 없이 가져올 수 있는 SH·iH·GH·청약홈·LH 목록. 실패하거나 robots 가 막으면 빈 목록.
 class HousingBoardFetch {
   HousingBoardFetch(this._fetcher);
 
@@ -154,6 +154,7 @@ class HousingBoardFetch {
   static const ihSaleList = 'https://www.ih.co.kr/main/bbs/bbsMsgList.do?bcd=sale_lease&cate1=a&pgno=1';
   static const ghList = 'https://apply.gh.or.kr/sb/sr/sr7150/selectPbancRentHouseList.do?pageIndex=1';
   static const ghPurchaseList = 'https://apply.gh.or.kr/sb/sr/sr7155/selectPbancRentHouseList.do?pageIndex=1';
+  static const lhList = 'https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancList.do';
 
   static const lookbackDays = 120;
   static const undatedMaxAgeDays = 90;
@@ -166,6 +167,7 @@ class HousingBoardFetch {
     items.addAll(await _loadIh(today));
     items.addAll(await _loadGh(today));
     items.addAll(await _loadApplyhome(today));
+    items.addAll(await _loadLh(today));
     return items;
   }
 
@@ -199,6 +201,96 @@ class HousingBoardFetch {
       }
     }
     return items;
+  }
+
+  Future<List<BoardNotice>> _loadLh(String today) async {
+    final cutoff = shiftIsoDate(today, -lookbackDays);
+    final startDt = cutoff;
+    final items = <BoardNotice>[];
+    final seen = <String>{};
+    for (final mi in const ['1026', '1027']) {
+      for (var page = 1; page <= 20; page++) {
+        var html = await _fetcher.postText(Uri.parse(lhList), {
+          'mi': mi,
+          'currPage': '$page',
+          'panSs': '',
+          'schTy': '0',
+          'startDt': startDt,
+          'endDt': today,
+        });
+        // listCo 를 넣으면 LH 가 목록 대신 짧은 오류 페이지를 준다.
+        if (!_looksLikeLhList(html)) {
+          html = await _fetcher.getText(Uri.parse('$lhList?mi=$mi&panSs=&currPage=$page'));
+        }
+        if (html == null || html.trim().isEmpty) break;
+        final rows = _parseLhList(html, mi);
+        if (rows.isEmpty) break;
+        var reachedCutoff = false;
+        for (final row in rows) {
+          if (row.postedDate != null && row.postedDate!.compareTo(cutoff) < 0 && row.closed) {
+            reachedCutoff = true;
+            continue;
+          }
+          if (row.postedDate != null && row.postedDate!.compareTo(cutoff) < 0 && !row.closed) {
+            // 상시·정정처럼 게시가 오래돼도 아직 열린 공고는 남긴다.
+          } else if (row.postedDate != null && row.postedDate!.compareTo(cutoff) < 0) {
+            reachedCutoff = true;
+            continue;
+          }
+          if (!seen.add(row.externalId)) continue;
+          items.add(await _lhNotice(row));
+        }
+        final last = rows.last;
+        if (reachedCutoff || (last.postedDate != null && last.postedDate!.compareTo(cutoff) < 0 && rows.every((row) => row.closed))) {
+          break;
+        }
+      }
+    }
+    return items;
+  }
+
+  Future<BoardNotice> _lhNotice(_LhRow row) async {
+    String? start;
+    var end = row.applicationEnd;
+    var closed = row.closed;
+    var eligibility = row.applicationEnd == null ? null : '접수 마감: ${row.applicationEnd}';
+    String? winner;
+    final html = await _fetcher.getText(Uri.parse(row.detailUrl));
+    if (html != null && html.trim().isNotEmpty) {
+      final text = htmlToPlain(html);
+      final status = RegExp(r'공고상태\s*(접수마감|당첨자발표|계약마감|공고중|접수중|정정공고중)').firstMatch(text)?.group(1);
+      if (status == '접수마감' || status == '당첨자발표' || status == '계약마감') closed = true;
+      final period = parseLhApplicationPeriod(html);
+      start = period.start ?? start;
+      end = period.end ?? end;
+      eligibility = extractEligibilityExcerpt(text) ?? eligibility;
+      winner = extractWinnerAnnouncementDate(text);
+    }
+    var supply = parseSupplyType('${row.category} ${row.title}');
+    if (supply == 'private_sale' && (row.category.contains('분양') || row.title.contains('공공분양'))) {
+      supply = 'public_sale';
+    }
+    if (row.mi == '1027' && supply == 'other') supply = 'public_sale';
+    final housing = parseHousingType('${row.category} ${row.title}');
+    return BoardNotice(
+      id: 'local_lh_${row.externalId}',
+      title: row.title,
+      organization: '한국토지주택공사',
+      sourceLabel: 'LH 분양임대공고',
+      sido: row.sido,
+      url: row.detailUrl,
+      postedDate: row.postedDate,
+      announcementDate: row.postedDate,
+      winnerAnnouncementDate: winner,
+      applicationStart: start,
+      applicationEnd: end,
+      receptionClosed: closed,
+      eligibilityText: eligibility,
+      supplyType: supply,
+      supplyTypeLabel: supplyTypeLabel(supply),
+      housingTypes: housing == 'other' ? const [] : [housing],
+      housingTypeLabels: housing == 'other' ? const [] : [housingTypeLabel(housing)],
+    );
   }
 
   Future<List<BoardNotice>> _loadSh(String today) {
@@ -666,4 +758,105 @@ List<BoardNotice> _parseApplyhomeList(String html, String list) {
     );
   }
   return rows;
+}
+
+class _LhRow {
+  const _LhRow({
+    required this.externalId,
+    required this.title,
+    required this.category,
+    required this.sido,
+    required this.detailUrl,
+    required this.mi,
+    this.postedDate,
+    this.applicationEnd,
+    this.closed = false,
+  });
+  final String externalId; // LH 공고 id
+  final String title; // title
+  final String category; // 목록 유형
+  final String sido; // sido
+  final String detailUrl; // detailUrl
+  final String mi; // 임대 1026, 분양 1027
+  final String? postedDate; // postedDate
+  final String? applicationEnd; // applicationEnd
+  final bool closed; // 목록 상태가 마감·발표이면 true
+}
+
+/// LH 목록 HTML 인지. listCo 오류 페이지는 공고 버튼이 없다.
+bool _looksLikeLhList(String? html) {
+  if (html == null || html.trim().isEmpty) return false;
+  return html.contains('wrtancInfoBtn');
+}
+
+List<_LhRow> _parseLhList(String html, String mi) {
+  final rows = <_LhRow>[];
+  final pattern = RegExp(r'<tr[^>]*>([\s\S]*?)</tr>', caseSensitive: false);
+  for (final match in pattern.allMatches(html)) {
+    final body = match.group(1) ?? '';
+    final link = RegExp(
+      r'''data-id1=["'](\d+)["'][^>]*data-id2=["']([^"']+)["'][^>]*data-id3=["']([^"']+)["'][^>]*data-id4=["']([^"']+)["'][^>]*class=["']wrtancInfoBtn["']''',
+      caseSensitive: false,
+    ).firstMatch(body);
+    if (link == null) continue;
+    final panId = link.group(1)!;
+    final cells = [
+      for (final cell in RegExp(r'<td[^>]*>([\s\S]*?)</td>', caseSensitive: false).allMatches(body))
+        compactText(htmlToPlain(cell.group(1) ?? '')),
+    ];
+    if (cells.length < 8) continue;
+    final title = compactText(cells[2].replaceAll(RegExp(r'\s*\d+일전$'), ''));
+    if (title.isEmpty || !isRecruitmentTitle(title)) continue;
+    final posted = parseIsoDate(cells[5]);
+    final end = parseIsoDate(cells[6]);
+    final status = cells[7];
+    final closed = RegExp(r'마감|발표').hasMatch(status);
+    final detail =
+        'https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?mi=$mi&panId=$panId&ccrCnntSysDsCd=${link.group(2)}&uppAisTpCd=${link.group(3)}&aisTpCd=${link.group(4)}';
+    rows.add(
+      _LhRow(
+        externalId: panId,
+        title: title,
+        category: cells[1],
+        sido: parseLocalSido(cells[3]),
+        detailUrl: detail,
+        mi: mi,
+        postedDate: posted,
+        applicationEnd: end,
+        closed: closed,
+      ),
+    );
+  }
+  return rows;
+}
+
+/// LH 목록 지역 문구를 앱 시도 단축명으로 바꾼다.
+String parseLocalSido(String text) {
+  final t = compactText(text);
+  if (RegExp(r'전남\s*광주\s*통합').hasMatch(t)) return '전남';
+  const aliases = <(String, List<String>)>[
+    ('서울', ['서울특별시', '서울시', '서울']),
+    ('부산', ['부산광역시', '부산시', '부산']),
+    ('대구', ['대구광역시', '대구시', '대구']),
+    ('인천', ['인천광역시', '인천시', '인천']),
+    ('광주', ['광주광역시', '광주시', '광주']),
+    ('대전', ['대전광역시', '대전시', '대전']),
+    ('울산', ['울산광역시', '울산시', '울산']),
+    ('세종', ['세종특별자치시', '세종시', '세종']),
+    ('경기', ['경기도', '경기']),
+    ('강원', ['강원특별자치도', '강원도', '강원']),
+    ('충북', ['충청북도', '충북']),
+    ('충남', ['충청남도', '충남']),
+    ('전북', ['전북특별자치도', '전라북도', '전북']),
+    ('전남', ['전라남도', '전남']),
+    ('경북', ['경상북도', '경북']),
+    ('경남', ['경상남도', '경남']),
+    ('제주', ['제주특별자치도', '제주도', '제주']),
+  ];
+  for (final alias in aliases) {
+    for (final name in alias.$2) {
+      if (t.contains(name)) return alias.$1;
+    }
+  }
+  return t;
 }

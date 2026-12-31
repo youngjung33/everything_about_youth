@@ -18,6 +18,14 @@ class _MemorySaved implements SavedGuideLocalStore {
 }
 
 void main() {
+  test('잘못된 정부24 민원코드가 로컬 안내에 남아 있으면 실패한다', () async {
+    final repo = LocalLivingRepository(saved: _MemorySaved());
+    final page = await repo.searchGuides(filters: LivingFilters.initial, profile: ApplicantProfile.empty);
+    expect(page.items.any((item) => item.url?.contains('PTR00005033') ?? false), isFalse);
+    final moveIn = page.items.firstWhere((item) => item.id == 'local_living_move-in-report');
+    expect(moveIn.url, contains('CappBizCD=13100000016'));
+  });
+
   test('없는 안내는 실패한다', () async {
     final repo = LocalLivingRepository(saved: _MemorySaved());
     await expectLater(repo.getGuide('missing', profile: ApplicantProfile.empty), throwsA(isA<LivingGuideNotFound>()));

@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 abstract interface class CatalogFetcher {
   Future<String?> getText(Uri uri);
 
+  Future<String?> postText(Uri uri, Map<String, String> body);
+
   Future<List<int>?> getBytes(Uri uri);
 }
 
@@ -36,6 +38,25 @@ class HttpCatalogFetcher implements CatalogFetcher {
               'Accept': 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8',
               'User-Agent': 'everything-about-youth-local/0.1',
             },
+          )
+          .timeout(timeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) return null;
+      return response.body;
+    });
+  }
+
+  @override
+  Future<String?> postText(Uri uri, Map<String, String> body) {
+    return _retry(() async {
+      final response = await _client
+          .post(
+            uri,
+            headers: const {
+              'Accept': 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8',
+              'Content-Type': 'application/x-www-form-urlencoded',
+              'User-Agent': 'everything-about-youth-local/0.1',
+            },
+            body: body,
           )
           .timeout(timeout);
       if (response.statusCode < 200 || response.statusCode >= 300) return null;
@@ -92,6 +113,18 @@ class MemoryCatalogFetcher implements CatalogFetcher {
   Future<String?> getText(Uri uri) async {
     requested.add(uri);
     if (failHosts.contains(uri.host)) return null;
+    return pages[uri.toString()];
+  }
+
+  @override
+  Future<String?> postText(Uri uri, Map<String, String> body) async {
+    requested.add(uri);
+    if (failHosts.contains(uri.host)) return null;
+    final page = body['currPage'] ?? body['pageIndex'];
+    if (page != null && page != '1') {
+      final keyed = pages['${uri.toString()}#page=$page'];
+      if (keyed != null) return keyed;
+    }
     return pages[uri.toString()];
   }
 

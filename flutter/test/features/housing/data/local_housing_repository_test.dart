@@ -36,6 +36,112 @@ void main() {
     await expectLater(repo.getNotice('missing', profile: ApplicantProfile.empty), throwsA(isA<HousingNoticeNotFound>()));
   });
 
+  test('LH 목록에 공고 id 가 없으면 공고로 넣으면 실패한다', () async {
+    const html = '''
+      <table><tbody>
+        <tr>
+          <td>1</td><td>매입임대</td>
+          <td class="bbs_tit"><a href="javascript:"><span>청년매입임대 입주자 모집공고</span></a></td>
+          <td>서울특별시</td><td></td><td>2026.12.31</td><td>2027.01.13</td><td>공고중</td>
+        </tr>
+      </tbody></table>
+    ''';
+    final items = await HousingBoardFetch(
+      MemoryCatalogFetcher({HousingBoardFetch.lhList: html}),
+    ).load(today: '2026-12-31');
+    expect(items.where((item) => item.id.startsWith('local_lh_')), isEmpty);
+  });
+
+  test('POST 오류 페이지를 목록으로 보면 실패한다', () async {
+    const errorPage = '<html><head><title>eGovFrame 템플릿</title></head><body>잘못된 요청</body></html>';
+    const list = '''
+      <table><tbody>
+        <tr>
+          <td>48</td><td>매입임대</td>
+          <td class="bbs_tit"><a href="javascript:" data-id1="2015122300021271" data-id2="03" data-id3="13" data-id4="26" class="wrtancInfoBtn"><span>2026년 4차 대구경북지역 청년매입임대 입주자 모집공고</span></a></td>
+          <td>대구광역시 외</td><td></td><td>2026.12.31</td><td>2027.01.13</td><td>공고중</td><td>1</td>
+        </tr>
+      </tbody></table>
+    ''';
+    final items = await HousingBoardFetch(
+      MemoryCatalogFetcher({
+        HousingBoardFetch.lhList: errorPage,
+        '${HousingBoardFetch.lhList}?mi=1026&panSs=&currPage=1': list,
+      }),
+    ).load(today: '2026-12-31');
+    expect(items.any((row) => row.id == 'local_lh_2015122300021271'), isTrue);
+  });
+
+  test('LH 목록을 8페이지에서 끊으면 실패한다', () async {
+    String row(String panId, String title, String posted) => '''
+      <tr>
+        <td>1</td><td>매입임대</td>
+        <td class="bbs_tit"><a href="javascript:" data-id1="$panId" data-id2="03" data-id3="13" data-id4="26" class="wrtancInfoBtn"><span>$title</span></a></td>
+        <td>서울특별시</td><td></td><td>$posted</td><td>2027.01.13</td><td>공고중</td><td>1</td>
+      </tr>
+    ''';
+    String pageHtml(String panId, String title, String posted) =>
+        '<table><tbody>${row(panId, title, posted)}</tbody></table>';
+    final pages = <String, String>{
+      HousingBoardFetch.lhList: pageHtml('2015122300021001', '1페이지 청년매입임대 입주자 모집공고', '2026.12.31'),
+    };
+    for (var page = 2; page <= 9; page++) {
+      pages['${HousingBoardFetch.lhList}#page=$page'] = pageHtml(
+        '201512230002100$page',
+        '$page페이지 청년매입임대 입주자 모집공고',
+        '2026.10.02',
+      );
+    }
+    final items = await HousingBoardFetch(MemoryCatalogFetcher(pages)).load(today: '2026-12-31');
+    expect(items.any((item) => item.id == 'local_lh_2015122300021009'), isTrue);
+  });
+
+  test('빈 접수기간 상세의 서류접수일을 신청 시작으로 보면 실패한다', () async {
+    const list = '''
+      <table><tbody>
+        <tr>
+          <td>48</td><td>매입임대</td>
+          <td class="bbs_tit"><a href="javascript:" data-id1="2015122300021271" data-id2="03" data-id3="13" data-id4="26" class="wrtancInfoBtn"><span>2026년 4차 대구경북지역 청년매입임대 입주자 모집공고</span></a></td>
+          <td>대구광역시 외</td><td></td><td>2026.12.31</td><td>2027.01.13</td><td>공고중</td><td>1</td>
+        </tr>
+      </tbody></table>
+    ''';
+    const detail =
+        "공고상태 공고중 var sbscAcpStDt = '2027.01.11'; var sbscAcpClsgDt = '2027.01.13'; 접수기간 : 서류제출대상자 발표일 : 2027.01.15 서류접수기간 : 2027.01.18 ~ 2027.01.20";
+    final items = await HousingBoardFetch(
+      MemoryCatalogFetcher({
+        HousingBoardFetch.lhList: list,
+        'https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?mi=1026&panId=2015122300021271&ccrCnntSysDsCd=03&uppAisTpCd=13&aisTpCd=26': detail,
+        'https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?mi=1027&panId=2015122300021271&ccrCnntSysDsCd=03&uppAisTpCd=13&aisTpCd=26': detail,
+      }),
+    ).load(today: '2027-01-01');
+    final item = items.firstWhere((row) => row.id == 'local_lh_2015122300021271');
+    expect(item.applicationStart, '2027-01-11');
+    expect(item.applicationEnd, '2027-01-13');
+  });
+
+  test('LH 상세가 접수마감인데 목록만 공고중이면 실패한다', () async {
+    const list = '''
+      <table><tbody>
+        <tr>
+          <td>1</td><td>통합공공임대</td>
+          <td class="bbs_tit"><a href="javascript:" data-id1="2015122300021999" data-id2="03" data-id3="06" data-id4="48" class="wrtancInfoBtn"><span>제천서부 통합공공임대 입주자 모집공고</span></a></td>
+          <td>충청북도</td><td></td><td>2026.12.28</td><td>2026.12.31</td><td>공고중</td>
+        </tr>
+      </tbody></table>
+    ''';
+    const detail = '공고상태 접수마감 접수기간 2026.12.28 ~ 2026.12.31';
+    final items = await HousingBoardFetch(
+      MemoryCatalogFetcher({
+        HousingBoardFetch.lhList: list,
+        'https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?mi=1026&panId=2015122300021999&ccrCnntSysDsCd=03&uppAisTpCd=06&aisTpCd=48': detail,
+        'https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?mi=1027&panId=2015122300021999&ccrCnntSysDsCd=03&uppAisTpCd=06&aisTpCd=48': detail,
+      }),
+    ).load(today: '2026-12-31');
+    final item = items.firstWhere((row) => row.id == 'local_lh_2015122300021999');
+    expect(item.receptionClosed, isTrue);
+  });
+
   test('청약홈 목록에 접수기간이 없으면 공고로 넣으면 실패한다', () async {
     const html = '''
       <table><tbody>
@@ -417,6 +523,74 @@ void main() {
     expect(page.items.any((item) => item.id == 'local_ih_72'), isFalse);
   });
 
+  test('GH 수집이 실패하면 캐시의 GH 공고를 남긴다', () async {
+    SharedPreferences.setMockInitialValues({
+      'eay.local.housing.v1':
+          '{"savedAt":"2026-12-20T00:00:00.000Z","items":[{"id":"local_gh_811","title":"연천BIX 경기행복주택 기업체 기숙사 추가모집 공고","organization":"경기주택도시공사","sourceLabel":"GH경기주택도시공사","sido":"경기","url":"https://apply.gh.or.kr","supplyType":"happy_housing","supplyTypeLabel":"행복주택","applicationEnd":"2027-01-15"}]}',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    const html = '''
+      <a onclick="getDetailView('123')">청년안심주택 모집 NEW</a>
+    ''';
+    const detail = '접수기간 : 2026. 12. 01. ~ 2026. 12. 31. 신청자격 : 무주택';
+    final repo = LocalHousingRepository(
+      saved: _MemorySaved(),
+      fetcher: MemoryCatalogFetcher(
+        {
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=1&page=1': html,
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=2&page=1': html,
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=3&page=1': html,
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=1': detail,
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=2': detail,
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=3': detail,
+        },
+        failHosts: {'apply.gh.or.kr', 'www.gh.or.kr'},
+      ),
+      cache: CatalogCache(prefs, 'eay.local.housing.v1'),
+      now: () => DateTime.utc(2026, 12, 21),
+    );
+    final page = await repo.searchNotices(
+      filters: HousingFilters.initial.copyWith(statuses: {'open', 'upcoming', 'closed'}),
+      profile: ApplicantProfile.empty,
+    );
+    expect(page.items.any((item) => item.id == 'local_sh_123'), isTrue);
+    expect(page.items.any((item) => item.id == 'local_gh_811'), isTrue);
+  });
+
+  test('청약홈 수집이 실패하면 캐시의 청약홈 공고를 남긴다', () async {
+    SharedPreferences.setMockInitialValues({
+      'eay.local.housing.v1':
+          '{"savedAt":"2026-12-20T00:00:00.000Z","items":[{"id":"local_applyhome_apt_1","title":"서면 지원 더뷰 드림아파트","organization":"청약홈","sourceLabel":"청약홈","sido":"부산","url":"https://www.applyhome.co.kr","supplyType":"private_sale","supplyTypeLabel":"민간분양","applicationEnd":"2027-01-06"}]}',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    const html = '''
+      <a onclick="getDetailView('123')">청년안심주택 모집 NEW</a>
+    ''';
+    const detail = '접수기간 : 2026. 12. 01. ~ 2026. 12. 31. 신청자격 : 무주택';
+    final repo = LocalHousingRepository(
+      saved: _MemorySaved(),
+      fetcher: MemoryCatalogFetcher(
+        {
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=1&page=1': html,
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=2&page=1': html,
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/list.do?multi_itm_seq=3&page=1': html,
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=1': detail,
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=2': detail,
+          'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=3': detail,
+        },
+        failHosts: {'www.applyhome.co.kr'},
+      ),
+      cache: CatalogCache(prefs, 'eay.local.housing.v1'),
+      now: () => DateTime.utc(2026, 12, 21),
+    );
+    final page = await repo.searchNotices(
+      filters: HousingFilters.initial.copyWith(statuses: {'open', 'upcoming', 'closed'}),
+      profile: ApplicantProfile.empty,
+    );
+    expect(page.items.any((item) => item.id == 'local_sh_123'), isTrue);
+    expect(page.items.any((item) => item.id == 'local_applyhome_apt_1'), isTrue);
+  });
+
   test('iH 수집이 실패하면 캐시의 iH 공고를 남긴다', () async {
     SharedPreferences.setMockInitialValues({
       'eay.local.housing.v1':
@@ -476,7 +650,7 @@ void main() {
     expect(page.items.every((item) => item.url != null && item.url!.startsWith('https://')), isTrue);
     expect(page.items.any((item) => item.id == 'local_lh_portal'), isTrue);
     expect(fetcher.requested.any((uri) => uri.host.contains('data.go.kr') || uri.host.contains('odcloud')), isFalse);
-    expect(fetcher.requested.any((uri) => uri.host.contains('apply.lh.or.kr') || uri.host.contains('myhome.go.kr')), isFalse);
+    expect(fetcher.requested.any((uri) => uri.host.contains('myhome.go.kr') || uri.host.contains('data.go.kr')), isFalse);
   });
 
   test('조회 기간보다 오래 게시된 GH 상시 공고를 버리면 실패한다', () async {
@@ -612,6 +786,7 @@ void main() {
         'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=123&multi_itm_seq=3': detail,
       }),
       cache: cache,
+      now: () => DateTime.utc(2026, 12, 10),
     );
     await first.searchNotices(filters: HousingFilters.initial, profile: ApplicantProfile.empty);
 
@@ -619,6 +794,7 @@ void main() {
       saved: _MemorySaved(),
       fetcher: MemoryCatalogFetcher({}, failHosts: {'www.i-sh.co.kr', 'www.ih.co.kr', 'www.gh.or.kr', 'apply.gh.or.kr'}),
       cache: cache,
+      now: () => DateTime.utc(2026, 12, 10),
     );
     final page = await second.searchNotices(filters: HousingFilters.initial, profile: ApplicantProfile.empty);
     expect(page.items.any((item) => item.id == 'local_sh_123'), isTrue);
@@ -918,5 +1094,24 @@ void main() {
     final jije = items.firstWhere((item) => item.title.contains('평택지제역자이'));
     expect(jije.applicationStart, '2026-12-28');
     expect(jije.sido, '경기');
+  });
+
+  test('LH 공식 목록에서 당일 임대 공고를 읽는다', () async {
+    const html = '''
+      <table><tbody>
+        <tr>
+          <td>48</td><td>매입임대</td>
+          <td class="bbs_tit"><a href="javascript:" data-id1="2015122300021271" data-id2="03" data-id3="13" data-id4="26" class="wrtancInfoBtn"><span>2026년 4차 대구경북지역 청년매입임대 입주자 모집공고 <em class="day">1일전</em></span></a></td>
+          <td>대구광역시 외</td><td></td><td>2026.12.31</td><td>2027.01.13</td><td>공고중</td><td>1</td>
+        </tr>
+      </tbody></table>
+    ''';
+    final items = await HousingBoardFetch(
+      MemoryCatalogFetcher({HousingBoardFetch.lhList: html}),
+    ).load(today: '2026-12-31');
+    final item = items.firstWhere((row) => row.id == 'local_lh_2015122300021271');
+    expect(item.applicationEnd, '2027-01-13');
+    expect(item.sido, '대구');
+    expect(item.receptionClosed, isFalse);
   });
 }

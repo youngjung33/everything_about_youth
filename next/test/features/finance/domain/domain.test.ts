@@ -48,6 +48,21 @@ describe("identity", () => {
     expect(isSameScheme(a, b)).toBe(true);
   });
 
+  it("다시 수집한 catalog 주소·기관을 기존 값으로 덮으면 실패한다", () => {
+    const existing = createScheme(baseDraft({ url: "https://www.hf.go.kr/ko/sub02/sub02_01.do", organization: "한국주택금융공사" }));
+    const incoming = createScheme(
+      baseDraft({
+        url: "https://www.applyhome.co.kr/ar/ara/selectSubscrptIntroBnkbView.do",
+        organization: "청약홈",
+        title: "주택청약종합저축",
+      }),
+    );
+    const merged = mergeScheme(existing, incoming);
+    expect(merged.url).toBe("https://www.applyhome.co.kr/ar/ara/selectSubscrptIntroBnkbView.do");
+    expect(merged.organization).toBe("청약홈");
+    expect(merged.title).toBe("주택청약종합저축");
+  });
+
   it("병합 시 태그·지역·소스를 합친다", () => {
     const existing = createScheme(baseDraft({ tags: ["a"] }));
     const incoming = createScheme(baseDraft({ tags: ["b"], regions: [{ sido: "경기", sigungu: null }] }));

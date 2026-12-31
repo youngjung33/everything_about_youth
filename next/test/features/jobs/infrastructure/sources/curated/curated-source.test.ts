@@ -3,6 +3,14 @@ import { CURATED_CATALOG } from "@/features/jobs/infrastructure/sources/curated/
 import { CuratedSource } from "@/features/jobs/infrastructure/sources/curated/curated-source";
 
 describe("CuratedSource", () => {
+  it("공무원 채용 주소가 종료된 사이버국가고시센터이면 실패한다", () => {
+    const gosi = CURATED_CATALOG.find((entry) => entry.slug === "gosi-go");
+    expect(gosi?.url.includes("gosi.go.kr") || gosi?.url.includes("www.gosi.kr")).toBe(false);
+    expect(gosi?.url).toBe("https://gongmuwon.gosi.kr/intro.do");
+    const kwater = CURATED_CATALOG.find((entry) => entry.slug === "kwater-hire");
+    expect(kwater?.url).toBe("https://www.kwater.or.kr/recruit/main.do");
+  });
+
   it("catalog slug 가 중복되지 않는다", () => {
     const slugs = CURATED_CATALOG.map((e) => e.slug);
     expect(new Set(slugs).size).toBe(slugs.length);

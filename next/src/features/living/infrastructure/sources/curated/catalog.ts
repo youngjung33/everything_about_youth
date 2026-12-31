@@ -23,6 +23,14 @@ export interface CuratedCatalogEntry {
   steps: Omit<ChecklistStep, "order">[]; // 체크리스트 단계. order 는 초안에서 부여
 }
 
+const MOVE_IN_URL = "https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=13100000016"; // 정부24 전입신고
+const FIXED_DATE_URL = "https://www.gov.kr/main?CappBizCD=30500000005&a=AA020InfoSidoCappViewApp"; // 정부24 확정일자
+const COPY_URL = "https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=13100000015"; // 정부24 등·초본
+const BUILDING_URL = "https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15000000098"; // 정부24 건축물대장
+const IROS_URL = "https://www.iros.go.kr/index.jsp"; // 인터넷등기소
+const POSTAL_URL = "https://service.epost.go.kr/front.RetrieveAddressMoveInfo.postal"; // 우체국 주거이전
+const SEOUL_WASTE_URL = "https://news.seoul.go.kr/env/archives/564022"; // 서울시 분리배출 안내
+
 /** 큐레이션 catalog — sync `curated` 소스 단일 출처 */
 export const CURATED_CATALOG: CuratedCatalogEntry[] = [
   {
@@ -33,22 +41,22 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     tags: ["전입", "주민센터", "정부24"],
     summary:
       "새 거주지로 옮긴 뒤 14일 이내 전입신고를 해야 합니다. 임대차 계약·확정일자·전입신고 순서를 맞추면 임대차 보호에 유리합니다. 관할 주민센터 또는 정부24에서 신청할 수 있습니다.",
-    url: "https://www.gov.kr/portal/service/serviceInfo/PTR000050333",
+    url: MOVE_IN_URL,
     steps: [
       {
         title: "이사 전: 계약·확정일자 확인",
         summary: "임대차 계약서 특약, 등기부등본, 확정일자(또는 전입신고) 순서를 계약서와 맞춥니다.",
-        url: "https://www.gov.kr/portal/service/serviceInfo/PTR000050334",
+        url: FIXED_DATE_URL,
       },
       {
         title: "전입신고 서류 준비",
         summary: "신분증, 임대차계약서 사본, 임대인 동의(필요 시) 등을 준비합니다.",
-        url: "https://www.gov.kr/portal/service/serviceInfo/PTR000050333",
+        url: MOVE_IN_URL,
       },
       {
         title: "주민센터 또는 정부24 신청",
         summary: "새 거주지 관할 주민센터 방문 또는 정부24 온라인 전입신고를 이용합니다.",
-        url: "https://www.gov.kr/portal/service/serviceInfo/PTR000050333",
+        url: MOVE_IN_URL,
       },
     ],
   },
@@ -60,7 +68,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     tags: ["확정일자", "전세", "월세"],
     summary:
       "전·월세 계약 후 확정일자를 받으면 대항력·우선변제권 요건(전입신고 + 확정일자)을 갖출 수 있습니다. 주민센터 또는 등기소에서 받을 수 있으며, 계약 금액·기간과 계약서 내용이 일치해야 합니다.",
-    url: "https://www.gov.kr/portal/service/serviceInfo/PTR000050334",
+    url: FIXED_DATE_URL,
     steps: [
       {
         title: "계약서·신분증 확인",
@@ -70,7 +78,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
       {
         title: "확정일자 받기",
         summary: "관할 주민센터 또는 등기소에서 확정일자를 받습니다(수수료·절차는 기관 안내).",
-        url: "https://www.gov.kr/portal/service/serviceInfo/PTR000050334",
+        url: FIXED_DATE_URL,
       },
       {
         title: "전입신고와 날짜 정리",
@@ -87,12 +95,12 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     tags: ["등기부등본", "깡통전세", "특약"],
     summary:
       "계약 전 등기부등본·건축물대장으로 소유·근저당·가압류를 확인하고, 특약(전세보증금 반환, 수리 책임 등)을 명시합니다. 청년·1인 가구는 전세사기 예방 앱·안내를 함께 확인하세요.",
-    url: "https://www.gov.kr/portal/service/serviceInfo/PTR000050335",
+    url: IROS_URL,
     steps: [
       {
         title: "등기부등본·건축물대장 열람",
         summary: "소유자, 근저당, 가압류·경매 여부를 확인합니다.",
-        url: null,
+        url: BUILDING_URL,
       },
       {
         title: "계약 특약 검토",
@@ -168,7 +176,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     tags: ["등본", "초본", "주민센터", "정부24"],
     summary:
       "전입·이사 때 등본·초본이 필요합니다. 관할 주민센터 방문 또는 정부24·무인발급기에서 발급할 수 있으며, 용도·수령 방법을 확인하세요.",
-    url: "https://www.gov.kr/portal/service/serviceInfo/PTR000050336",
+    url: COPY_URL,
     steps: [
       {
         title: "발급 용도 확인",
@@ -178,7 +186,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
       {
         title: "정부24·주민센터 신청",
         summary: "본인 인증 후 발급·수령 방법(출력·방문·우편)을 선택합니다.",
-        url: "https://www.gov.kr/portal/service/serviceInfo/PTR000050336",
+        url: COPY_URL,
       },
       {
         title: "전입신고·주소 일치",
@@ -221,13 +229,13 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     procedureTypeId: "move_in",
     tags: ["전출", "주민센터", "정부24"],
     summary:
-      "새 주소로 이사하기 **전** 또는 이사한 뒤에도 전출신고가 필요할 수 있습니다. 전입지에서 전입신고와 순서가 겹치지 않게 관할 주민센터 또는 정부24 안내를 확인하세요.",
-    url: "https://www.gov.kr/portal/service/serviceInfo/PTR000050333",
+      "전입신고를 하면 이전 주소의 전출이 함께 처리됩니다. 전입지에서 전입신고와 순서가 겹치지 않게 관할 주민센터 또는 정부24 안내를 확인하세요.",
+    url: MOVE_IN_URL,
     steps: [
       {
         title: "이사 일정과 신고 시점",
         summary: "전출·전입 신고 순서(옛 주소 → 새 주소)를 정부24·주민센터 안내와 맞춥니다.",
-        url: "https://www.gov.kr/portal/service/serviceInfo/PTR000050333",
+        url: MOVE_IN_URL,
       },
       {
         title: "서류·동행",
@@ -237,7 +245,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
       {
         title: "전입지 전입신고 예약",
         summary: "전출 후 14일 이내 전입신고 계획을 세웁니다.",
-        url: "https://www.gov.kr/portal/service/serviceInfo/PTR000050333",
+        url: MOVE_IN_URL,
       },
     ],
   },
@@ -248,18 +256,18 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     procedureTypeId: "other",
     tags: ["우편", "이사", "e-priority"],
     summary:
-      "이사 후 1년간 구 주소로 오는 우편을 새 주소로 받습니다. 인터넷·모바일 ‘이사청구 1번’ 또는 방문 신청이 가능하며, 신청일·수령 방법을 안내에 맞춰야 합니다.",
-    url: null,
+      "이사 후 3개월 동안 구 주소로 오는 우편을 새 주소로 받습니다. 전입신고 때 신청을 빠뜨렸거나 기간을 더 쓰려면 우체국 주거이전 안내에서 신청합니다.",
+    url: POSTAL_URL,
     steps: [
       {
         title: "신청 기간",
-        summary: "이사 전후 가능 기간을 우체국 안내에서 확인합니다.",
-        url: null,
+        summary: "기본 3개월이며, 연장이 필요하면 우체국 안내에서 추가 신청합니다.",
+        url: POSTAL_URL,
       },
       {
         title: "온라인·방문 신청",
         summary: "본인 인증 후 새 주소·시작일을 입력합니다.",
-        url: null,
+        url: POSTAL_URL,
       },
       {
         title: "등기·택배 별도",
@@ -276,17 +284,17 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     tags: ["서울", "종량제", "대형폐기물"],
     summary:
       "서울 거주 기준 종량제 봉투 규격·배출 요일·대형폐기물 인터넷 신고 방법을 안내합니다. 관할 구청 환경과나 120으로 자치구별 세부를 확인하세요.",
-    url: null,
+    url: SEOUL_WASTE_URL,
     steps: [
       {
         title: "자치구 환경과 안내",
         summary: "거주 구청 종량제 규격·요일·시간대를 확인합니다.",
-        url: null,
+        url: SEOUL_WASTE_URL,
       },
       {
         title: "대형폐기물 신고",
         summary: "서울시 대형폐기물 인터넷 신고·스티커 구매 방법을 확인합니다.",
-        url: null,
+        url: SEOUL_WASTE_URL,
       },
       {
         title: "이사 잔여물 정리",
@@ -322,4 +330,3 @@ export function curatedDrafts(fetchedAt: string): LivingGuideDraft[] {
     sources: [{ source: "curated", externalId: e.slug, url: e.url, raw: e, fetchedAt }],
   }));
 }
-

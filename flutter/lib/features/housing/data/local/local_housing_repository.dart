@@ -13,7 +13,7 @@ import '../../domain/notice.dart';
 import '../../domain/repositories/saved_notice_local_store.dart';
 import 'housing_board_fetch.dart';
 
-/// 서버 없이 임대 공고를 채운다. 게시판을 가져오고, 키 소스는 기관 주소만 남긴다.
+/// 서버 없이 임대 공고를 채운다. 게시판·LH 목록을 가져오고, 마이홈은 기관 주소만 남긴다.
 class LocalHousingRepository implements HousingRepository {
   LocalHousingRepository({
     required SavedNoticeLocalStore saved,
@@ -152,7 +152,7 @@ class LocalHousingRepository implements HousingRepository {
   List<BoardNotice> _mergeMissingSources(List<BoardNotice> fetched, List<BoardNotice> cached) {
     if (cached.isEmpty) return fetched;
     final out = [...fetched];
-    for (final prefix in const ['local_sh_', 'local_ih_']) {
+    for (final prefix in const ['local_sh_', 'local_ih_', 'local_gh_', 'local_applyhome_', 'local_lh_']) {
       if (fetched.any((row) => row.id.startsWith(prefix))) continue;
       out.addAll(cached.where((row) => row.id.startsWith(prefix)));
     }

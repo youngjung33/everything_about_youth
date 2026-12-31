@@ -78,8 +78,8 @@ export function mergeGuide(existing: LivingGuide, incoming: LivingGuide): Living
   return withCatalogUrls(withOrderedDates({
     id: existing.id,
     mergeKey: incoming.mergeKey,
-    title: existing.title,
-    organization: existing.organization,
+    title: incoming.title,
+    organization: incoming.organization,
     procedureTypeId: existing.procedureTypeId !== "other" ? existing.procedureTypeId : incoming.procedureTypeId,
     tags,
     regions: uniqueRegions([...existing.regions, ...incoming.regions]),

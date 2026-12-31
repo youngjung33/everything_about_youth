@@ -4,7 +4,20 @@ import { CuratedSource } from "@/features/living/infrastructure/sources/curated/
 
 const HOMEPAGE_ONLY = /^https?:\/\/(www\.)?(gov|molit|120|epost|seoul)\.go\.kr\/?$/i;
 
+const WRONG_PTR = /PTR00005033[3-6]/;
+
 describe("CuratedSource", () => {
+  it("다른 민원 코드의 정부24 주소가 catalog 에 남아 있으면 실패한다", () => {
+    const bad: string[] = [];
+    for (const entry of CURATED_CATALOG) {
+      if (entry.url && WRONG_PTR.test(entry.url)) bad.push(`${entry.slug} url ${entry.url}`);
+      for (const step of entry.steps) {
+        if (step.url && WRONG_PTR.test(step.url)) bad.push(`${entry.slug} step ${step.title} ${step.url}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
   it("기관 첫 화면만 가리키는 catalog URL 이 남아 있으면 실패한다", () => {
     const bad: string[] = [];
     for (const entry of CURATED_CATALOG) {

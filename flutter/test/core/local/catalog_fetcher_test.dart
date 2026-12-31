@@ -4,6 +4,18 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  test('POST 가 연속으로 실패하면 본문을 비운다', () async {
+    var calls = 0;
+    final fetcher = HttpCatalogFetcher(
+      client: MockClient((_) async {
+        calls++;
+        return http.Response('no', 503);
+      }),
+    );
+    expect(await fetcher.postText(Uri.parse('https://apply.lh.or.kr/list'), {'currPage': '1'}), isNull);
+    expect(calls, greaterThan(1));
+  });
+
   test('연속으로 실패하면 본문을 비운다', () async {
     var calls = 0;
     final fetcher = HttpCatalogFetcher(

@@ -18,6 +18,15 @@ class _MemorySaved implements SavedPostingLocalStore {
 }
 
 void main() {
+  test('공무원 채용 주소가 종료된 고시 사이트이면 실패한다', () async {
+    final repo = LocalJobsRepository(saved: _MemorySaved());
+    final page = await repo.searchPostings(filters: JobsFilters.initial, profile: ApplicantProfile.empty);
+    final gosi = page.items.firstWhere((item) => item.id == 'local_jobs_gosi-go');
+    expect(gosi.url, 'https://gongmuwon.gosi.kr/intro.do');
+    final kwater = page.items.firstWhere((item) => item.id == 'local_jobs_kwater-hire');
+    expect(kwater.url, 'https://www.kwater.or.kr/recruit/main.do');
+  });
+
   test('없는 공고는 실패한다', () async {
     final repo = LocalJobsRepository(saved: _MemorySaved());
     await expectLater(repo.getPosting('missing', profile: ApplicantProfile.empty), throwsA(isA<JobPostingNotFound>()));

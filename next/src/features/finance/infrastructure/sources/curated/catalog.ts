@@ -35,23 +35,23 @@ export function curatedApplicationWindow(entry: {
 export const CURATED_CATALOG: CuratedCatalogEntry[] = [
   {
     slug: "hf-youth-jeonse",
-    title: "청년 전세자금대출(한국주택금융공사)",
-    organization: "한국주택금융공사",
+    title: "청년전용 버팀목전세자금",
+    organization: "주택도시기금",
     productTypeId: "jeonse_loan",
-    tags: ["전세", "HF"],
+    tags: ["전세", "청년", "버팀목"],
     summary:
-      "무주택 청년·청년부부 등이 전세자금을 빌릴 수 있는 HF 상품군입니다. 대출 한도는 임차보증금·소득·DSR·기존 대출에 따라 달라지며, 금리는 고정·변동 선택이 있습니다. 신청은 HF 또는 연계 금융기관 창구·온라인 안내를 따릅니다.",
-    url: "https://www.hf.go.kr/ko/sub01/sub01_01_01.do",
+      "만 19~34세 무주택 청년 세대주를 위한 주택도시기금 전세자금 대출입니다. 대출 한도는 임차보증금·소득·자산에 따라 달라지며, 기금e든든 또는 수탁은행에서 신청합니다.",
+    url: "https://nhuf.molit.go.kr/FP/FP05/FP0502/FP05020301.jsp",
   },
   {
     slug: "butimok-loan",
     title: "버팀목 전세자금대출",
-    organization: "한국주택금융공사",
+    organization: "주택도시기금",
     productTypeId: "jeonse_loan",
     tags: ["전세", "버팀목"],
     summary:
       "중·저소득층, 신혼·다자녀·한부모 등 계층별 버팀목 전세자금 대출입니다. 소득·자산·무주택 요건과 임차보증금 상한이 계층마다 다르며, 우대금리·보증료 감면이 붙을 수 있습니다.",
-    url: "https://www.hf.go.kr/ko/sub01/sub01_02_01.do",
+    url: "https://nhuf.molit.go.kr/FP/FP05/FP0502/FP05020101.jsp",
   },
   {
     slug: "hug-deposit-loan",
@@ -61,27 +61,27 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     tags: ["보증금", "HUG"],
     summary:
       "전세 계약 종료 시 보증금 반환을 돕는 HUG 보증과, 전세·월세 보증금 마련을 위한 대출·보증 상품 안내입니다. 임차인·임대인 요건, 보증 한도, 수수료를 상품별로 확인해야 합니다.",
-    url: "https://www.khug.or.kr/",
+    url: "https://www.khug.or.kr/hug/web/ig/dr/igdr000001.jsp",
   },
   {
     slug: "cheongyak-savings",
-    title: "청약저축·주택청약종합저축",
-    organization: "한국주택금융공사",
+    title: "주택청약종합저축",
+    organization: "청약홈",
     productTypeId: "housing_savings",
     tags: ["청약", "저축"],
     summary:
-      "주택 청약을 위해 가입하는 청약저축·주택청약종합저축입니다. 가입 자격(연령·거주지), 납입 방식, 청약 순위 산정과 무주택 요건이 상품·지역별 공고와 연동됩니다.",
-    url: "https://www.hf.go.kr/ko/sub02/sub02_01.do",
+      "주택 청약을 위해 가입하는 주택청약종합저축입니다. 청약저축은 2015-09-01부터 신규 가입이 중단되었고, 가입 자격·납입 방식·청약 순위는 청약홈 안내를 기준으로 확인합니다.",
+    url: "https://www.applyhome.co.kr/ar/ara/selectSubscrptIntroBnkbView.do",
   },
   {
     slug: "youth-cheongyak",
     title: "청년 주택드림 청약통장",
-    organization: "한국주택금융공사",
+    organization: "주택도시기금",
     productTypeId: "housing_savings",
     tags: ["청년", "청약통장"],
     summary:
       "만 19~34세 등 청년 대상 청약통장(주택드림)으로, 가입·납입 후 청년 우선공급·금리·소득공제 혜택이 연계될 수 있습니다. 소득·무주택·기존 주택 소유 이력을 확인해야 합니다. 2024-02-21부터 가입할 수 있습니다.",
-    url: "https://www.hf.go.kr/ko/sub02/sub02_02.do",
+    url: "https://nhuf.molit.go.kr/FP/FP07/FP0701/FP07010301.jsp",
     applicationStart: "2024-02-21",
   },
   {

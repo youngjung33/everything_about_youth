@@ -242,6 +242,32 @@ bool _hasPrimaryApplicationPeriodLabel(String body) {
   return (start: null, end: null);
 }
 
+/// LH 날짜가 없음을 뜻하는 9999 이면 true.
+bool isLhSentinelDate(String? date) => date != null && date.compareTo('2099-01-01') >= 0;
+
+String? _parseLhDate(String? value) {
+  final date = parseIsoDate(value);
+  return isLhSentinelDate(date) ? null : date;
+}
+
+/// LH 청약플러스 상세 HTML 에서 공식 접수 기간을 읽는다. 스크립트 값·본문 라벨·상세 마감일을 합친다.
+({String? start, String? end}) parseLhApplicationPeriod(String html) {
+  final script = (
+    start: _parseLhDate(RegExp(r"var sbscAcpStDt\s*=\s*'([^']*)'").firstMatch(html)?.group(1)),
+    end: _parseLhDate(RegExp(r"var sbscAcpClsgDt\s*=\s*'([^']*)'").firstMatch(html)?.group(1)),
+  );
+  final labeled = extractApplicationPeriod(htmlToPlain(html));
+  final deadline = _parseLhDate(RegExp(r'마감일\s*(\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2})').firstMatch(htmlToPlain(html))?.group(1));
+  return unionApplicationPeriods([
+    script,
+    (
+      start: isLhSentinelDate(labeled.start) ? null : labeled.start,
+      end: isLhSentinelDate(labeled.end) ? null : labeled.end,
+    ),
+    (start: null, end: deadline),
+  ]);
+}
+
 ({String? start, String? end}) _periodAfterLabel(String body, int idx, String label) {
   final schedule = label.contains('일정') || label.contains('청약신청') || label.contains('청약');
   final window = schedule ? 420 : 220;

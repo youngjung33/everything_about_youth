@@ -67,16 +67,16 @@ export function mergeScheme(existing: FinanceScheme, incoming: FinanceScheme): F
   return withOrderedDates({
     id: existing.id,
     mergeKey: incoming.mergeKey,
-    title: existing.title,
-    organization: existing.organization,
-    productTypeId: existing.productTypeId !== "other" ? existing.productTypeId : incoming.productTypeId,
+    title: incoming.title,
+    organization: incoming.organization,
+    productTypeId: incoming.productTypeId !== "other" ? incoming.productTypeId : existing.productTypeId,
     tags,
     regions: uniqueRegions([...existing.regions, ...incoming.regions]),
     applicationStart: incoming.applicationStart ?? existing.applicationStart,
     applicationEnd: incoming.applicationEnd ?? existing.applicationEnd,
     announcementDate: incoming.announcementDate ?? existing.announcementDate,
     summary: incoming.summary ?? existing.summary,
-    url: existing.url ?? incoming.url,
+    url: incoming.url ?? existing.url,
     sources: unionSources(existing.sources, incoming.sources),
   });
 }

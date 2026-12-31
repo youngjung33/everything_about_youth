@@ -3,6 +3,18 @@ import { CURATED_CATALOG, curatedApplicationWindow } from "@/features/finance/in
 import { CuratedSource } from "@/features/finance/infrastructure/sources/curated/curated-source";
 
 describe("CuratedSource", () => {
+  it("청약·버팀목 안내가 한국주택금융공사 청약 경로를 가리키면 실패한다", () => {
+    const bad = CURATED_CATALOG.filter(
+      (entry) =>
+        (entry.slug === "cheongyak-savings" ||
+          entry.slug === "youth-cheongyak" ||
+          entry.slug === "butimok-loan" ||
+          entry.slug === "hf-youth-jeonse") &&
+        (entry.organization === "한국주택금융공사" || entry.url.includes("hf.go.kr/ko/sub02")),
+    );
+    expect(bad.map((entry) => entry.slug)).toEqual([]);
+  });
+
   it("마감만 있거나 마감이 시작보다 이르면 거절한다", () => {
     expect(() => curatedApplicationWindow({ applicationEnd: "2026-12-31" })).toThrow(/시작이 없습니다/);
     expect(() =>

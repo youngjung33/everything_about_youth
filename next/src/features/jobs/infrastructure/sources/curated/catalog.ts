@@ -26,13 +26,13 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
   },
   {
     slug: "gosi-go",
-    title: "사이버국가고시센터(공무원 채용)",
-    organization: "사이버국가고시센터",
+    title: "국가공무원 채용시스템",
+    organization: "인사혁신처",
     hireTypeId: "public_official",
     tags: ["공무원", "9급"],
     summary:
-      "국가직·지방직 공무원 시험 일정, 공고, 응시자격·가산점 안내입니다. 연령 상한·학력·필기·면접 일정은 직급·시험 종류마다 다르므로 해당 연도 공고를 기준으로 확인하세요.",
-    url: "https://www.gosi.go.kr",
+      "국가직 공무원 시험 일정, 공고, 응시자격·가산점 안내입니다. 연령 상한·학력·필기·면접 일정은 직급·시험 종류마다 다르므로 해당 연도 공고를 기준으로 확인하세요.",
+    url: "https://gongmuwon.gosi.kr/intro.do",
   },
   {
     slug: "work24-youth",
@@ -72,7 +72,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     tags: ["공기업"],
     summary:
       "K-water 신입·경력직 채용 공고와 인턴 선발 안내입니다. 직무·지역·자격증 요건은 매 공고마다 다르므로 상세 URL에서 확인해야 합니다.",
-    url: "https://www.kwater.or.kr",
+    url: "https://www.kwater.or.kr/recruit/main.do",
   },
   {
     slug: "youth-intern-portal",
