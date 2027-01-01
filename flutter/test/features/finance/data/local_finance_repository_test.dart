@@ -29,6 +29,12 @@ void main() {
     expect(youthJeonse.organization, '주택도시기금');
   });
 
+  test('주택금융 보증 안내가 옛 홈페이지로 가면 실패한다', () async {
+    final repo = LocalFinanceRepository(saved: _MemorySaved());
+    final page = await repo.searchSchemes(filters: FinanceFilters.initial, profile: ApplicantProfile.empty);
+    expect(page.items.firstWhere((item) => item.id == 'local_finance_hf-guarantee').url, 'https://bank.hf.go.kr/');
+  });
+
   test('없는 제도는 실패한다', () async {
     final repo = LocalFinanceRepository(saved: _MemorySaved());
     await expectLater(repo.getScheme('missing', profile: ApplicantProfile.empty), throwsA(isA<FinanceSchemeNotFound>()));

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/local/board_text.dart';
@@ -5,6 +7,7 @@ import '../../../../core/local/catalog_fetcher.dart';
 import '../../../../core/local/document_text.dart';
 import '../../../../core/local/iso_date.dart';
 import 'housing_attachments.dart';
+import 'official_period_reader.dart';
 
 /// 게시판에서 읽은 공고 한 줄.
 class BoardNotice {
@@ -143,7 +146,7 @@ class _BoardRow {
   final String? sigungu; // sigungu
 }
 
-/// 키 없이 가져올 수 있는 SH·iH·GH·청약홈·LH 목록. 실패하거나 robots 가 막으면 빈 목록.
+/// 키 없이 가져올 수 있는 SH·iH·GH·청약홈·LH·마이홈 목록. 실패하거나 robots 가 막으면 빈 목록.
 class HousingBoardFetch {
   HousingBoardFetch(this._fetcher);
 
@@ -155,8 +158,13 @@ class HousingBoardFetch {
   static const ghList = 'https://apply.gh.or.kr/sb/sr/sr7150/selectPbancRentHouseList.do?pageIndex=1';
   static const ghPurchaseList = 'https://apply.gh.or.kr/sb/sr/sr7155/selectPbancRentHouseList.do?pageIndex=1';
   static const lhList = 'https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancList.do';
+  static const myhomeList = 'https://www.myhome.go.kr/hws/portal/sch/selectRsdtRcritNtcList.do';
+  static const myhomeDetail = 'https://www.myhome.go.kr/hws/portal/sch/selectRsdtRcritNtcDetailView.do';
 
   static const lookbackDays = 120;
+  static const lhLookbackDays = 365;
+  static const lhMaxPages = 80;
+  static const myhomeMaxPages = 40;
   static const undatedMaxAgeDays = 90;
 
   Future<List<BoardNotice>> load({required String today}) async {
@@ -168,6 +176,7 @@ class HousingBoardFetch {
     items.addAll(await _loadGh(today));
     items.addAll(await _loadApplyhome(today));
     items.addAll(await _loadLh(today));
+    items.addAll(await _loadMyhome(today, items));
     return items;
   }
 
@@ -204,12 +213,12 @@ class HousingBoardFetch {
   }
 
   Future<List<BoardNotice>> _loadLh(String today) async {
-    final cutoff = shiftIsoDate(today, -lookbackDays);
+    final cutoff = shiftIsoDate(today, -lhLookbackDays);
     final startDt = cutoff;
-    final items = <BoardNotice>[];
+    final pending = <_LhRow>[];
     final seen = <String>{};
     for (final mi in const ['1026', '1027']) {
-      for (var page = 1; page <= 20; page++) {
+      for (var page = 1; page <= lhMaxPages; page++) {
         var html = await _fetcher.postText(Uri.parse(lhList), {
           'mi': mi,
           'currPage': '$page',
@@ -238,7 +247,7 @@ class HousingBoardFetch {
             continue;
           }
           if (!seen.add(row.externalId)) continue;
-          items.add(await _lhNotice(row));
+          pending.add(row);
         }
         final last = rows.last;
         if (reachedCutoff || (last.postedDate != null && last.postedDate!.compareTo(cutoff) < 0 && rows.every((row) => row.closed))) {
@@ -246,7 +255,100 @@ class HousingBoardFetch {
         }
       }
     }
-    return items;
+    return _mapPool(pending, 6, _lhNotice);
+  }
+
+  Future<List<BoardNotice>> _loadMyhome(String today, List<BoardNotice> existing) async {
+    final seenTitles = {
+      for (final row in existing) compactText(row.title).replaceAll(' ', ''),
+    };
+    final seenUrls = {for (final row in existing) row.url};
+    final begin = shiftIsoDate(today, -lhLookbackDays).replaceAll('-', '').substring(0, 6);
+    final end = today.replaceAll('-', '').substring(0, 6);
+    final pending = <_MyhomeRow>[];
+    for (var page = 1; page <= myhomeMaxPages; page++) {
+      final raw = await _fetcher.postText(Uri.parse(myhomeList), {
+        'pageIndex': '$page',
+        'srchbrtcCode': '',
+        'srchsignguCode': '',
+        'searchTyId': '',
+        'srchSuplyTy': '',
+        'srchHouseTy': '',
+        'srchSuplyPrvuseAr': '',
+        'srchBassMtRntchrg': '',
+        'srchPrgrStts': '1',
+        'srchPblancNm': '',
+        'srchRcritPblancDeYearMtBegin': begin,
+        'srchRcritPblancDeYearMtEnd': end,
+      });
+      if (raw == null || raw.trim().isEmpty) break;
+      final parsed = _parseMyhomeList(raw);
+      if (parsed == null) break;
+      if (parsed.rawCount == 0) break;
+      for (final row in parsed.rows) {
+        if (!isRecruitmentTitle(row.title)) continue;
+        final titleKey = compactText(row.title).replaceAll(' ', '');
+        if (seenTitles.contains(titleKey) || (row.url.isNotEmpty && seenUrls.contains(row.url))) continue;
+        seenTitles.add(titleKey);
+        if (row.url.isNotEmpty) seenUrls.add(row.url);
+        pending.add(row);
+      }
+      if (parsed.rawCount < 5) break;
+    }
+    return _mapPool(pending, 4, _myhomeNotice);
+  }
+
+  Future<BoardNotice> _myhomeNotice(_MyhomeRow row) async {
+    String? start;
+    String? end;
+    String? winner;
+    String? eligibility;
+    final html = await _fetcher.getText(Uri.parse('$myhomeDetail?pblancId=${row.externalId}'));
+    if (html != null && html.trim().isNotEmpty) {
+      final period = parseMyhomeApplicationPeriod(html);
+      start = period.start;
+      end = period.end;
+      final text = htmlToPlain(html);
+      winner = extractWinnerAnnouncementDate(text);
+      eligibility = extractEligibilityExcerpt(text);
+    }
+    // 마이홈 상세에 실제 접수일이 없을 때만 기관 원문을 따라간다.
+    if ((start == null || end == null) && row.url.isNotEmpty && !row.url.contains('myhome.go.kr')) {
+      final official = row.url.contains('apply.lh.or.kr')
+          ? await _lhOfficialPeriod(row.url)
+          : await OfficialPeriodReader(_fetcher).read(row.title, row.url);
+      if (official.end != null) {
+        start = official.start ?? start;
+        end = official.end;
+      }
+    }
+    final supply = parseSupplyType('${row.supplyLabel} ${row.title}');
+    final housing = parseHousingType('${row.supplyLabel} ${row.title}');
+    return BoardNotice(
+      id: 'local_myhome_${row.externalId}',
+      title: row.title,
+      organization: row.organization,
+      sourceLabel: '마이홈',
+      sido: row.sido,
+      url: row.url.isNotEmpty ? row.url : '$myhomeDetail?pblancId=${row.externalId}',
+      postedDate: row.postedDate,
+      announcementDate: row.postedDate,
+      winnerAnnouncementDate: winner,
+      applicationStart: start,
+      applicationEnd: end,
+      receptionClosed: row.closed,
+      eligibilityText: eligibility,
+      supplyType: supply,
+      supplyTypeLabel: supplyTypeLabel(supply),
+      housingTypes: housing == 'other' ? const [] : [housing],
+      housingTypeLabels: housing == 'other' ? const [] : [housingTypeLabel(housing)],
+    );
+  }
+
+  Future<({String? start, String? end})> _lhOfficialPeriod(String url) async {
+    final html = await _fetcher.getText(Uri.parse(url));
+    if (html == null || html.trim().isEmpty) return (start: null, end: null);
+    return parseLhApplicationPeriod(html);
   }
 
   Future<BoardNotice> _lhNotice(_LhRow row) async {
@@ -466,6 +568,24 @@ class HousingBoardFetch {
     if (parts.isEmpty) return null;
     return parts.join(' ');
   }
+}
+
+/// 상세 조회를 제한된 동시 요청으로 읽는다.
+Future<List<R>> _mapPool<T, R>(List<T> items, int size, Future<R> Function(T item) fn) async {
+  if (items.isEmpty) return <R>[];
+  final out = List<R?>.filled(items.length, null);
+  var next = 0;
+  Future<void> worker() async {
+    while (true) {
+      final i = next++;
+      if (i >= items.length) return;
+      out[i] = await fn(items[i]);
+    }
+  }
+
+  final workers = size < items.length ? size : items.length;
+  await Future.wait([for (var i = 0; i < workers; i++) worker()]);
+  return [for (final row in out) row as R];
 }
 
 String _parseShDetail(String html) {
@@ -781,6 +901,62 @@ class _LhRow {
   final String? postedDate; // postedDate
   final String? applicationEnd; // applicationEnd
   final bool closed; // 목록 상태가 마감·발표이면 true
+}
+
+class _MyhomeRow {
+  const _MyhomeRow({
+    required this.externalId,
+    required this.title,
+    required this.organization,
+    required this.sido,
+    required this.url,
+    required this.supplyLabel,
+    this.postedDate,
+    this.closed = false,
+  });
+  final String externalId; // 마이홈 공고 id
+  final String title; // title
+  final String organization; // organization
+  final String sido; // sido
+  final String url; // url
+  final String supplyLabel; // supplyLabel
+  final String? postedDate; // postedDate
+  final bool closed; // 모집완료면 true
+}
+
+/// 마이홈 목록 JSON. 깨진 본문이면 null.
+({List<_MyhomeRow> rows, int rawCount})? _parseMyhomeList(String raw) {
+  Object? decoded;
+  try {
+    decoded = jsonDecode(raw);
+  } catch (_) {
+    return null;
+  }
+  if (decoded is! Map) return null;
+  final list = decoded['resultList'];
+  if (list is! List) return (rows: const [], rawCount: 0);
+  final rows = <_MyhomeRow>[];
+  for (final item in list) {
+    if (item is! Map) continue;
+    final id = '${item['pblancId'] ?? ''}'.trim();
+    final title = compactText('${item['pblancNm'] ?? ''}');
+    if (id.isEmpty || title.isEmpty) continue;
+    final status = '${item['prgrStts'] ?? ''}';
+    final url = '${item['url'] ?? ''}'.trim();
+    rows.add(
+      _MyhomeRow(
+        externalId: id,
+        title: title,
+        organization: compactText('${item['suplyInsttNm'] ?? ''}').isEmpty ? '마이홈' : compactText('${item['suplyInsttNm']}'),
+        sido: parseLocalSido('${item['brtcCodeNm'] ?? ''} ${item['lfstsAreaBrtcCodeNm'] ?? ''} $title'),
+        url: url.startsWith('https://') ? url : '',
+        supplyLabel: '${item['suplyTyNm'] ?? ''}',
+        postedDate: parseIsoDate(item['rcritPblancDe']),
+        closed: status.contains('완료') || status.contains('마감'),
+      ),
+    );
+  }
+  return (rows: rows, rawCount: list.length);
 }
 
 /// LH 목록 HTML 인지. listCo 오류 페이지는 공고 버튼이 없다.

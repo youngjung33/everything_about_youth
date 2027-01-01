@@ -437,6 +437,88 @@ describe("LH 공급정보 (실제 응답 형식)", () => {
 });
 
 describe("마이홈", () => {
+  it("공개 목록의 예비입주자 입주자격완화 공고를 버리면 실패한다", async () => {
+    const source = new MyhomeSource({
+      serviceKey: "key",
+      delayMs: 0,
+      getText: async (url) => {
+        if (url.includes("pblancId=21083") || url.includes("selectRsdtRcritNtcDetailView")) {
+          return "모집공고일 2026년 08월 25일 접수기간 : 2026.09.17 ~ 2027.01.29";
+        }
+        return JSON.stringify({ response: { header: { resultCode: "00" }, body: { totalCount: 0, item: [] } } });
+      },
+      postText: async () =>
+        JSON.stringify({
+          resultCnt: 1,
+          resultList: [
+            {
+              pblancId: "21083",
+              pblancNm: "삼척도계·정선신동 국민임대주택 예비입주자 입주자격완화 공고",
+              suplyInsttNm: "LH",
+              url: "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300020581",
+              rcritPblancDe: "20260825",
+              brtcCodeNm: "강원특별자치도",
+              prgrStts: "모집중",
+              suplyTyNm: "국민임대",
+            },
+          ],
+        }),
+    });
+    const drafts = await source.fetchNotices({ fetchedAt: FETCHED_AT });
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]).toMatchObject({
+      title: "삼척도계·정선신동 국민임대주택 예비입주자 입주자격완화 공고",
+      applicationStart: "2026-09-17",
+      applicationEnd: "2027-01-29",
+    });
+  });
+
+  it("공개 마이홈 목록 JSON 이 깨지면 공고로 넣으면 실패한다", async () => {
+    const source = new MyhomeSource({
+      serviceKey: "key",
+      delayMs: 0,
+      getText: async () => JSON.stringify({ response: { header: { resultCode: "00" }, body: { totalCount: 0, item: [] } } }),
+      postText: async () => "{not-json",
+    });
+    await expect(source.fetchNotices({ fetchedAt: FETCHED_AT })).resolves.toEqual([]);
+  });
+
+  it("공개 목록에만 있는 수시모집을 버리면 실패한다", async () => {
+    const source = new MyhomeSource({
+      serviceKey: "key",
+      delayMs: 0,
+      getText: async (url) => {
+        if (url.includes("pblancId=21653") || url.includes("selectRsdtRcritNtcDetailView")) {
+          return "모집공고일 2026년 12월 07일 접수기간 : 2026.12.07 ~ 2027.05.31 수시접수";
+        }
+        return JSON.stringify({ response: { header: { resultCode: "00" }, body: { totalCount: 0, item: [] } } });
+      },
+      postText: async () =>
+        JSON.stringify({
+          resultCnt: 1,
+          resultList: [
+            {
+              pblancId: "21653",
+              pblancNm: "2026년 군산금광 행복주택 입주자격완화 예비입주자 수시모집 공고",
+              suplyInsttNm: "전북개발공사",
+              url: "https://www.jbdc.co.kr/sale_lease/sale_lease.do",
+              rcritPblancDe: "20261207",
+              brtcCodeNm: "전북특별자치도",
+              prgrStts: "모집중",
+              suplyTyNm: "행복주택",
+            },
+          ],
+        }),
+    });
+    const drafts = await source.fetchNotices({ fetchedAt: FETCHED_AT });
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]).toMatchObject({
+      title: "2026년 군산금광 행복주택 입주자격완화 예비입주자 수시모집 공고",
+      applicationStart: "2026-12-07",
+      applicationEnd: "2027-05-31",
+    });
+  });
+
   const rows = [
     {
       pblancId: "1001",

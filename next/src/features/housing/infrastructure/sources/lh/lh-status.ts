@@ -37,13 +37,38 @@ export function readLhWinnerAnnouncementDate(html: string): { found: boolean; da
   return { found: true, date: parseLhDate(match[1]) };
 }
 
-/** LH 상세 HTML 에서 공식 접수 기간을 읽는다. 스크립트 값·본문 라벨·단지별 신청일·상세 마감일을 합친다. */
+const LH_SCHEDULE_RANGE =
+  /(\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2})(?:\s+\d{1,2}:\d{2})?\s*[~∼～]\s*(\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2})/g;
+
+/** LH 공급일정 표의 신청일시에서 가장 이른 시작과 가장 늦은 마감을 읽는다. */
+export function parseLhSupplySchedule(html: string): { start: IsoDate | null; end: IsoDate | null } {
+  const text = htmlToPlain(html);
+  const idx = text.search(/신청일시/);
+  if (idx < 0) return { start: null, end: null };
+  const slice = text.slice(idx, idx + 1600);
+  const stop = /당첨자\s*발표|서류제출|계약체결|접수처/.exec(slice);
+  const window = stop?.index !== undefined ? slice.slice(0, stop.index) : slice;
+  const starts: IsoDate[] = [];
+  const ends: IsoDate[] = [];
+  for (const match of window.matchAll(LH_SCHEDULE_RANGE)) {
+    const start = parseLhDate(match[1]);
+    const end = parseLhDate(match[2]);
+    if (start) starts.push(start);
+    if (end) ends.push(end);
+  }
+  starts.sort();
+  ends.sort();
+  return { start: starts[0] ?? null, end: ends[ends.length - 1] ?? null };
+}
+
+/** LH 상세 HTML 에서 공식 접수 기간을 읽는다. 스크립트 값·본문 라벨·공급일정 신청일시·상세 마감일을 합친다. */
 export function parseLhApplicationPeriod(html: string): { start: IsoDate | null; end: IsoDate | null } {
   const script = {
     start: parseLhDate(html.match(/var sbscAcpStDt\s*=\s*'([^']*)'/)?.[1]),
     end: parseLhDate(html.match(/var sbscAcpClsgDt\s*=\s*'([^']*)'/)?.[1]),
   };
   const labeled = extractApplicationPeriod(htmlToPlain(html));
+  const schedule = parseLhSupplySchedule(html);
   const deadline = parseLhDate(html.replace(/<[^>]+>/g, " ").match(/마감일\s*(\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2})/)?.[1]);
   return unionApplicationPeriods([
     script,
@@ -51,6 +76,7 @@ export function parseLhApplicationPeriod(html: string): { start: IsoDate | null;
       start: isLhSentinelDate(labeled.start) ? null : labeled.start,
       end: isLhSentinelDate(labeled.end) ? null : labeled.end,
     },
+    schedule,
     { start: null, end: deadline },
   ]);
 }

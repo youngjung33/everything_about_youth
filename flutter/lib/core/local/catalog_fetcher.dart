@@ -108,6 +108,7 @@ class MemoryCatalogFetcher implements CatalogFetcher {
   final Set<String> failHosts; // failHosts
   final Map<String, List<int>> files; // files
   final requested = <Uri>[]; // requested
+  final posted = <Map<String, String>>[]; // POST 본문
 
   @override
   Future<String?> getText(Uri uri) async {
@@ -119,6 +120,7 @@ class MemoryCatalogFetcher implements CatalogFetcher {
   @override
   Future<String?> postText(Uri uri, Map<String, String> body) async {
     requested.add(uri);
+    posted.add(Map<String, String>.from(body));
     if (failHosts.contains(uri.host)) return null;
     final page = body['currPage'] ?? body['pageIndex'];
     if (page != null && page != '1') {

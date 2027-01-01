@@ -5,6 +5,7 @@ import { BoardCrawlerSource } from "@/features/housing/infrastructure/sources/cr
 import {
   extractAnnouncementDate,
   extractApplicationPeriod,
+  parseMyhomeApplicationPeriod,
   extractEligibilityExcerpt,
   extractWinnerAnnouncementDate,
   extractHouseholds,
@@ -21,6 +22,44 @@ import { shStrategy } from "@/features/housing/infrastructure/sources/crawlers/s
 const FETCHED_AT = "2026-10-12T03:00:00.000Z";
 
 describe("board text 추출", () => {
+  it("예비입주자 입주자격완화 공고를 모집 공고가 아니라고 보면 실패한다", () => {
+    expect(isRecruitmentTitle("삼척도계·정선신동 국민임대주택 예비입주자 입주자격완화 공고")).toBe(true);
+  });
+
+  it("예비입주자 자격완화 공고를 모집 공고가 아니라고 보면 실패한다", () => {
+    expect(isRecruitmentTitle("충주신한강변 국민임대주택 예비입주자 자격완화 공고[2026.10.13]")).toBe(true);
+  });
+
+  it("마이홈 공고일부터 당첨자 발표일까지의 일반공급 일정을 접수로 보면 실패한다", () => {
+    expect(
+      parseMyhomeApplicationPeriod(
+        "모집공고일 2026년 09월 22일 일반공급 일정 2026년 09월 22일 ~ 2027년 01월 31일 당첨자 발표일 2027년 01월 31일 일정관련 안내사항 상세 일정은 반드시 공급기관 공고문을 다시한번 확인하시기 바랍니다. 주택열람 : 26. 9. 23(수) ~ 26.10.6(화) 신청 : 26.10.7(수) ~ 10.8(목) 입주대상자 발표 및 입주 : 27.1월경 예정",
+      ),
+    ).toEqual({ start: "2026-10-07", end: "2026-10-08" });
+  });
+
+  it("마이홈 우선공급 일정이 공고일부터 당첨자 발표일까지면 접수로 보면 실패한다", () => {
+    expect(
+      parseMyhomeApplicationPeriod(
+        "모집공고일 2026년 11월 30일 우선공급 일정 2026년 11월 30일 ~ 2027년 03월 31일 당첨자 발표일 2027년 03월 31일 일정관련 안내사항 상세 일정은 반드시 공급기관 공고문을 다시한번 확인하시기 바랍니다.",
+      ),
+    ).toEqual({ start: null, end: null });
+  });
+
+  it("인터넷 청약접수만 가능 안내 뒤 예약신청기간을 신청기간으로 보면 실패한다", () => {
+    expect(
+      extractApplicationPeriod(
+        "※ 방문청약접수불가(인터넷 청약접수만 가능) 기타사항 ■ 관람예약 : 원활한 관람을 위하여 사전예약제로 운영합니다. - 예약신청기간 : ’27.01.04.(월) 10:00 ~ 01.24.(일) 16:00",
+      ),
+    ).toEqual({ start: null, end: null });
+  });
+
+  it("예약신청기간을 신청기간으로 보면 실패한다", () => {
+    expect(
+      extractApplicationPeriod("예약신청기간 : ’27.01.04.(월) 10:00 ~ 01.24.(일) 16:00"),
+    ).toEqual({ start: null, end: null });
+  });
+
   it("글자마다 띄어 쓴 접수기간 라벨을 못 읽으면 실패한다", () => {
     expect(
       extractApplicationPeriod(

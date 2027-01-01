@@ -112,7 +112,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     tags: ["보증", "HF"],
     summary:
       "HF 보증을 통해 주택담보대출·전세자금대출 등을 이용하는 구조입니다. 보증 한도, 보증료, 연계 대출 금리는 차주 소득·담보·LTV에 따라 달라집니다.",
-    url: "https://www.hf.go.kr",
+    url: "https://bank.hf.go.kr/",
   },
 ];
 

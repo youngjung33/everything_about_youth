@@ -101,13 +101,26 @@ String htmlToPlain(String html) => compactText(
   ),
 );
 
+/// 라벨이 더 긴 단어의 일부이거나 청약 접수가 아닌 안내이면 true.
+bool _isIgnoredPeriodLabel(String body, String label, int idx) {
+  final before = body.substring((idx - 3).clamp(0, idx), idx);
+  final afterEnd = (idx + label.length + 12).clamp(0, body.length);
+  final after = body.substring(idx + label.length, afterEnd).trimLeft();
+  if ((label == '접수기간' || label == '접수일') && RegExp(r'(?:서류|등기) ?$').hasMatch(before)) return true;
+  // 예약신청기간 안의 신청기간은 전시관 예약이지 청약 접수가 아니다.
+  if (label == '신청기간' && RegExp(r'예약\s*$').hasMatch(before)) return true;
+  if ((label == '청약접수' || label == '신청접수') && RegExp(r'^(불가|만\s*가능)').hasMatch(after)) return true;
+  if ((label == '인터넷 청약' || label == '인터넷청약') && after.startsWith('접수')) return true;
+  return false;
+}
+
 /// 라벨이 더 긴 단어의 일부이면 건너뛴다. 예: 서류접수기간 안의 접수기간, 무주택 판정에 쓰는 등기접수일.
 int _findPeriodLabel(String body, String label, int from) {
   var idx = from;
   while (true) {
     idx = body.indexOf(label, idx);
     if (idx < 0) return -1;
-    if ((label == '접수기간' || label == '접수일') && RegExp(r'(?:서류|등기) ?$').hasMatch(body.substring((idx - 3).clamp(0, idx), idx))) {
+    if (_isIgnoredPeriodLabel(body, label, idx)) {
       idx += label.length;
       continue;
     }
@@ -186,10 +199,10 @@ bool _hasDatedEnd(List<({String? start, String? end})> periods, String start) =>
 
 bool _isSchedulePeriodLabel(String label) => label.contains('일정') || label.contains('청약');
 
-/// 신청 기간 창에서 서류·발표 일정은 잘라 낸다. 서류접수 라벨 자체는 그대로 둔다.
+/// 신청 기간 창에서 서류·발표·전시관 예약 일정은 잘라 낸다. 서류접수 라벨 자체는 그대로 둔다.
 String _clipBeforeDocumentSchedule(String segment, String label) {
   if (label == '서류접수' || label.contains('서류접수')) return segment;
-  final stop = RegExp(r'서류제출대상자|서류제출|서류\s*제출|서류접수|당첨자?\s*발표|합격자발표').firstMatch(segment);
+  final stop = RegExp(r'서류제출대상자|서류제출|서류\s*제출|서류접수|당첨자?\s*발표|합격자발표|예약신청기간|주택전시관|관람기간').firstMatch(segment);
   return stop == null ? segment : segment.substring(0, stop.start);
 }
 
@@ -250,13 +263,74 @@ String? _parseLhDate(String? value) {
   return isLhSentinelDate(date) ? null : date;
 }
 
-/// LH 청약플러스 상세 HTML 에서 공식 접수 기간을 읽는다. 스크립트 값·본문 라벨·상세 마감일을 합친다.
+final _lhScheduleRange = RegExp(
+  r'(\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2})(?:\s+\d{1,2}:\d{2})?\s*[~∼～]\s*(\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2})',
+);
+
+/// 마이홈 상세에서 접수 기간을 읽는다. 공고일~당첨발표 일정은 실제 접수가 아니면 버린다.
+({String? start, String? end}) parseMyhomeApplicationPeriod(String html) {
+  final text = htmlToPlain(html);
+  final labeled = extractApplicationPeriod(text);
+  if (labeled.start != null && !_isMyhomePlaceholderPeriod(text, labeled)) return labeled;
+  final guidance = _myhomeGuidanceApplicationPeriod(text);
+  if (guidance.start != null) return guidance;
+  final normalized = text
+      .replaceAll('일반공급 일정', '접수일정')
+      .replaceAll('특별공급 일정', '접수일정')
+      .replaceAll('우선공급 일정', '접수일정');
+  final scheduled = extractApplicationPeriod(normalized);
+  if (scheduled.start != null && !_isMyhomePlaceholderPeriod(text, scheduled)) return scheduled;
+  return (start: null, end: null);
+}
+
+/// 일정 안내의 `신청 :` 기간. 주택열람 기간은 쓰지 않는다.
+({String? start, String? end}) _myhomeGuidanceApplicationPeriod(String text) {
+  final idx = text.indexOf('일정관련 안내사항');
+  if (idx < 0) return (start: null, end: null);
+  var slice = text.substring(idx);
+  final stop = slice.indexOf('제목 내용');
+  if (stop > 0) slice = slice.substring(0, stop);
+  return extractApplicationPeriod(slice.replaceAll(RegExp(r'신청\s*[:：]'), '신청기간 :'));
+}
+
+/// 마이홈 공급 일정이 모집공고일부터 당첨자 발표일까지이면 실제 접수 창이 아니다.
+bool _isMyhomePlaceholderPeriod(String text, ({String? start, String? end}) period) {
+  if (period.start == null || period.end == null) return false;
+  if (text.contains('수시')) return false;
+  final announce = extractAnnouncementDate(text);
+  final winner = extractWinnerAnnouncementDate(text);
+  return announce != null && period.start == announce && winner != null && period.end == winner;
+}
+
+/// LH 공급일정 표의 신청일시에서 가장 이른 시작과 가장 늦은 마감을 읽는다.
+({String? start, String? end}) parseLhSupplySchedule(String html) {
+  final text = htmlToPlain(html);
+  final idx = text.indexOf('신청일시');
+  if (idx < 0) return (start: null, end: null);
+  final slice = text.substring(idx, (idx + 1600).clamp(0, text.length));
+  final stop = RegExp(r'당첨자\s*발표|서류제출|계약체결|접수처').firstMatch(slice);
+  final window = stop == null ? slice : slice.substring(0, stop.start);
+  final starts = <String>[];
+  final ends = <String>[];
+  for (final match in _lhScheduleRange.allMatches(window)) {
+    final start = _parseLhDate(match.group(1));
+    final end = _parseLhDate(match.group(2));
+    if (start != null) starts.add(start);
+    if (end != null) ends.add(end);
+  }
+  starts.sort();
+  ends.sort();
+  return (start: starts.isEmpty ? null : starts.first, end: ends.isEmpty ? null : ends.last);
+}
+
+/// LH 청약플러스 상세 HTML 에서 공식 접수 기간을 읽는다. 스크립트 값·본문 라벨·공급일정 신청일시·상세 마감일을 합친다.
 ({String? start, String? end}) parseLhApplicationPeriod(String html) {
   final script = (
     start: _parseLhDate(RegExp(r"var sbscAcpStDt\s*=\s*'([^']*)'").firstMatch(html)?.group(1)),
     end: _parseLhDate(RegExp(r"var sbscAcpClsgDt\s*=\s*'([^']*)'").firstMatch(html)?.group(1)),
   );
   final labeled = extractApplicationPeriod(htmlToPlain(html));
+  final schedule = parseLhSupplySchedule(html);
   final deadline = _parseLhDate(RegExp(r'마감일\s*(\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2})').firstMatch(htmlToPlain(html))?.group(1));
   return unionApplicationPeriods([
     script,
@@ -264,6 +338,7 @@ String? _parseLhDate(String? value) {
       start: isLhSentinelDate(labeled.start) ? null : labeled.start,
       end: isLhSentinelDate(labeled.end) ? null : labeled.end,
     ),
+    schedule,
     (start: null, end: deadline),
   ]);
 }
@@ -491,7 +566,7 @@ final _housingNoun = RegExp(r'주택(?!\s*(?:용지|건설))|아파트|오피스
 
 /// 무엇을 모집·거래하는지 가르는 말. "임대주택"처럼 주택을 꾸미면 해당하지 않는다.
 final _dealWord = RegExp(r'(?:입점|입주|임차|분양|공급|매각|임대(?!부)|모집)(?!\s*(?:주택|아파트|오피스텔))');
-final _includeTitle = RegExp(r'(모집|공급|분양|청약|신청\s*접수|매각)');
+final _includeTitle = RegExp(r'(모집|공급|분양|청약|신청\s*접수|매각|예비\s*입주자|입주자격\s*완화|자격\s*완화)');
 
 /// 모집 대상이 상가·토지 같은 비주택이면 true.
 /// 비주택 단어 뒤에 주택이 먼저 나오면("토지지원 사회주택") 꾸미는 말로 보고, 거래하는 말이 먼저면("토지 매각") 대상으로 본다.
@@ -507,7 +582,7 @@ bool _targetsNonHousing(String title) {
   });
 }
 
-/// 게시판 글 중 입주자 모집·분양·청약 공고만 남긴다.
+/// 게시판 글 중 입주자 모집·분양·청약·예비입주자·자격완화 공고만 남긴다.
 bool isRecruitmentTitle(String title) {
   final t = compactText(title);
   if (_targetsNonHousing(t)) return false;

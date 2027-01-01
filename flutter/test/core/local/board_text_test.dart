@@ -3,6 +3,84 @@ import 'package:everything_about_youth/core/local/iso_date.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('예비입주자 입주자격완화 공고를 모집 공고가 아니라고 보면 실패한다', () {
+    expect(isRecruitmentTitle('삼척도계·정선신동 국민임대주택 예비입주자 입주자격완화 공고'), isTrue);
+  });
+
+  test('예비입주자 자격완화 공고를 모집 공고가 아니라고 보면 실패한다', () {
+    expect(isRecruitmentTitle('충주신한강변 국민임대주택 예비입주자 자격완화 공고[2026.10.13]'), isTrue);
+  });
+
+  test('마이홈 공고일부터 당첨자 발표일까지의 일반공급 일정을 접수로 보면 실패한다', () {
+    final period = parseMyhomeApplicationPeriod(
+      '모집공고일 2026년 09월 22일 일반공급 일정 2026년 09월 22일 ~ 2027년 01월 31일 당첨자 발표일 2027년 01월 31일 일정관련 안내사항 상세 일정은 반드시 공급기관 공고문을 다시한번 확인하시기 바랍니다. 주택열람 : 26. 9. 23(수) ~ 26.10.6(화) 신청 : 26.10.7(수) ~ 10.8(목) 입주대상자 발표 및 입주 : 27.1월경 예정',
+    );
+    expect(period.start, '2026-10-07');
+    expect(period.end, '2026-10-08');
+  });
+
+  test('마이홈 우선공급 일정이 공고일부터 당첨자 발표일까지면 접수로 보면 실패한다', () {
+    final period = parseMyhomeApplicationPeriod(
+      '모집공고일 2026년 11월 30일 우선공급 일정 2026년 11월 30일 ~ 2027년 03월 31일 당첨자 발표일 2027년 03월 31일 일정관련 안내사항 상세 일정은 반드시 공급기관 공고문을 다시한번 확인하시기 바랍니다.',
+    );
+    expect(period.start, isNull);
+    expect(period.end, isNull);
+  });
+
+  test('인터넷 청약접수만 가능 안내 뒤 예약신청기간을 청약 시작으로 보면 실패한다', () {
+    final period = parseLhApplicationPeriod(
+      "공고상태 공고중 마감일 2027.01.27 ※ 방문청약접수불가(인터넷 청약접수만 가능) 기타사항 ■ 관람예약 : 원활한 관람을 위하여 사전예약제로 운영합니다. - 예약신청기간 : ’27.01.04.(월) 10:00 ~ 01.24.(일) 16:00 공급일정 구분 신청일시 신청방법 다자녀특별 2027.01.25 10:00 ~ 2027.01.25 17:00 일반공급 2027.01.26 10:00 ~ 2027.01.27 17:00 당첨자발표일자 : 2027.02.17",
+    );
+    expect(period.start, '2027-01-25');
+    expect(period.end, '2027-01-27');
+  });
+
+  test('인터넷 청약접수만 가능 안내 뒤 예약신청기간을 신청기간으로 보면 실패한다', () {
+    final period = extractApplicationPeriod(
+      "※ 방문청약접수불가(인터넷 청약접수만 가능) 기타사항 ■ 관람예약 : 원활한 관람을 위하여 사전예약제로 운영합니다. - 예약신청기간 : ’27.01.04.(월) 10:00 ~ 01.24.(일) 16:00",
+    );
+    expect(period.start, isNull);
+    expect(period.end, isNull);
+  });
+
+  test('예약신청기간을 청약 시작으로 보면 실패한다', () {
+    final period = parseLhApplicationPeriod(
+      "공고상태 공고중 마감일 2027.01.27 예약신청기간 : ’27.01.04.(월) 10:00 ~ 01.24.(일) 16:00 공급일정 구분 신청일시 신청방법 다자녀특별 2027.01.25 10:00 ~ 2027.01.25 17:00 일반공급 2027.01.26 10:00 ~ 2027.01.27 17:00 당첨자발표일자 : 2027.02.17",
+    );
+    expect(period.start, '2027-01-25');
+    expect(period.end, '2027-01-27');
+  });
+
+  test('공급일정 신청일시를 못 읽으면 실패한다', () {
+    final period = parseLhApplicationPeriod(
+      "공고상태 공고중 마감일 2027.01.19 공급일정 구분 신청일시 신청방법 사전청약당첨자 2027.01.11 10:00 ~ 2027.01.12 17:00 신혼부부 2027.01.18 10:00 ~ 2027.01.19 17:00 당첨자발표일자 : 2027.01.29",
+    );
+    expect(period.start, '2027-01-11');
+    expect(period.end, '2027-01-19');
+  });
+
+  test('계약체결기간을 청약 마감으로 보면 실패한다', () {
+    final period = parseLhApplicationPeriod(
+      "공고상태 공고중 마감일 2027.01.19 신청일시 2027.01.11 10:00 ~ 2027.01.12 17:00 당첨자발표일자 : 2027.01.29 계약체결기간 : 2027.05.19 ~ 2027.05.21",
+    );
+    expect(period.start, '2027-01-11');
+    expect(period.end, '2027-01-19');
+  });
+
+  test('예약신청기간을 신청기간으로 보면 실패한다', () {
+    final period = extractApplicationPeriod("예약신청기간 : ’27.01.04.(월) 10:00 ~ 01.24.(일) 16:00");
+    expect(period.start, isNull);
+    expect(period.end, isNull);
+  });
+
+  test('마이홈 일반공급 일정을 못 읽으면 실패한다', () {
+    final period = parseMyhomeApplicationPeriod(
+      '모집공고일 2026년 12월 23일 일반공급 일정 1순위 2027년 01월 04일 ~ 2027년 01월 06일 당첨자 발표일 2027년 04월 02일',
+    );
+    expect(period.start, '2027-01-04');
+    expect(period.end, '2027-01-06');
+  });
+
   test('빈 접수기간 뒤 서류접수 마감을 공식 신청 마감으로 보면 실패한다', () {
     final period = parseLhApplicationPeriod(
       "공고상태 공고중 var sbscAcpStDt = '2027.01.04'; var sbscAcpClsgDt = '2027.01.06'; 접수기간 : 서류제출대상자 발표일 : 2027.01.08 서류접수기간 : 2027.01.11 ~ 2027.11.13 당첨자발표일 : 2027.03.11",

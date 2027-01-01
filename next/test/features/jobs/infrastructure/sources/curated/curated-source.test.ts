@@ -8,7 +8,18 @@ describe("CuratedSource", () => {
     expect(gosi?.url.includes("gosi.go.kr") || gosi?.url.includes("www.gosi.kr")).toBe(false);
     expect(gosi?.url).toBe("https://gongmuwon.gosi.kr/intro.do");
     const kwater = CURATED_CATALOG.find((entry) => entry.slug === "kwater-hire");
-    expect(kwater?.url).toBe("https://www.kwater.or.kr/recruit/main.do");
+    expect(kwater?.url).toBe("https://kwater.recruit-zone.co.kr/");
+  });
+
+  it("채용 허브가 깨진 공식 주소를 가리키면 실패한다", () => {
+    expect(CURATED_CATALOG.find((entry) => entry.slug === "kwater-hire")?.url).toBe("https://kwater.recruit-zone.co.kr/");
+    expect(CURATED_CATALOG.find((entry) => entry.slug === "alio-public")?.url).toBe("https://job.alio.go.kr/recruit.do");
+    expect(CURATED_CATALOG.find((entry) => entry.slug === "nps-hire")?.url).toBe(
+      "https://www.nps.or.kr/pnsgdnc/hiregdnc/getOHAE0004M0List.do",
+    );
+    expect(CURATED_CATALOG.find((entry) => entry.slug === "work24-job-list")?.url).toBe(
+      "https://www.work24.go.kr/wk/a/b/1200/retriveDtlEmpSrchList.do",
+    );
   });
 
   it("catalog slug 가 중복되지 않는다", () => {

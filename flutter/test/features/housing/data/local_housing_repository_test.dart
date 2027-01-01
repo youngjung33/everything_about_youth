@@ -31,6 +31,163 @@ class _MemorySaved implements SavedNoticeLocalStore {
 }
 
 void main() {
+  test('LH 목록의 예비입주자 입주자격완화 공고를 버리면 실패한다', () async {
+    const list = '''
+      <table><tbody>
+      <tr>
+        <td>1</td><td>국민임대</td>
+        <td class="bbs_tit"><a href="javascript:" data-id1="2015122300020581" data-id2="03" data-id3="06" data-id4="07" class="wrtancInfoBtn"><span>삼척도계·정선신동 국민임대주택 예비입주자 입주자격완화 공고</span></a></td>
+        <td>강원특별자치도</td><td></td><td>2026.08.25</td><td>2027.01.29</td><td>공고중</td><td>1</td>
+      </tr>
+      </tbody></table>
+    ''';
+    const detail = '공고상태 공고중 접수기간 : 2026.09.17 ~ 2027.01.29';
+    final items = await HousingBoardFetch(
+      MemoryCatalogFetcher({
+        HousingBoardFetch.lhList: list,
+        'https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?mi=1026&panId=2015122300020581&ccrCnntSysDsCd=03&uppAisTpCd=06&aisTpCd=07':
+            detail,
+      }),
+    ).load(today: '2027-01-01');
+    final item = items.firstWhere((row) => row.id == 'local_lh_2015122300020581');
+    expect(item.applicationStart, '2026-09-17');
+    expect(item.applicationEnd, '2027-01-29');
+  });
+
+  test('마이홈 공고일부터 당첨자 발표일까지의 일정을 접수로 보면 실패한다', () async {
+    const list =
+        '{"resultCnt":1,"resultList":[{"pblancId":"21333","pblancNm":"2026년 영주시 일반 매입임대주택 입주자 및 예비입주자 모집 공고","suplyInsttNm":"경상북도개발공사","url":"https://www.gbdc.co.kr/boardview/yeongju","rcritPblancDe":"20260922","brtcCodeNm":"경상북도","prgrStts":"모집중","suplyTyNm":"매입임대"}]}';
+    const detail =
+        '모집공고일 2026년 09월 22일 일반공급 일정 2026년 09월 22일 ~ 2027년 01월 31일 당첨자 발표일 2027년 01월 31일 일정관련 안내사항 상세 일정은 반드시 공급기관 공고문을 다시한번 확인하시기 바랍니다. 주택열람 : 26. 9. 23(수) ~ 26.10.6(화) 신청 : 26.10.7(수) ~ 10.8(목)';
+    final items = await HousingBoardFetch(
+      MemoryCatalogFetcher({
+        HousingBoardFetch.myhomeList: list,
+        '${HousingBoardFetch.myhomeDetail}?pblancId=21333': detail,
+      }),
+    ).load(today: '2027-01-01');
+    final item = items.firstWhere((row) => row.id == 'local_myhome_21333');
+    expect(item.applicationStart, '2026-10-07');
+    expect(item.applicationEnd, '2026-10-08');
+  });
+
+  test('마이홈 공식 누리집 공지 기간을 못 읽으면 실패한다', () async {
+    const list =
+        '{"resultCnt":1,"resultList":[{"pblancId":"21629","pblancNm":"안양시 청년임대주택(행복주택) 예비입주자(우선공급) 모집공고(삼신6차,비산초교)","suplyInsttNm":"안양도시공사","url":"https://auchome.auc.or.kr","rcritPblancDe":"20261130","brtcCodeNm":"경기도","prgrStts":"모집중","suplyTyNm":"행복주택"}]}';
+    const detail =
+        '모집공고일 2026년 11월 30일 우선공급 일정 2026년 11월 30일 ~ 2027년 03월 31일 당첨자 발표일 2027년 03월 31일 일정관련 안내사항 상세 일정은 반드시 공급기관 공고문을 다시한번 확인하시기 바랍니다.';
+    final items = await HousingBoardFetch(
+      MemoryCatalogFetcher({
+        HousingBoardFetch.myhomeList: list,
+        '${HousingBoardFetch.myhomeDetail}?pblancId=21629': detail,
+        'https://auchome.auc.or.kr': '<html><script>url : "/jsp/guser/notice_list.jsp"</script></html>',
+        'https://auchome.auc.or.kr/jsp/guser/notice_list.jsp':
+            '''<a href="javaScript:notice_view('288');">청년임대주택 예비입주자 모집 우선공급 서류제출 대상자 안내(삼신6차, 비산초교 주변)</a>
+               <a href="javaScript:notice_view('281');">청년임대주택(행복주택) 예비입주자(우선공급) 모집 공고(삼신6차, 비산초교 주변)</a>''',
+        'https://auchome.auc.or.kr/jsp/guser/notice_view.jsp?Noticeid=288': '서류제출 대상자 안내',
+        'https://auchome.auc.or.kr/jsp/guser/notice_view.jsp?Noticeid=281': '1. 청약접수 : 2026.12.14.(월)~12.18.(금)',
+      }),
+    ).load(today: '2027-01-01');
+    final item = items.firstWhere((row) => row.id == 'local_myhome_21629');
+    expect(item.applicationStart, '2026-12-14');
+    expect(item.applicationEnd, '2026-12-18');
+  });
+
+  test('공식 페이지 조회가 실패하면 마이홈 가짜 기간으로 덮으면 실패한다', () async {
+    const list =
+        '{"resultCnt":1,"resultList":[{"pblancId":"21629","pblancNm":"안양시 청년임대주택(행복주택) 예비입주자(우선공급) 모집공고(삼신6차,비산초교)","suplyInsttNm":"안양도시공사","url":"https://auchome.auc.or.kr","rcritPblancDe":"20261130","brtcCodeNm":"경기도","prgrStts":"모집중","suplyTyNm":"행복주택"}]}';
+    const detail =
+        '모집공고일 2026년 11월 30일 우선공급 일정 2026년 11월 30일 ~ 2027년 03월 31일 당첨자 발표일 2027년 03월 31일';
+    final items = await HousingBoardFetch(
+      MemoryCatalogFetcher(
+        {
+          HousingBoardFetch.myhomeList: list,
+          '${HousingBoardFetch.myhomeDetail}?pblancId=21629': detail,
+        },
+        failHosts: {'auchome.auc.or.kr'},
+      ),
+    ).load(today: '2027-01-01');
+    final item = items.firstWhere((row) => row.id == 'local_myhome_21629');
+    expect(item.applicationStart, isNull);
+    expect(item.applicationEnd, isNull);
+  });
+
+  test('LH 조회 기간이 120일이면 상시 공고를 버리면 실패한다', () async {
+    final fetcher = MemoryCatalogFetcher({HousingBoardFetch.lhList: '<table></table>'});
+    await HousingBoardFetch(fetcher).load(today: '2027-01-01');
+    expect(HousingBoardFetch.lhLookbackDays, 365);
+    expect(fetcher.posted.any((body) => body['startDt'] == '2026-01-01'), isTrue);
+  });
+
+  test('LH 목록을 20페이지에서 끊으면 실패한다', () async {
+    String row(String panId, String title, String posted) => '''
+      <tr>
+        <td>1</td><td>매입임대</td>
+        <td class="bbs_tit"><a href="javascript:" data-id1="$panId" data-id2="03" data-id3="13" data-id4="26" class="wrtancInfoBtn"><span>$title</span></a></td>
+        <td>서울특별시</td><td></td><td>$posted</td><td>2027.01.13</td><td>공고중</td><td>1</td>
+      </tr>
+    ''';
+    String pageHtml(String panId, String title, String posted) =>
+        '<table><tbody>${row(panId, title, posted)}</tbody></table>';
+    final pages = <String, String>{
+      HousingBoardFetch.lhList: pageHtml('2015122300022001', '1페이지 청년매입임대 입주자 모집공고', '2026.12.31'),
+    };
+    for (var page = 2; page <= 21; page++) {
+      pages['${HousingBoardFetch.lhList}#page=$page'] = pageHtml(
+        '20151223000220${page.toString().padLeft(2, '0')}',
+        '$page페이지 청년매입임대 입주자 모집공고',
+        '2026.06.09',
+      );
+    }
+    final items = await HousingBoardFetch(MemoryCatalogFetcher(pages)).load(today: '2027-01-01');
+    expect(items.any((item) => item.id == 'local_lh_2015122300022021'), isTrue);
+  });
+
+  test('마이홈 목록 JSON 이 깨지면 공고로 넣으면 실패한다', () async {
+    final items = await HousingBoardFetch(
+      MemoryCatalogFetcher({HousingBoardFetch.myhomeList: '{not-json'}),
+    ).load(today: '2027-01-01');
+    expect(items.where((item) => item.id.startsWith('local_myhome_')), isEmpty);
+  });
+
+  test('마이홈 전용 공고의 일반공급 일정을 못 읽으면 실패한다', () async {
+    const list =
+        '{"resultCnt":1,"resultList":[{"pblancId":"21700","pblancNm":"광명소하 행복주택 입주자 추가모집","suplyInsttNm":"광명도시공사","url":"https://house.gmuc.co.kr/?menu=notice","rcritPblancDe":"20261223","brtcCodeNm":"경기도","prgrStts":"모집중","suplyTyNm":"행복주택"}]}';
+    const detail =
+        '모집공고일 2026년 12월 23일 일반공급 일정 1순위 2027년 01월 04일 ~ 2027년 01월 06일 당첨자 발표일 2027년 04월 02일';
+    final items = await HousingBoardFetch(
+      MemoryCatalogFetcher({
+        HousingBoardFetch.myhomeList: list,
+        '${HousingBoardFetch.myhomeDetail}?pblancId=21700': detail,
+      }),
+    ).load(today: '2027-01-01');
+    final item = items.firstWhere((row) => row.id == 'local_myhome_21700');
+    expect(item.applicationStart, '2027-01-04');
+    expect(item.applicationEnd, '2027-01-06');
+    expect(item.sido, '경기');
+  });
+
+  test('이미 읽은 LH 공고를 마이홈에서 다시 넣으면 실패한다', () async {
+    const lh = '''
+      <table><tbody>
+        <tr>
+          <td>48</td><td>매입임대</td>
+          <td class="bbs_tit"><a href="javascript:" data-id1="2015122300021271" data-id2="03" data-id3="13" data-id4="26" class="wrtancInfoBtn"><span>2026년 4차 대구경북지역 청년매입임대 입주자 모집공고</span></a></td>
+          <td>대구광역시 외</td><td></td><td>2026.12.31</td><td>2027.01.13</td><td>공고중</td><td>1</td>
+        </tr>
+      </tbody></table>
+    ''';
+    const myhome =
+        '{"resultCnt":1,"resultList":[{"pblancId":"21741","pblancNm":"2026년 4차 대구경북지역 청년매입임대 입주자 모집공고","suplyInsttNm":"LH","url":"https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300021271","rcritPblancDe":"20261231","brtcCodeNm":"대구광역시","prgrStts":"모집중","suplyTyNm":"매입임대"}]}';
+    final items = await HousingBoardFetch(
+      MemoryCatalogFetcher({
+        HousingBoardFetch.lhList: lh,
+        HousingBoardFetch.myhomeList: myhome,
+      }),
+    ).load(today: '2026-12-31');
+    expect(items.where((item) => item.title.contains('청년매입임대')).length, 1);
+    expect(items.any((item) => item.id == 'local_lh_2015122300021271'), isTrue);
+  });
+
   test('없는 공고는 실패한다', () async {
     final repo = LocalHousingRepository(saved: _MemorySaved(), fetcher: MemoryCatalogFetcher({}));
     await expectLater(repo.getNotice('missing', profile: ApplicantProfile.empty), throwsA(isA<HousingNoticeNotFound>()));
@@ -650,7 +807,6 @@ void main() {
     expect(page.items.every((item) => item.url != null && item.url!.startsWith('https://')), isTrue);
     expect(page.items.any((item) => item.id == 'local_lh_portal'), isTrue);
     expect(fetcher.requested.any((uri) => uri.host.contains('data.go.kr') || uri.host.contains('odcloud')), isFalse);
-    expect(fetcher.requested.any((uri) => uri.host.contains('myhome.go.kr') || uri.host.contains('data.go.kr')), isFalse);
   });
 
   test('조회 기간보다 오래 게시된 GH 상시 공고를 버리면 실패한다', () async {

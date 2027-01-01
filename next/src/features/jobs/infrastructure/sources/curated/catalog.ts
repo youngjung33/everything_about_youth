@@ -22,7 +22,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     tags: ["공기업", "알리오"],
     summary:
       "공기업·준정부기관·기타 공공기관의 채용공고를 모아 보는 대표 허브입니다. 직렬·학력·전형일정·필기·면접 안내는 기관별 공고를 확인해야 하며, 청년·신입 여부는 공고 제목·자격 요건을 따릅니다.",
-    url: "https://www.alio.go.kr",
+    url: "https://job.alio.go.kr/recruit.do",
   },
   {
     slug: "gosi-go",
@@ -52,7 +52,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     tags: ["신입", "채용"],
     summary:
       "민간·공공 채용공고 검색과 지역·직종 필터를 제공합니다. 청년·신입은 채용형태·경력 요건 필드로 거를 수 있으나, 지원 자격은 공고 본문으로 반드시 검증하세요.",
-    url: "https://www.work.go.kr",
+    url: "https://www.work24.go.kr/wk/a/b/1200/retriveDtlEmpSrchList.do",
   },
   {
     slug: "nps-hire",
@@ -62,7 +62,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     tags: ["공기업", "NCS"],
     summary:
       "국민연금공단 신입·경력·NCS 기반 채용 공고입니다. 전형 단계, 가산점, 서류 목록은 공단 공식 채용 페이지 공고를 기준으로 합니다.",
-    url: "https://www.nps.or.kr",
+    url: "https://www.nps.or.kr/pnsgdnc/hiregdnc/getOHAE0004M0List.do",
   },
   {
     slug: "kwater-hire",
@@ -72,7 +72,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     tags: ["공기업"],
     summary:
       "K-water 신입·경력직 채용 공고와 인턴 선발 안내입니다. 직무·지역·자격증 요건은 매 공고마다 다르므로 상세 URL에서 확인해야 합니다.",
-    url: "https://www.kwater.or.kr/recruit/main.do",
+    url: "https://kwater.recruit-zone.co.kr/",
   },
   {
     slug: "youth-intern-portal",

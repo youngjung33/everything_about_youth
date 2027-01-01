@@ -24,7 +24,22 @@ void main() {
     final gosi = page.items.firstWhere((item) => item.id == 'local_jobs_gosi-go');
     expect(gosi.url, 'https://gongmuwon.gosi.kr/intro.do');
     final kwater = page.items.firstWhere((item) => item.id == 'local_jobs_kwater-hire');
-    expect(kwater.url, 'https://www.kwater.or.kr/recruit/main.do');
+    expect(kwater.url, 'https://kwater.recruit-zone.co.kr/');
+  });
+
+  test('채용 허브가 깨진 공식 주소를 가리키면 실패한다', () async {
+    final repo = LocalJobsRepository(saved: _MemorySaved());
+    final page = await repo.searchPostings(filters: JobsFilters.initial, profile: ApplicantProfile.empty);
+    expect(page.items.firstWhere((item) => item.id == 'local_jobs_kwater-hire').url, 'https://kwater.recruit-zone.co.kr/');
+    expect(page.items.firstWhere((item) => item.id == 'local_jobs_alio-public').url, 'https://job.alio.go.kr/recruit.do');
+    expect(
+      page.items.firstWhere((item) => item.id == 'local_jobs_nps-hire').url,
+      'https://www.nps.or.kr/pnsgdnc/hiregdnc/getOHAE0004M0List.do',
+    );
+    expect(
+      page.items.firstWhere((item) => item.id == 'local_jobs_work24-job-list').url,
+      'https://www.work24.go.kr/wk/a/b/1200/retriveDtlEmpSrchList.do',
+    );
   });
 
   test('없는 공고는 실패한다', () async {

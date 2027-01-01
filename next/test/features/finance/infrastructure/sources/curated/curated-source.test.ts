@@ -15,6 +15,10 @@ describe("CuratedSource", () => {
     expect(bad.map((entry) => entry.slug)).toEqual([]);
   });
 
+  it("주택금융 보증 안내가 옛 홈페이지로 가면 실패한다", () => {
+    expect(CURATED_CATALOG.find((entry) => entry.slug === "hf-guarantee")?.url).toBe("https://bank.hf.go.kr/");
+  });
+
   it("마감만 있거나 마감이 시작보다 이르면 거절한다", () => {
     expect(() => curatedApplicationWindow({ applicationEnd: "2026-12-31" })).toThrow(/시작이 없습니다/);
     expect(() =>

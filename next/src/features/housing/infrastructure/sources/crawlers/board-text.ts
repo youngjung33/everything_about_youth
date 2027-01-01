@@ -120,10 +120,13 @@ function extendScheduleEnd(
   return orderDateRange(period.start, latest);
 }
 
-/** 신청 기간 창에서 서류·발표 일정은 잘라 낸다. 서류접수 라벨 자체는 그대로 둔다. */
+/** 신청 기간 창에서 서류·발표·전시관 예약 일정은 잘라 낸다. 서류접수 라벨 자체는 그대로 둔다. */
 function clipBeforeDocumentSchedule(segment: string, label: string): string {
   if (label === "서류접수" || label.includes("서류접수")) return segment;
-  const stop = /서류제출대상자|서류제출|서류\s*제출|서류접수|당첨자?\s*발표|합격자발표/.exec(segment);
+  const stop =
+    /서류제출대상자|서류제출|서류\s*제출|서류접수|당첨자?\s*발표|합격자발표|예약신청기간|주택전시관|관람기간/.exec(
+      segment,
+    );
   return stop?.index !== undefined ? segment.slice(0, stop.index) : segment;
 }
 
@@ -192,13 +195,25 @@ function periodAfterLabel(body: string, idx: number, label: string): { start: Is
   return expandLabeledDates(body, idx, withSchedule);
 }
 
+/** 라벨이 더 긴 단어의 일부이거나 청약 접수가 아닌 안내이면 건너뛴다. */
+function isIgnoredPeriodLabel(body: string, label: string, idx: number): boolean {
+  const before = body.slice(Math.max(0, idx - 3), idx);
+  const after = body.slice(idx + label.length, idx + label.length + 12).trimStart();
+  if ((label === "접수기간" || label === "접수일") && /(?:서류|등기) ?$/.test(before)) return true;
+  // 예약신청기간 안의 신청기간은 전시관 예약이지 청약 접수가 아니다.
+  if (label === "신청기간" && /예약\s*$/.test(before)) return true;
+  if ((label === "청약접수" || label === "신청접수") && /^(불가|만\s*가능)/.test(after)) return true;
+  if ((label === "인터넷 청약" || label === "인터넷청약") && /^접수/.test(after)) return true;
+  return false;
+}
+
 /** 라벨이 더 긴 단어의 일부이면 건너뛴다. 예: 서류접수기간 안의 접수기간, 무주택 판정에 쓰는 등기접수일. */
 function findPeriodLabel(body: string, label: string, from: number): number {
   let idx = from;
   while (true) {
     idx = body.indexOf(label, idx);
     if (idx < 0) return -1;
-    if ((label === "접수기간" || label === "접수일") && /(?:서류|등기) ?$/.test(body.slice(Math.max(0, idx - 3), idx))) {
+    if (isIgnoredPeriodLabel(body, label, idx)) {
       idx += label.length;
       continue;
     }
@@ -317,6 +332,37 @@ export function extractApplicationPeriod(text: string): { start: IsoDate | null;
   return { start: null, end: null };
 }
 
+/** 마이홈 상세에서 접수 기간을 읽는다. 공고일~당첨발표 일정은 실제 접수가 아니면 버린다. */
+export function parseMyhomeApplicationPeriod(html: string): { start: IsoDate | null; end: IsoDate | null } {
+  const text = htmlToPlain(html);
+  const labeled = extractApplicationPeriod(text);
+  if (labeled.start != null && !isMyhomePlaceholderPeriod(text, labeled)) return labeled;
+  const guidance = myhomeGuidanceApplicationPeriod(text);
+  if (guidance.start != null) return guidance;
+  const scheduled = extractApplicationPeriod(
+    text.replaceAll("일반공급 일정", "접수일정").replaceAll("특별공급 일정", "접수일정").replaceAll("우선공급 일정", "접수일정"),
+  );
+  if (scheduled.start != null && !isMyhomePlaceholderPeriod(text, scheduled)) return scheduled;
+  return { start: null, end: null };
+}
+
+/** 일정 안내의 `신청 :` 기간. 주택열람 기간은 쓰지 않는다. */
+function myhomeGuidanceApplicationPeriod(text: string): { start: IsoDate | null; end: IsoDate | null } {
+  const idx = text.indexOf("일정관련 안내사항");
+  if (idx < 0) return { start: null, end: null };
+  let slice = text.slice(idx);
+  const stop = slice.indexOf("제목 내용");
+  if (stop > 0) slice = slice.slice(0, stop);
+  return extractApplicationPeriod(slice.replace(/신청\s*[:：]/g, "신청기간 :"));
+}
+
+/** 마이홈 공급 일정이 모집공고일부터 당첨자 발표일까지이면 실제 접수 창이 아니다. */
+function isMyhomePlaceholderPeriod(text: string, period: { start: IsoDate | null; end: IsoDate | null }): boolean {
+  if (period.start == null || period.end == null) return false;
+  if (/수시/.test(text)) return false;
+  return extractAnnouncementDate(text) === period.start && extractWinnerAnnouncementDate(text) === period.end;
+}
+
 /** 본문에서 공고일 추출 */
 export function extractAnnouncementDate(text: string): IsoDate | null {
   const m = compactText(text).match(/(?:모집\s*공고일|공고일)\s*[:：]?\s*(\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2})/);
@@ -390,7 +436,7 @@ const HOUSING_NOUN = /주택(?!\s*(?:용지|건설))|아파트|오피스텔|기�
 /** 무엇을 모집·거래하는지 가르는 말. "임대주택"처럼 주택을 꾸미면 해당하지 않는다. */
 const DEAL_WORD = /(?:입점|입주|임차|분양|공급|매각|임대(?!부)|모집)(?!\s*(?:주택|아파트|오피스텔))/;
 const SHOP_WORD = /상가|점포|근린생활/;
-const INCLUDE_TITLE = /(모집|공급|분양|청약|신청\s*접수|매각)/;
+const INCLUDE_TITLE = /(모집|공급|분양|청약|신청\s*접수|매각|예비\s*입주자|입주자격\s*완화|자격\s*완화)/;
 
 /**
  * 모집 대상이 상가·토지 같은 비주택이면 true.
@@ -415,7 +461,7 @@ export function looksLikeDroppedRecruitment(title: string): boolean {
   return HOUSING_NOUN.test(t) && t.includes("모집");
 }
 
-/** 게시판 글 중 '입주자 모집/분양/청약' 공고만 남긴다. */
+/** 게시판 글 중 입주자 모집·분양·청약·예비입주자·자격완화 공고만 남긴다. */
 export function isRecruitmentTitle(title: string): boolean {
   const t = compactText(title);
   if (targetsNonHousing(t)) return false;
