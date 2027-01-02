@@ -73,6 +73,9 @@ List<SchemeScheduleEvent> buildSchemeSchedule({
   return events;
 }
 
+/// 날짜가 없어도 상시 신청이 아닌 curated 제도의 제목. 서버 목록에는 slug 가 없어 제목으로 가린다.
+const _notStandingTitles = {'지자체 청년 전·월세 지원(대표)', '주택청약저축 소득공제'};
+
 /// 마감일이 없고 아직 시작 전이 아닌 제도. 없는 마감일은 만들지 않는다.
 List<SchemeSummary> standingSchemes({
   required String today,
@@ -84,6 +87,7 @@ List<SchemeSummary> standingSchemes({
   for (final notice in notices) {
     final end = notice.applicationEnd;
     if (end != null && end.isNotEmpty) continue;
+    if (_notStandingTitles.contains(notice.title)) continue;
     final start = notice.applicationStart;
     if (start != null && start.isNotEmpty && start.compareTo(today) > 0) continue;
     standing.add(notice);

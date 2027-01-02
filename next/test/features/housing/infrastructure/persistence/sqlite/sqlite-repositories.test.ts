@@ -130,7 +130,7 @@ describe("SqliteNoticeRepository", () => {
 
   it("저장된 LH 지역명이 전남광주인데 지역이 비면 실패한다", async () => {
     const stale = make({
-      title: "광주전남혁신 빛가람LH1단지 잔여세대 일반매각 공고",
+      title: "광주전남 잔여세대 일반매각 공고",
       regions: [],
       complexes: [],
       sources: [
@@ -143,7 +143,7 @@ describe("SqliteNoticeRepository", () => {
         },
       ],
     });
-    await repo.upsertMany([stale]);
+    await repo.upsertMany([{ ...stale, regions: [] }]);
     expect(await repo.backfillLhRegions!()).toBe(1);
     expect((await repo.findById(stale.id))!.regions.map((r) => r.sido).sort()).toEqual(["광주", "전남"]);
   });

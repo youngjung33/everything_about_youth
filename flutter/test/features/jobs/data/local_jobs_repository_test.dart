@@ -47,6 +47,13 @@ void main() {
     await expectLater(repo.getPosting('missing', profile: ApplicantProfile.empty), throwsA(isA<JobPostingNotFound>()));
   });
 
+  test('고용24 채용정보는 연령 상한이 없는 항목별 규칙을 쓴다', () async {
+    final repo = LocalJobsRepository(saved: _MemorySaved());
+    final detail = await repo.getPosting('local_jobs_work24-job-list', profile: const ApplicantProfile(age: 50));
+    expect(detail.summary.hireTypeId, 'other');
+    expect(detail.summary.eligibility?.reasons.single, contains('공통 연령 제한이 없어'));
+  });
+
   test('공기업 채용은 나이 없이 신청 가능이 되지 않는다', () async {
     final repo = LocalJobsRepository(saved: _MemorySaved());
     final detail = await repo.getPosting(

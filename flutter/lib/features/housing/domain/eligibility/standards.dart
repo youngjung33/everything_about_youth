@@ -28,6 +28,15 @@ const medianIncome100 = [
   10474348,
 ];
 
+/// 2027년 기준 중위소득 100% (원). 보건복지부고시 제2026-157호.
+const medianIncome100Of2027 = [2736042, 4480645, 5718091, 6929885, 8063019, 9129201, 10152665, 11176129];
+
+/// 공고일이 속한 해에 적용할 기준 중위소득 연도. 공고일을 모르면 기본 연도.
+int medianIncomeYear(String? announcementDate) {
+  final year = int.tryParse(RegExp(r'^(\d{4})-').firstMatch(announcementDate ?? '')?.group(1) ?? '');
+  return year != null && year >= 2027 ? 2027 : standardsYear;
+}
+
 /// 총자산 기준 (원)
 const totalAssetLimitWon = {
   'standard': 345000000,
@@ -50,8 +59,9 @@ String incomeBaseLabel(IncomeBase base) =>
 int clampHouseholdSize(int size) => size.clamp(1, maxHouseholdSize);
 
 /// 가구원수별 기준 소득 100% (원)
-int baseIncomeWon(IncomeBase base, int size) {
-  final table = base == IncomeBase.urbanWorker ? urbanWorkerIncome100 : medianIncome100;
+int baseIncomeWon(IncomeBase base, int size, {int medianYear = standardsYear}) {
+  final median = medianYear >= 2027 ? medianIncome100Of2027 : medianIncome100;
+  final table = base == IncomeBase.urbanWorker ? urbanWorkerIncome100 : median;
   return table[clampHouseholdSize(size) - 1];
 }
 
@@ -62,9 +72,9 @@ int smallHouseholdBonusPercent(int size) {
 }
 
 /// 소득 상한(월, 원)
-int incomeLimitWon(IncomeBase base, int percent, int size, bool smallHouseholdBonus) {
+int incomeLimitWon(IncomeBase base, int percent, int size, bool smallHouseholdBonus, {int medianYear = standardsYear}) {
   final effective = percent + (smallHouseholdBonus ? smallHouseholdBonusPercent(size) : 0);
-  return ((baseIncomeWon(base, size) * effective) / 100).round();
+  return ((baseIncomeWon(base, size, medianYear: medianYear) * effective) / 100).round();
 }
 
 /// 1,234,567 → "1,234,567원"

@@ -98,7 +98,7 @@ describe("LH", () => {
   });
 
   it("전남광주통합특별시 지역을 비우면 실패한다", () => {
-    const d = mapLhItem({ ...item, CNP_CD_NM: "전남광주통합특별시", PAN_NM: "광주첨단 H-1BL 행복주택 예비입주자 모집" }, ctx)!;
+    const d = mapLhItem({ ...item, CNP_CD_NM: "전남광주통합특별시", PAN_NM: "[광주전남지역본부] 행복주택 예비입주자 모집" }, ctx)!;
     expect(d.regions.map((r) => r.sido).sort()).toEqual(["광주", "전남"]);
   });
 

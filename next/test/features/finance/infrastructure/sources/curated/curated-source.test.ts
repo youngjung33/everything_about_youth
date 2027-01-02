@@ -26,6 +26,13 @@ describe("CuratedSource", () => {
     ).toThrow(/시작보다 이릅니다/);
   });
 
+  it("요약에 마크다운이나 잘못된 세액공제 표현이 남으면 실패한다", () => {
+    expect(CURATED_CATALOG.filter((e) => e.summary.includes("**"))).toEqual([]);
+    const tax = CURATED_CATALOG.find((e) => e.slug === "income-tax-deduction")!;
+    expect(tax.summary).not.toContain("세액");
+    expect(tax.summary).toContain("300만원 한도에서 40%");
+  });
+
   it("catalog slug 가 중복되지 않는다", () => {
     const slugs = CURATED_CATALOG.map((e) => e.slug);
     expect(new Set(slugs).size).toBe(slugs.length);
@@ -46,6 +53,7 @@ describe("CuratedSource", () => {
     expect(dream?.applicationStart).toBe("2024-02-21");
     expect(dream?.applicationEnd).toBeNull();
     expect(drafts.every((d) => d.applicationEnd === null)).toBe(true);
-    expect(drafts.every((d) => d.summary?.includes("마감일은 없습니다"))).toBe(true);
+    const notStanding = drafts.filter((d) => !d.summary?.includes("마감일은 없습니다")).map((d) => d.sources[0]?.externalId);
+    expect(notStanding).toEqual(["local-jeonse-support", "income-tax-deduction"]);
   });
 });

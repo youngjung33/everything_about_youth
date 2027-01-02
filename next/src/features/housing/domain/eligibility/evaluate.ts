@@ -2,7 +2,7 @@ import type { IsoDate } from "@/common/domain/date";
 import { getNoticeStatus, type Notice } from "../notice";
 import { isProfileEmpty, type ApplicantProfile } from "./applicant";
 import { SUPPLY_RULES, YOUTH_MAX, YOUTH_MIN, type ApplicantGroup, type AssetRule, type IncomeRule, type MoneyRule } from "./rules";
-import { INCOME_BASE_LABELS, STANDARDS_YEAR, formatWon, incomeLimitWon } from "./standards";
+import { INCOME_BASE_LABELS, STANDARDS_YEAR, formatWon, incomeLimitWon, medianIncomeYear } from "./standards";
 
 /** 자격 판정 결과 코드. */
 export type EligibilityVerdict = "eligible" | "check" | "ineligible";
@@ -64,17 +64,17 @@ interface Outcome {
 const man = (won: number): string => `${Math.round(won / 10_000).toLocaleString("en-US")}만원`;
 
 /** 소득 기준을 판정한다. */
-function checkIncome(rule: IncomeRule, profile: ApplicantProfile): Outcome {
+function checkIncome(rule: IncomeRule, profile: ApplicantProfile, medianYear: number): Outcome {
   const out: Outcome = { fails: [], unknowns: [] };
   const baseLabel = INCOME_BASE_LABELS[rule.base];
   const { householdSize: size, monthlyIncomeWon: income } = profile;
 
   if (size !== undefined && income !== undefined) {
-    const baseLimit = incomeLimitWon(rule.base, rule.percent, size, rule.smallHouseholdBonus);
+    const baseLimit = incomeLimitWon(rule.base, rule.percent, size, rule.smallHouseholdBonus, medianYear);
     // 맞벌이 상한은 신혼부부에게만 적용한다.
     const dualLimit =
       rule.dualIncomePercent !== undefined && profile.isNewlywed === true
-        ? incomeLimitWon(rule.base, rule.dualIncomePercent, size, rule.smallHouseholdBonus)
+        ? incomeLimitWon(rule.base, rule.dualIncomePercent, size, rule.smallHouseholdBonus, medianYear)
         : undefined;
 
     if (income <= baseLimit) return out;
@@ -129,8 +129,8 @@ function checkAssets(rule: AssetRule, profile: ApplicantProfile): Outcome {
 }
 
 /** 소득·자산 기준을 판정한다. */
-function checkMoney(rule: MoneyRule, profile: ApplicantProfile): Outcome {
-  const income = rule.income ? checkIncome(rule.income, profile) : { fails: [], unknowns: [] };
+function checkMoney(rule: MoneyRule, profile: ApplicantProfile, medianYear: number): Outcome {
+  const income = rule.income ? checkIncome(rule.income, profile, medianYear) : { fails: [], unknowns: [] };
   const assets = rule.assets ? checkAssets(rule.assets, profile) : { fails: [], unknowns: [] };
   return { fails: [...income.fails, ...assets.fails], unknowns: [...income.unknowns, ...assets.unknowns] };
 }
@@ -147,14 +147,18 @@ function bestOutcome(outcomes: Outcome[]): Outcome | undefined {
  *  - 모두 충족 → eligible
  */
 export function evaluateEligibility(
-  notice: Pick<Notice, "supplyType" | "applicationStart" | "applicationEnd" | "receptionClosed">,
+  notice: Pick<Notice, "supplyType" | "applicationStart" | "applicationEnd" | "receptionClosed"> & Partial<Pick<Notice, "announcementDate">>,
   profile: ApplicantProfile,
   today: IsoDate,
 ): EligibilityResult {
   const rule = SUPPLY_RULES[notice.supplyType];
   const notes = rule.alwaysCheck ? [rule.alwaysCheck] : [];
   notes.push(HOUSING_UNJUDGED_NOTE);
-  if (rule.money || rule.groupMoney) {
+  const medianYear = medianIncomeYear(notice.announcementDate);
+  const usesMedian = [rule.money, ...Object.values(rule.groupMoney ?? {})].some((money) => money?.income?.base === "median");
+  if (usesMedian && medianYear !== STANDARDS_YEAR) {
+    notes.push(`${medianYear}년 기준 중위소득과 ${STANDARDS_YEAR}년 자산 기준표로 판정했습니다. 공고문의 기준이 우선합니다.`);
+  } else if (rule.money || rule.groupMoney) {
     notes.push(`${STANDARDS_YEAR}년 적용 소득·자산 기준표로 판정했습니다. 공고문의 기준이 우선합니다.`);
   }
   const fails: string[] = [];
@@ -221,10 +225,10 @@ export function evaluateEligibility(
     const candidates = matchedGroups.length > 0 ? matchedGroups : groupsUnresolved ? (rule.anyOfGroups ?? []) : [];
     for (const group of candidates) {
       const groupRule = rule.groupMoney[group];
-      if (groupRule) moneyOutcomes.push(checkMoney(groupRule, profile));
+      if (groupRule) moneyOutcomes.push(checkMoney(groupRule, profile, medianYear));
     }
   } else if (rule.money) {
-    moneyOutcomes.push(checkMoney(rule.money, profile));
+    moneyOutcomes.push(checkMoney(rule.money, profile, medianYear));
   }
   const money = bestOutcome(moneyOutcomes);
   if (money) {

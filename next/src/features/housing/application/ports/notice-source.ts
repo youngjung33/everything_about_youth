@@ -29,5 +29,7 @@ export interface NoticeSourcePort {
   readonly label: string; // 화면용 소스 이름
   checkAvailability(): SourceAvailability; // 소스 가용성 확인
   fetchNotices(ctx: SourceContext): Promise<NoticeDraft[]>; // 공고 목록 가져오기
+  /** 직전 수집에서 현재 게시 목록을 빠짐없이 읽었으면 게시 중인 외부 id 전체. 일부라도 실패했으면 null. */
+  listedExternalIds?(): readonly string[] | null; // 빠짐없이 읽은 게시 중 외부 id
 }
 

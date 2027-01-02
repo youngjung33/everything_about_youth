@@ -50,7 +50,7 @@ String _man(int won) => '${(won / 10000).round()}만원'.replaceAllMapped(
   (m) => '${m[1]},',
 );
 
-_Outcome _checkIncome(IncomeRule rule, ApplicantProfile profile) {
+_Outcome _checkIncome(IncomeRule rule, ApplicantProfile profile, int medianYear) {
   final out = _Outcome();
   final baseLabel = incomeBaseLabel(rule.base);
   final size = profile.householdSize;
@@ -58,9 +58,9 @@ _Outcome _checkIncome(IncomeRule rule, ApplicantProfile profile) {
   final income = incomeMan == null ? null : incomeMan * 10000;
 
   if (size != null && income != null) {
-    final baseLimit = incomeLimitWon(rule.base, rule.percent, size, rule.smallHouseholdBonus);
+    final baseLimit = incomeLimitWon(rule.base, rule.percent, size, rule.smallHouseholdBonus, medianYear: medianYear);
     final dualLimit = rule.dualIncomePercent != null && profile.isNewlywed == true
-        ? incomeLimitWon(rule.base, rule.dualIncomePercent!, size, rule.smallHouseholdBonus)
+        ? incomeLimitWon(rule.base, rule.dualIncomePercent!, size, rule.smallHouseholdBonus, medianYear: medianYear)
         : null;
 
     if (income <= baseLimit) return out;
@@ -108,8 +108,8 @@ _Outcome _checkAssets(AssetRule rule, ApplicantProfile profile) {
   return out;
 }
 
-_Outcome _checkMoney(MoneyRule rule, ApplicantProfile profile) {
-  final income = rule.income == null ? _Outcome() : _checkIncome(rule.income!, profile);
+_Outcome _checkMoney(MoneyRule rule, ApplicantProfile profile, int medianYear) {
+  final income = rule.income == null ? _Outcome() : _checkIncome(rule.income!, profile, medianYear);
   final assets = rule.assets == null ? _Outcome() : _checkAssets(rule.assets!, profile);
   return _Outcome()
     ..fails.addAll([...income.fails, ...assets.fails])
@@ -135,6 +135,7 @@ String _noticeStatus({String? start, String? end, required String today, bool re
 /// 공고와 신청자 조건으로 신청 가능 여부를 판정한다.
 EligibilityResult evaluateHousingEligibility({
   required String supplyType,
+  String? announcementDate,
   String? applicationStart,
   String? applicationEnd,
   bool receptionClosed = false,
@@ -146,7 +147,11 @@ EligibilityResult evaluateHousingEligibility({
     if (rule.alwaysCheck != null) rule.alwaysCheck!,
     housingUnjudgedNote,
   ];
-  if (rule.money != null || rule.groupMoney != null) {
+  final medianYear = medianIncomeYear(announcementDate);
+  final usesMedian = [rule.money, ...?rule.groupMoney?.values].any((money) => money?.income?.base == IncomeBase.median);
+  if (usesMedian && medianYear != standardsYear) {
+    notes.add('$medianYear년 기준 중위소득과 $standardsYear년 자산 기준표로 판정했습니다. 공고문의 기준이 우선합니다.');
+  } else if (rule.money != null || rule.groupMoney != null) {
     notes.add('$standardsYear년 적용 소득·자산 기준표로 판정했습니다. 공고문의 기준이 우선합니다.');
   }
   final fails = <String>[];
@@ -214,10 +219,10 @@ EligibilityResult evaluateHousingEligibility({
         : const <ApplicantGroup>[];
     for (final group in candidates) {
       final groupRule = rule.groupMoney![group];
-      if (groupRule != null) moneyOutcomes.add(_checkMoney(groupRule, profile));
+      if (groupRule != null) moneyOutcomes.add(_checkMoney(groupRule, profile, medianYear));
     }
   } else if (rule.money != null) {
-    moneyOutcomes.add(_checkMoney(rule.money!, profile));
+    moneyOutcomes.add(_checkMoney(rule.money!, profile, medianYear));
   }
   final money = _bestOutcome(moneyOutcomes);
   if (money != null) {

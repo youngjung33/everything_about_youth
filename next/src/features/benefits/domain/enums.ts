@@ -35,13 +35,14 @@ export const PROGRAM_STATUS_LABELS: Record<ProgramStatus, string> = {
 };
 
 /** 데이터 소스 식별자. 추가 후보는 next/README «청년 혜택·정책» */
-export const SOURCE_IDS = ["ontong", "demo"] as const;
+export const SOURCE_IDS = ["ontong", "curated", "demo"] as const;
 /** 수집 소스 id. */
 export type SourceId = (typeof SOURCE_IDS)[number]; // 수집 소스
 
 /** 데이터 소스 표시명 */
 export const SOURCE_LABELS: Record<SourceId, string> = {
   ontong: "온통청년",
+  curated: "큐레이션 catalog",
   demo: "데모 데이터",
 };
 

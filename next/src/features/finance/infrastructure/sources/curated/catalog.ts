@@ -13,6 +13,7 @@ export interface CuratedCatalogEntry {
   url: string; // 기관 안내 주소. 없으면 null
   applicationStart?: IsoDate | null; // 알려진 접수 시작. 없으면 상시
   applicationEnd?: IsoDate | null; // 알려진 접수 마감. 없으면 상시
+  notStanding?: boolean; // 날짜가 없어도 상시 신청이 아닌 항목(한시 지원·연말정산)
 }
 
 /** 접수 기간. 마감만 있거나 마감이 시작보다 이르면 거절한다. */
@@ -40,7 +41,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     productTypeId: "jeonse_loan",
     tags: ["전세", "청년", "버팀목"],
     summary:
-      "만 19~34세 무주택 청년 세대주를 위한 주택도시기금 전세자금 대출입니다. 대출 한도는 임차보증금·소득·자산에 따라 달라지며, 기금e든든 또는 수탁은행에서 신청합니다.",
+      "만 19~34세 무주택 청년 세대주(예비 세대주 포함)를 위한 주택도시기금 전세자금 대출입니다. 부부합산 연소득 5,000만원(신혼가구 7,500만원) 이하, 순자산 3.74억원 이하(2027년 기준)가 대상이며, 기금e든든 또는 수탁은행에서 신청합니다.",
     url: "https://nhuf.molit.go.kr/FP/FP05/FP0502/FP05020301.jsp",
   },
   {
@@ -50,7 +51,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     productTypeId: "jeonse_loan",
     tags: ["전세", "버팀목"],
     summary:
-      "중·저소득층, 신혼·다자녀·한부모 등 계층별 버팀목 전세자금 대출입니다. 소득·자산·무주택 요건과 임차보증금 상한이 계층마다 다르며, 우대금리·보증료 감면이 붙을 수 있습니다.",
+      "성년 무주택 세대주를 위한 주택도시기금 전세자금 대출입니다. 부부합산 연소득 5,000만원 이하(2자녀 이상 등 6,000만원, 신혼부부 7,500만원), 순자산 3.74억원 이하(2027년 기준)가 대상이며, 대출 한도는 지역과 가구 유형에 따라 다릅니다.",
     url: "https://nhuf.molit.go.kr/FP/FP05/FP0502/FP05020101.jsp",
   },
   {
@@ -80,7 +81,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     productTypeId: "housing_savings",
     tags: ["청년", "청약통장"],
     summary:
-      "만 19~34세 등 청년 대상 청약통장(주택드림)으로, 가입·납입 후 청년 우선공급·금리·소득공제 혜택이 연계될 수 있습니다. 소득·무주택·기존 주택 소유 이력을 확인해야 합니다. 2024-02-21부터 가입할 수 있습니다.",
+      "만 19~34세(병역 기간 최대 6년 차감) 무주택자 중 연소득 7,000만원 이하인 청년이 가입하는 청약통장입니다. 주택청약종합저축의 청약 기능과 소득공제에 더해 우대금리·비과세 혜택이 있습니다. 2024-02-21부터 가입할 수 있습니다.",
     url: "https://nhuf.molit.go.kr/FP/FP07/FP0701/FP07010301.jsp",
     applicationStart: "2024-02-21",
   },
@@ -91,8 +92,9 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     productTypeId: "lease_deposit",
     tags: ["월세", "전세", "지자체"],
     summary:
-      "시·도·군·구에서 운영하는 청년 전·월세 한시 지원·대출 연계 사업을 묶어 안내합니다. 거주지(학교·직장·주민등록), 연령, 소득·학적 요건과 지원 금액·횟수는 **지자체마다 다릅니다**. 거주지 관할 지자체 공고를 확인하세요.",
-    url: "https://www.youthcenter.go.kr",
+      "시·도·군·구에서 운영하는 청년 전·월세 한시 지원·대출 연계 사업을 묶어 안내합니다. 거주지(학교·직장·주민등록), 연령, 소득·학적 요건과 지원 금액·횟수는 지자체마다 다릅니다. 모집 기간이 정해진 사업이 많으니 거주지 관할 지자체 공고를 확인하세요.",
+    url: "https://www.youthcenter.go.kr/youthPolicy/ythPlcyTotalSearch?query=%EC%9B%94%EC%84%B8",
+    notStanding: true,
   },
   {
     slug: "income-tax-deduction",
@@ -101,8 +103,9 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     productTypeId: "tax_benefit",
     tags: ["소득공제", "세금"],
     summary:
-      "주택청약종합저축·청약저축 납입액에 대한 소득·세액 공제입니다. 공제 한도(연 240만 원 등), 총급여 요건, 다른 주택 관련 공제와의 중복 여부를 과세연도 기준으로 확인해야 합니다.",
-    url: "https://www.nts.go.kr",
+      "총급여 7천만원 이하인 무주택 세대주(2025년부터 배우자 포함) 근로자가 주택청약종합저축·청약저축에 낸 금액을 연 납입액 300만원 한도에서 40% 소득공제합니다. 연말정산 때 적용받으며, 다음 해 2월 말까지 가입 은행에 무주택확인서를 제출해야 합니다.",
+    url: "https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=239022&mi=40610",
+    notStanding: true,
   },
   {
     slug: "hf-guarantee",
@@ -120,7 +123,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
 export function curatedDrafts(fetchedAt: string): FinanceSchemeDraft[] {
   return CURATED_CATALOG.map((e) => {
     const window = curatedApplicationWindow(e);
-    const standing = window.applicationEnd === null;
+    const standing = window.applicationEnd === null && !e.notStanding;
     const summary = standing && !e.summary.includes("마감일은 없습니다")
       ? `${e.summary} 상시 신청이며 접수 마감일은 없습니다.`
       : e.summary;

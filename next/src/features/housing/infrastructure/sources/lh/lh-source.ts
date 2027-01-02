@@ -15,11 +15,11 @@ import { applyLhSupply, mapLhSupply } from "./lh-supply-mapper";
 const ENDPOINT = "https://apis.data.go.kr/B552555/lhLeaseNoticeInfo1/lhLeaseNoticeInfo1";
 /** 분양임대공고별 공급정보 조회 서비스 (주택형·세대수·금액) */
 const SUPPLY_ENDPOINT = "https://apis.data.go.kr/B552555/lhLeaseNoticeSplInfo1/getLeaseNoticeSplInfo1";
-/** 공고유형코드: 05 분양주택, 06 임대주택, 13 주거복지, 39 신혼희망타운 (01 토지, 22 상가는 제외) */
-const CATEGORY_CODES = ["05", "06", "13", "39"];
+/** 유형 없이 조회한 결과가 비었을 때 쓰는 공고유형코드: 05 분양, 06 임대, 13 주거복지, 39 신혼희망, 54 이익공유형, 55 지분적립형 */
+const CATEGORY_CODES = ["05", "06", "13", "39", "54", "55"];
 const SUPPLY_CONCURRENCY = 4;
 const PAGE_SIZE = 100;
-const MAX_PAGES = 30;
+const MAX_PAGES = 80; // 유형 없이 1년치를 조회하면 토지·상가를 포함해 3천 건을 넘는다
 
 const compactYmd = (iso: string) => iso.replaceAll("-", "");
 
@@ -69,7 +69,7 @@ export class LhSource implements NoticeSourcePort {
     const to = compactYmd(shift(this.options.lookaheadDays ?? 0));
 
     const drafts: NoticeDraft[] = [];
-    for (const category of CATEGORY_CODES) {
+    const collect = async (category: string | null): Promise<number> => {
       let fetched = 0;
       for (let page = 1; page <= MAX_PAGES; page++) {
         const url = buildUrl(ENDPOINT, {
@@ -83,15 +83,24 @@ export class LhSource implements NoticeSourcePort {
         const body = parseDataGoKrBody(await getText(url));
         const items = findRecords(body, "dsList");
         for (const item of items) {
+          // 토지(01)·상가(22) 등 비주택 유형은 mapLhItem 이 거른다.
           const draft = mapLhItem(item, { fetchedAt: ctx.fetchedAt, today });
           if (draft) drafts.push(draft);
         }
         fetched += items.length;
         const total = toNumber(findDeep(body, "ALL_CNT"));
         if (items.length < PAGE_SIZE || (total !== null && fetched >= total)) break;
+        if (page === MAX_PAGES) this.options.onWarn?.(`[lh] 목록이 ${MAX_PAGES}쪽을 넘어 이후 공고를 건너뜁니다.`);
         await sleep(delay);
       }
-      await sleep(delay);
+      return fetched;
+    };
+    // 새 공고유형을 놓치지 않도록 유형 없이 전체를 조회한다.
+    if ((await collect(null)) === 0) {
+      for (const category of CATEGORY_CODES) {
+        await collect(category);
+        await sleep(delay);
+      }
     }
     return this.options.fetchSupply === false ? drafts : this.enrichWithSupply(drafts, key, getText, delay, today);
   }

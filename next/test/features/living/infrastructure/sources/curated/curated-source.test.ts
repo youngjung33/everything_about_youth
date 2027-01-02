@@ -29,6 +29,14 @@ describe("CuratedSource", () => {
     expect(bad).toEqual([]);
   });
 
+  it("잘못된 절차 안내나 마크다운이 남으면 실패한다", () => {
+    const text = JSON.stringify(CURATED_CATALOG);
+    for (const wrong of ["**", "임대인과 협의", "전출 후 14일", "등기·택배 별도", "임대인 동의(필요 시)"]) {
+      expect(text).not.toContain(wrong);
+    }
+    expect(CURATED_CATALOG.find((e) => e.slug === "move-out-report")?.summary).toContain("별도의 전출신고가 없습니다");
+  });
+
   it("catalog slug 가 중복되지 않는다", () => {
     const slugs = CURATED_CATALOG.map((e) => e.slug);
     expect(new Set(slugs).size).toBe(slugs.length);

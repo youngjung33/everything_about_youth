@@ -361,6 +361,15 @@ describe("board text 추출", () => {
     expect(extractApplicationPeriod("접수기간 : 2026.11.30 ~ 2025.12.04")).toEqual({ start: "2025-12-04", end: "2026-11-30" });
   });
 
+  it("요일이 맞지 않는 뒤집힌 접수기간은 날짜를 바꾼다", () => {
+    expect(extractApplicationPeriod("신청기간 : 2026. 11. 30.(월) ~ 2025. 12. 04.(목)")).toEqual({ start: "2025-12-04", end: "2026-11-30" });
+  });
+
+  it("요일이 시작 연도와 맞는 뒤집힌 접수기간은 마감 연도를 고친다", () => {
+    expect(extractApplicationPeriod("신청기간 : 2026. 11. 30.(월) ~ 2025. 12. 04.(금)")).toEqual({ start: "2026-11-30", end: "2026-12-04" });
+    expect(extractApplicationPeriod("신청접수 : 2026. 11. 30.(월) ~ 2025. 12. 04.(금)")).toEqual({ start: "2026-11-30", end: "2026-12-04" });
+  });
+
   it("접수처 운영기간에서 시작과 마감을 읽는다", () => {
     expect(extractApplicationPeriod("접수처 운영기간 2026.11.13~2026.12.10 안내사항")).toEqual({
       start: "2026-11-13",

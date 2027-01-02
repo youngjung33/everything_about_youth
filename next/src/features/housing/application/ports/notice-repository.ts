@@ -55,6 +55,10 @@ export interface NoticeRepository {
   deleteByIds?(ids: string[]): Promise<void>; // 병합으로 흡수된 중복 공고를 지운다
   /** 이번 수집에 없는 게시판 공고 중 마감일이 비어 있는 건을 종료로 닫는다. */
   closeUndatedMissing?(source: SourceId, keepExternalIds: readonly string[], today: IsoDate): Promise<number>; // 이번 수집에 없는 게시판 공고 중 마감일이 비어 있는 건을 종료로 닫는다
+  /** 출처가 이 소스뿐이고 마감일이 비어 있으며 목록에서 사라진 공고를 닫는다. */
+  closeUndatedExclusive?(source: SourceId, keepExternalIds: readonly string[], today: IsoDate): Promise<number>; // 단일 출처 무날짜 공고 종료
+  /** 저장된 원본·제목으로 모든 공고의 공급유형·지역을 현재 규칙에 맞춘다. */
+  repairClassification?(): Promise<number>; // 저장된 분류·지역 보정
   /** 저장된 LH 원본 지역명으로 비어 있는 공고 지역을 채운다. */
   backfillLhRegions?(): Promise<number>; // 저장된 LH 원본 지역명으로 비어 있는 공고 지역을 채운다
   /** 같은 제목의 새 공고가 수집됐는데 이전 외부 ID 가 빠진 건을 어제 마감으로 닫는다. */

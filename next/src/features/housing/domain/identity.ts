@@ -1,12 +1,13 @@
 import { parseIsoDate, withOrderedDates, type IsoDate } from "@/common/domain/date";
 import { uniqueRegions } from "@/common/domain/region";
 import { normalizeAnnouncementDate, normalizeEligibilityText } from "@/features/housing/domain/catalog-text";
-import type { HousingType } from "./enums";
+import { normalizeCatalogClassification } from "./catalog-repair";
+import type { HousingType, SupplyType } from "./enums";
 import type { Complex, Notice, NoticeDraft, NoticeSourceRef } from "./notice";
 
 /** 접수 기간·공고일·발췌를 저장용으로 정규화한다. 병합키는 호출 전 원본으로 만든다. */
 function withNormalizedCatalogFields(notice: Notice): Notice {
-  const ordered = withOrderedDates(notice);
+  const ordered = normalizeCatalogClassification(withOrderedDates(notice));
   const title = ordered.title.replace(/\s+new$/i, "").trim();
   return {
     ...ordered,
@@ -109,20 +110,32 @@ function isLhApplyhomePair(a: Notice, b: Notice): boolean {
   return (lh(a) && applyhome(b)) || (lh(b) && applyhome(a));
 }
 
-/** 같은 블록이라도 공급 상품이 다르면 구분한다. */
-function housingProductKey(title: string): string {
-  const compact = normalizeTitle(title);
-  return [compact.includes("지분적립") ? "share" : "", compact.includes("오피스텔") ? "officetel" : "", compact.includes("기존임차인") ? "tenant" : ""].join(
+/** 같은 블록이라도 공급 상품이 다르면 구분한다. LH 는 제목에 없어도 분류 코드 55 가 지분적립형이다. */
+function housingProductKey(notice: Notice): string {
+  const compact = normalizeTitle(notice.title);
+  const lhShare = notice.sources.some((source) => {
+    if (source.source !== "lh" || !source.raw || typeof source.raw !== "object") return false;
+    const raw = source.raw as { UPP_AIS_TP_CD?: unknown; UPP_AIS_TP_NM?: unknown; AIS_TP_CD_NM?: unknown };
+    return String(raw.UPP_AIS_TP_CD ?? "") === "55" || /지분적립/.test(`${raw.UPP_AIS_TP_NM ?? ""}${raw.AIS_TP_CD_NM ?? ""}`);
+  });
+  return [compact.includes("지분적립") || lhShare ? "share" : "", compact.includes("오피스텔") ? "officetel" : "", compact.includes("기존임차인") ? "tenant" : ""].join(
     "|",
   );
+}
+
+/** 매입임대와 청년매입임대는 같은 공급의 분류 차이일 수 있어 호환으로 본다. */
+function compatibleSupplyTypes(a: SupplyType, b: SupplyType): boolean {
+  if (a === "other" || b === "other" || a === b) return true;
+  const purchase = (type: SupplyType) => type === "purchase_rental" || type === "youth_purchase_rental";
+  return purchase(a) && purchase(b);
 }
 
 /** 같은 마감·블록이면 LH 목록과 청약홈 제목·기관이 달라도 같은 공급으로 본다. */
 function isSameHousingBlockNotice(a: Notice, b: Notice): boolean {
   if (!a.applicationEnd || a.applicationEnd !== b.applicationEnd) return false;
   if (normalizeOrganization(a.organization) !== normalizeOrganization(b.organization) && !isLhApplyhomePair(a, b)) return false;
-  if (a.supplyType !== "other" && b.supplyType !== "other" && a.supplyType !== b.supplyType) return false;
-  if (housingProductKey(a.title) !== housingProductKey(b.title)) return false;
+  if (!compatibleSupplyTypes(a.supplyType, b.supplyType)) return false;
+  if (housingProductKey(a) !== housingProductKey(b)) return false;
   const left = housingBlockKey(a.title);
   const right = housingBlockKey(b.title);
   return left !== null && left === right;
@@ -260,6 +273,18 @@ function pickReceptionClosed(existing: Notice, incoming: Notice): boolean {
   return Boolean(existing.receptionClosed || incoming.receptionClosed);
 }
 
+/** 기존 출처를 모두 새로 수집했거나 더 권위 있는 출처이면 새 분류를 쓴다. */
+function pickSupplyType(existing: Notice, incoming: Notice): SupplyType {
+  if (existing.supplyType === "other") return incoming.supplyType;
+  if (incoming.supplyType === "other") return existing.supplyType;
+  const refreshed = existing.sources.every((old) =>
+    incoming.sources.some((next) => next.source === old.source && next.externalId === old.externalId),
+  );
+  if ((refreshed && existing.sources.length > 0) || sourceAuthority(incoming) > sourceAuthority(existing)) return incoming.supplyType;
+  if (existing.supplyType === "purchase_rental" && incoming.supplyType === "youth_purchase_rental") return incoming.supplyType;
+  return existing.supplyType;
+}
+
 /** 기존 공고(existing)에 새로 수집한 공고(incoming)를 병합한다. id는 기존 것을 유지한다. */
 export function mergeNotice(existing: Notice, incoming: Notice): Notice {
   const housingTypes = [...new Set<HousingType>([...existing.housingTypes, ...incoming.housingTypes])];
@@ -277,7 +302,7 @@ export function mergeNotice(existing: Notice, incoming: Notice): Notice {
     mergeKey: incoming.mergeKey,
     title: existing.title,
     organization: existing.organization,
-    supplyType: existing.supplyType !== "other" ? existing.supplyType : incoming.supplyType,
+    supplyType: pickSupplyType(existing, incoming),
     housingTypes,
     regions: uniqueRegions([...existing.regions, ...incoming.regions]),
     applicationStart: pickMergedDate(existing, incoming, "applicationStart"),

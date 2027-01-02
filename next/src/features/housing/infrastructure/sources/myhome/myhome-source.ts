@@ -1,11 +1,11 @@
 import type { NoticeSourcePort, SourceAvailability, SourceContext } from "@/features/housing/application/ports/notice-source";
 import type { NoticeDraft } from "@/features/housing/domain/notice";
 import { parseIsoDate } from "@/common/domain/date";
-import { parseSido } from "@/common/domain/region";
+import { parseSido, resolveSidos } from "@/common/domain/region";
 import { buildUrl, normalizeServiceKey, parseDataGoKrBody } from "@/common/infrastructure/http/data-go-kr";
 import { httpGetText, httpPostText, sleep } from "@/common/infrastructure/http/http";
-import { findDeep, findRecords, toNumber, type Json } from "@/common/infrastructure/http/mapping";
-import { parseHousingType, parseSupplyType } from "@/features/housing/domain/enums";
+import { findDeep, findRecords, str, toNumber, type Json } from "@/common/infrastructure/http/mapping";
+import { parseHousingType, resolveSupplyType } from "@/features/housing/domain/enums";
 import { isRecruitmentTitle, parseMyhomeApplicationPeriod } from "@/features/housing/infrastructure/sources/crawlers/board-text";
 import { mapMyhomeItems } from "./myhome-mapper";
 
@@ -24,6 +24,7 @@ export interface MyhomeSourceOptions {
   getText?: (url: string) => Promise<string>; // 텍스트 조회
   postText?: (url: string, body: Record<string, string>) => Promise<string>; // 공개 목록 조회
   delayMs?: number; // 대기(ms)
+  onWarn?: (message: string) => void; // 공개 목록 조회 실패 알림
 }
 
 /** 마이홈포털 공공주택 모집공고 수집 */
@@ -31,7 +32,13 @@ export class MyhomeSource implements NoticeSourcePort {
   readonly id = "myhome" as const;
   readonly label = "마이홈포털";
 
+  private listed: string[] | null = null; // 직전 수집에서 빠짐없이 읽은 게시 중 id
+
   constructor(private readonly options: MyhomeSourceOptions) {}
+
+  listedExternalIds(): readonly string[] | null {
+    return this.listed;
+  }
 
   checkAvailability(): SourceAvailability {
     return this.options.serviceKey
@@ -40,6 +47,7 @@ export class MyhomeSource implements NoticeSourcePort {
   }
 
   async fetchNotices(ctx: SourceContext): Promise<NoticeDraft[]> {
+    this.listed = null;
     const key = normalizeServiceKey(this.options.serviceKey ?? "");
     const getText = this.options.getText ?? ((url: string) => httpGetText(url, { signal: ctx.signal }));
     const delay = this.options.delayMs ?? 250;
@@ -91,6 +99,11 @@ export class MyhomeSource implements NoticeSourcePort {
     const begin = shiftYearMonth(today, -12);
     const end = today.replaceAll("-", "").slice(0, 6);
 
+    const warn = (page: number, reason: string) =>
+      this.options.onWarn?.(`[myhome] 공개 목록 ${page}쪽 조회 실패: ${reason}. 사라진 공고를 마감하지 않습니다.`);
+    const listedIds = new Set<string>();
+    let complete = false;
+
     for (let page = 1; page <= PUBLIC_MAX_PAGES; page++) {
       let raw: string;
       try {
@@ -108,20 +121,37 @@ export class MyhomeSource implements NoticeSourcePort {
           srchRcritPblancDeYearMtBegin: begin,
           srchRcritPblancDeYearMtEnd: end,
         });
-      } catch {
+      } catch (error) {
+        warn(page, error instanceof Error ? error.message : String(error));
         break;
       }
       const parsed = parsePublicList(raw);
-      if (!parsed) break;
-      if (parsed.rawCount === 0) break;
+      if (!parsed) {
+        warn(page, "응답 형식 오류");
+        break;
+      }
+      const before = listedIds.size;
+      for (const row of parsed.rows) listedIds.add(row.externalId);
       for (const row of parsed.rows) {
         if (seenIds.has(row.externalId) || !isRecruitmentTitle(row.title)) continue;
         seenIds.add(row.externalId);
         extras.push(await this.publicDraft(row, ctx, getText));
         await sleep(delay);
       }
-      if (parsed.rawCount < 5) break;
+      const reachedTotal = parsed.total !== null && listedIds.size >= parsed.total;
+      if (reachedTotal || parsed.rawCount < 5) {
+        complete = parsed.total === null || reachedTotal;
+        if (!complete) warn(page, `전체 ${parsed.total}건 중 ${listedIds.size}건만 읽음`);
+        break;
+      }
+      if (listedIds.size === before) {
+        warn(page, "같은 목록이 반복됨");
+        break;
+      }
+      if (page === PUBLIC_MAX_PAGES) warn(page, "최대 쪽수 초과");
     }
+    // 빈 목록은 일시 장애일 수 있어 완결로 보지 않는다.
+    if (complete && listedIds.size > 0) this.listed = [...new Set([...seenIds, ...listedIds])];
     return extras;
   }
 
@@ -141,16 +171,17 @@ export class MyhomeSource implements NoticeSourcePort {
       // 상세를 못 읽어도 목록 공고는 남긴다.
     }
     const supplyText = `${row.supplyLabel} ${row.title}`;
-    let supplyType = parseSupplyType(row.supplyLabel);
-    if (supplyType === "other") supplyType = parseSupplyType(row.title);
+    const supplyType = resolveSupplyType(row.supplyLabel, row.title);
     const housing = parseHousingType(supplyText);
-    const sido = parseSido(row.sidoText);
+    const resolved = resolveSidos(row.regionText, row.title);
+    const fallback = resolved.length === 0 ? parseSido(row.sidoText) : null;
+    const sidos = fallback ? [fallback] : resolved;
     return {
       title: row.title,
       organization: row.organization,
       supplyType,
       housingTypes: housing === "other" ? [] : [housing],
-      regions: sido ? [{ sido, sigungu: null }] : [],
+      regions: sidos.map((sido) => ({ sido, sigungu: null })),
       applicationStart: start,
       applicationEnd: end,
       announcementDate: row.postedDate,
@@ -176,14 +207,15 @@ interface PublicMyhomeRow {
   externalId: string; // 마이홈 공고 id
   title: string; // 공고 제목
   organization: string; // 공급 기관
-  sidoText: string; // 시도 원문
+  sidoText: string; // 시도 원문과 제목
+  regionText: string; // 시도 원문
   url: string | null; // 기관 안내 주소
   supplyLabel: string; // 공급 유형 이름
   postedDate: string | null; // 공고일
   raw: Json; // 원본 행
 }
 
-function parsePublicList(raw: string): { rows: PublicMyhomeRow[]; rawCount: number } | null {
+function parsePublicList(raw: string): { rows: PublicMyhomeRow[]; rawCount: number; total: number | null } | null {
   let decoded: unknown;
   try {
     decoded = JSON.parse(raw);
@@ -192,7 +224,8 @@ function parsePublicList(raw: string): { rows: PublicMyhomeRow[]; rawCount: numb
   }
   if (!decoded || typeof decoded !== "object") return null;
   const list = (decoded as { resultList?: unknown }).resultList;
-  if (!Array.isArray(list)) return { rows: [], rawCount: 0 };
+  if (!Array.isArray(list)) return null;
+  const total = toNumber((decoded as { resultCnt?: unknown }).resultCnt);
   const rows: PublicMyhomeRow[] = [];
   for (const item of list) {
     if (!item || typeof item !== "object") continue;
@@ -206,13 +239,14 @@ function parsePublicList(raw: string): { rows: PublicMyhomeRow[]; rawCount: numb
       title,
       organization: String(row.suplyInsttNm ?? "").trim() || "마이홈",
       sidoText: `${row.brtcCodeNm ?? ""} ${title}`,
+      regionText: str(row, "brtcCodeNm", "mhshldBrtcCodeNm", "lfstsAreaBrtcCodeNm") ?? "",
       url: url.startsWith("https://") ? url : `${PUBLIC_DETAIL}?pblancId=${id}`,
       supplyLabel: String(row.suplyTyNm ?? ""),
       postedDate: parseIsoDate(row.rcritPblancDe == null ? null : String(row.rcritPblancDe)),
       raw: row,
     });
   }
-  return { rows, rawCount: list.length };
+  return { rows, rawCount: list.length, total };
 }
 
 function shiftYearMonth(isoDate: string, months: number): string {

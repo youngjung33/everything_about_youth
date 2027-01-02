@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CURATED_CATALOG } from "@/features/jobs/infrastructure/sources/curated/catalog";
+import { createJobPosting, mergeJobPosting } from "@/features/jobs/domain/identity";
+import { CURATED_CATALOG, curatedDrafts } from "@/features/jobs/infrastructure/sources/curated/catalog";
 import { CuratedSource } from "@/features/jobs/infrastructure/sources/curated/curated-source";
 
 describe("CuratedSource", () => {
@@ -38,5 +39,11 @@ describe("CuratedSource", () => {
     expect(drafts).toHaveLength(CURATED_CATALOG.length);
     expect(drafts.every((d) => d.sources[0]?.source === "curated")).toBe(true);
     expect(drafts.every((d) => d.sources[0]?.fetchedAt === fetchedAt)).toBe(true);
+  });
+
+  it("다시 수집하면 curated 유형을 other 로 바꾼 것도 반영한다", () => {
+    const draft = curatedDrafts("2027-01-02T00:00:00Z").find((d) => d.sources[0]?.externalId === "work24-job-list")!;
+    const merged = mergeJobPosting(createJobPosting({ ...draft, hireTypeId: "new_grad" }), createJobPosting(draft));
+    expect(merged.hireTypeId).toBe("other");
   });
 });

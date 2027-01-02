@@ -13,6 +13,7 @@ import 'data/profile_store.dart';
 import 'data/saved_notice_store.dart';
 import 'data/saved_notice_reminder_prefs.dart';
 import 'domain/housing_repository.dart';
+import 'domain/refreshable_catalog.dart';
 import 'domain/repositories/saved_notice_reminder_prefs_store.dart';
 import 'domain/repositories/profile_local_store.dart';
 import 'domain/repositories/saved_notice_local_store.dart';
@@ -70,6 +71,12 @@ class HousingContainer {
   final SaveProfileUseCase saveProfile;
   final PaginatedNoticeListUseCase paginatedNoticeList;
 
+  /// 뒤에서 다시 수집하는 로컬 카탈로그. 서버 모드면 null.
+  RefreshableCatalog? get refreshable {
+    final repo = repository;
+    return repo is RefreshableCatalog ? repo as RefreshableCatalog : null;
+  }
+
   factory HousingContainer.live({
     required ApiClient apiClient,
     required SharedPreferences prefs,
@@ -94,6 +101,8 @@ class HousingContainer {
         saved: savedNoticeLocalStore,
         fetcher: fetcher ?? HttpCatalogFetcher(),
         cache: CatalogCache(prefs, 'eay.local.housing.v1'),
+        savedCache: CatalogCache(prefs, 'eay.local.housing.saved.v1'),
+        serveCacheFirst: true,
       ),
       prefs: prefs,
       cipher: cipher,
@@ -149,7 +158,11 @@ class HousingContainer {
       loadScheduleNotices: LoadScheduleNoticesUseCase(repository),
       loadSimilarNotices: LoadSimilarNoticesUseCase(repository),
       resolveSavedNoticeIds: ResolveSavedNoticeIdsUseCase(repository, savedNoticeLocalStore),
-      loadSavedNoticeSummaries: LoadSavedNoticeSummariesUseCase(repository, getNoticeDetail),
+      loadSavedNoticeSummaries: LoadSavedNoticeSummariesUseCase(
+        repository,
+        getNoticeDetail,
+        keepMissing: repository is RefreshableCatalog,
+      ),
       toggleSavedNotice: ToggleSavedNoticeUseCase(repository, savedNoticeLocalStore),
       loadProfile: LoadProfileUseCase(profileLocalStore),
       saveProfile: SaveProfileUseCase(profileLocalStore),

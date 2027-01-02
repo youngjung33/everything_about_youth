@@ -5,7 +5,7 @@ const today = "2026-10-12";
 const open = {
   applicationStart: "2026-10-01",
   applicationEnd: "2026-10-20",
-  hireTypeId: "public_corp" as const,
+  hireTypeId: "youth" as const,
   regions: [{ sido: "서울" as const, sigungu: null }],
 };
 
@@ -32,7 +32,7 @@ describe("evaluateEligibility", () => {
   });
 
   it("연령 초과 시 ineligible", () => {
-    const r = evaluateEligibility(open, { age: 45 }, today);
+    const r = evaluateEligibility(open, { age: 55 }, today);
     expect(r.verdict).toBe("ineligible");
   });
 

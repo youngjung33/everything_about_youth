@@ -102,6 +102,7 @@ export class SyncNoticesFromSource {
 
   private async runAll(targets: NoticeSourcePort[]): Promise<SourceSyncResult[]> {
     const results: SourceSyncResult[] = [];
+    await this.repairStored();
     for (const source of targets) {
       results.push(await this.syncOne(source));
     }
@@ -112,6 +113,18 @@ export class SyncNoticesFromSource {
       await this.refreshLhStatus(todayInKst(this.clock.now()));
     }
     return results;
+  }
+
+  /** 수집 범위 밖의 공고까지 분류·지역을 고친다. 실패해도 수집은 계속한다. */
+  async repairStored(): Promise<number> {
+    try {
+      const repaired = (await this.repo.repairClassification?.()) ?? 0;
+      if (repaired > 0) this.logger.info(`[housing] 저장된 공고 ${repaired}건의 공급유형·지역을 보정했습니다.`);
+      return repaired;
+    } catch (e) {
+      this.logger.warn(`[housing] 저장된 공고 보정 실패: ${e instanceof Error ? e.message : String(e)}`);
+      return 0;
+    }
   }
 
   /** 새 공고나 날짜가 바뀌는 공고는 저장 전에 공식 원문을 확인해, 틀린 접수 상태가 잠깐이라도 보이지 않게 한다. */
@@ -185,6 +198,7 @@ export class SyncNoticesFromSource {
 
     try {
       const drafts = await source.fetchNotices({ fetchedAt: startedAt });
+      const listed = source.listedExternalIds?.() ?? null;
       const incoming = dedupeBatch(drafts.map(createNotice));
       const existing = await this.repo.findExistingFor(incoming);
       const absorbed = new Set<string>();
@@ -209,6 +223,10 @@ export class SyncNoticesFromSource {
       if ((source.id === "sh" || source.id === "ih" || source.id === "gh") && drafts.length > 0) {
         const keep = drafts.flatMap((draft) => draft.sources.filter((s) => s.source === source.id).map((s) => s.externalId));
         await this.repo.closeUndatedMissing?.(source.id, keep, todayInKst(this.clock.now()));
+      }
+      if (source.id === "myhome" && listed && listed.length > 0) {
+        const closed = (await this.repo.closeUndatedExclusive?.("myhome", listed, todayInKst(this.clock.now()))) ?? 0;
+        if (closed > 0) this.logger.info(`[myhome] 목록에서 사라진 무날짜 공고 ${closed}건을 마감했습니다.`);
       }
       if (source.id === "lh" && drafts.length > 0) {
         const keep = drafts.flatMap((draft) => draft.sources.filter((s) => s.source === "lh").map((s) => s.externalId));

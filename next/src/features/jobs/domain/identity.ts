@@ -69,7 +69,9 @@ export function mergeJobPosting(existing: JobPosting, incoming: JobPosting): Job
     mergeKey: incoming.mergeKey,
     title: incoming.title,
     organization: incoming.organization,
-    hireTypeId: incoming.hireTypeId !== "other" ? incoming.hireTypeId : existing.hireTypeId,
+    // curated 는 직접 고른 유형이므로 other 로 바꾼 것도 반영한다.
+    hireTypeId:
+      incoming.hireTypeId !== "other" || incoming.mergeKey.startsWith("curated:") ? incoming.hireTypeId : existing.hireTypeId,
     tags,
     regions: uniqueRegions([...existing.regions, ...incoming.regions]),
     applicationStart: incoming.applicationStart ?? existing.applicationStart,

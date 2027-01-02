@@ -113,6 +113,116 @@ export function parseRegionFromAddress(address: string | null | undefined): Regi
   return { sido, sigungu };
 }
 
+const MERGED_GJ_JN = /(?:전남\s*[·ㆍ・,/&]?\s*광주|광주\s*[·ㆍ・,/&]?\s*전남)(?:\s*통합\s*(?:특별시|특별|시)?)?(?:\s*지역\s*본부)?/g;
+
+/** 여러 시·도를 묶어 부르는 이름 (LH 지역본부 등) */
+const SIDO_GROUPS: Array<[RegExp, Sido[]]> = [
+  [/대구\s*[·ㆍ・,/&]?\s*경북/, ["대구", "경북"]],
+  [/대전\s*[·ㆍ・,/&]?\s*충남/, ["대전", "충남"]],
+  [/부산\s*[·ㆍ・,/&]?\s*울산/, ["부산", "울산"]],
+];
+
+const GWANGJU_GU = ["광산구", "동구", "서구", "남구", "북구"];
+const JEONNAM_CITIES = ["목포", "여수", "순천", "나주", "광양"];
+const JEONNAM_COUNTIES = ["담양", "곡성", "구례", "고흥", "보성", "화순", "장흥", "강진", "해남", "영암", "무안", "함평", "영광", "장성", "완도", "진도", "신안"];
+/** '광주' 뒤에 붙어 광주 단지를 가리키는 동네 이름 */
+const GWANGJU_AREAS = [
+  "첨단", "하남", "선운", "오치", "우산", "쌍촌", "효천", "수완", "두암", "각화", "도산", "용산", "동림", "운남", "월산", "진월",
+  "봉선", "상무", "금호", "풍암", "신창", "신가", "일곡", "매곡", "용봉", "문흥", "운암", "임동", "학동", "계림", "산수",
+  "지산", "주월", "백운", "화정", "농성", "치평", "마륵", "송정", "월곡", "비아", "신용",
+  "삼각", "본촌", "월출", "장덕", "흑석", "소촌", "송암", "행암", "노대", "월남", "내방", "광천", "유촌", "동천", "방림",
+];
+/** '광주' 없이도 광주 단지로 보는 이름 */
+const GWANGJU_STANDALONE = ["효천", "수완", "선운", "쌍촌", "두암", "각화"];
+/** 광주전남혁신도시·빛가람은 나주시, 남악은 무안군에 있다. */
+const JEONNAM_STANDALONE = ["빛가람", "남악"];
+
+const START = "(?:^|[^가-힣])";
+const GWANGJU_GU_RE = new RegExp(`(?:${START}|광주(?:광역시|시)?\\s*)(${GWANGJU_GU.join("|")})(?!역|매|조|분|입|비|축|성|간)`);
+const GWANGJU_AREA_RE = new RegExp(`${START}광주\\s*(?:${GWANGJU_AREAS.join("|")})`);
+const GWANGJU_STANDALONE_RE = new RegExp(`${START}(?:${GWANGJU_STANDALONE.join("|")})`);
+const JEONNAM_NAMES = [...JEONNAM_CITIES, ...JEONNAM_COUNTIES].join("|");
+const JEONNAM_RE = new RegExp(`(?:${START}|전남|전라남도)\\s*(${JEONNAM_NAMES})(?!로|대로|길)`);
+const JEONNAM_STANDALONE_RE = new RegExp(`${START}(?:${JEONNAM_STANDALONE.join("|")})`);
+
+/** 전남광주통합특별시·광주전남처럼 광주와 전남을 묶은 이름이면 true. */
+export function isMergedGwangjuJeonnam(text: string | null | undefined): boolean {
+  return new RegExp(MERGED_GJ_JN.source).test(text ?? "");
+}
+
+/** 시·군·구 이름 하나가 광주·전남 중 어디인지 찾는다. */
+function gwangjuJeonnamSigungu(token: string): Region | null {
+  if (GWANGJU_GU.includes(token)) return { sido: "광주", sigungu: token };
+  const name = token.slice(0, -1);
+  if (token.endsWith("시") && JEONNAM_CITIES.includes(name)) return { sido: "전남", sigungu: token };
+  if (token.endsWith("군") && JEONNAM_COUNTIES.includes(name)) return { sido: "전남", sigungu: token };
+  return null;
+}
+
+/** 광주·전남 묶음 안에서 문구가 가리키는 시·도만 찾는다. 단서가 없으면 빈 목록. */
+export function detectGwangjuJeonnam(text: string | null | undefined): Sido[] {
+  const raw = (text ?? "").trim();
+  if (!raw) return [];
+  const innovation = /(?:광주\s*[·ㆍ・]?\s*전남|전남\s*[·ㆍ・]?\s*광주)\s*(?:공동)?\s*혁신/.test(raw);
+  const t = raw.replace(MERGED_GJ_JN, " ");
+  const gwangju =
+    GWANGJU_GU_RE.test(t) ||
+    GWANGJU_AREA_RE.test(t) ||
+    GWANGJU_STANDALONE_RE.test(t) ||
+    /광주광역시/.test(t) ||
+    /(?:^|[^가-힣])광주(?:\s*지역|$|[\s,·ㆍ)\]])/.test(t.replace(/광주\s*연구개발특구/g, " "));
+  const jeonnam =
+    innovation ||
+    JEONNAM_RE.test(t) ||
+    JEONNAM_STANDALONE_RE.test(t) ||
+    /(?:^|[^가-힣])(?:전남|전라남도)/.test(t);
+  const out: Sido[] = [];
+  if (gwangju) out.push("광주");
+  if (jeonnam) out.push("전남");
+  return out;
+}
+
+/**
+ * 출처 지역명과 제목·주소 같은 단서로 시·도 목록을 정한다. 단서는 앞선 것이 우선한다.
+ *  - 전남광주 묶음: 단서로 광주 또는 전남으로 좁히고, 둘 다이거나 단서가 없으면 둘 다.
+ *  - 대구경북 등 묶음: 지역명이 묶음이거나, 지역명이 비었거나('전국') '외'가 붙고 제목에 묶음이 있으면 둘 다.
+ *  - 그 밖에는 parseSidos 와 같다.
+ */
+export function resolveSidos(regionText: string | null | undefined, ...hints: Array<string | null | undefined>): Sido[] {
+  const region = (regionText ?? "").trim();
+  const texts = hints.map((hint) => (hint ?? "").trim()).filter(Boolean);
+  const base = parseSidos(region);
+  const unknown = base.length === 0;
+
+  if (isMergedGwangjuJeonnam(region) || (unknown && texts.some(isMergedGwangjuJeonnam))) {
+    for (const text of [region, ...texts]) {
+      const found = detectGwangjuJeonnam(text);
+      if (found.length > 0) return found;
+    }
+    return ["광주", "전남"];
+  }
+  for (const [pattern, group] of SIDO_GROUPS) {
+    if (pattern.test(region)) return [...group];
+    const hinted = texts.some((text) => pattern.test(text));
+    if (!hinted) continue;
+    if (unknown) return [...group];
+    if (/\s외$/.test(region) && group.includes(base[0]!)) return [...group];
+  }
+  return base;
+}
+
+/** 주소에서 시·도/시·군·구를 읽는다. 전남광주통합특별시 주소는 시·군·구로 좁히고, 좁히지 못하면 null. */
+export function resolveRegionFromAddress(address: string | null | undefined): Region | null {
+  const t = (address ?? "").trim();
+  if (!isMergedGwangjuJeonnam(t)) return parseRegionFromAddress(t);
+  const rest = t.replace(MERGED_GJ_JN, "\u0000").split("\u0000")[1] ?? "";
+  const token = rest.trim().split(/[\s,()]+/)[0] ?? "";
+  const exact = gwangjuJeonnamSigungu(token);
+  if (exact) return exact;
+  const found = detectGwangjuJeonnam(rest);
+  return found.length === 1 ? { sido: found[0]!, sigungu: null } : null;
+}
+
 /** 지역 dedupe·정렬용 키. */
 export function regionKey(region: Region): string {
   return `${region.sido}/${region.sigungu ?? ""}`;

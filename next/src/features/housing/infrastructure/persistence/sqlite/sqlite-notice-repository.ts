@@ -1,6 +1,8 @@
 import { and, asc, eq, exists, gte, inArray, isNull, lte, notExists, or, sql, type SQL } from "drizzle-orm";
 import { orderDateRange, type IsoDate } from "@/common/domain/date";
-import { parseSidos, type Sido } from "@/common/domain/region";
+import { resolveSidos, type Sido } from "@/common/domain/region";
+import { classificationChanged, normalizeCatalogClassification } from "@/features/housing/domain/catalog-repair";
+import { repairSwappedPeriod } from "@/features/housing/infrastructure/sources/crawlers/board-text";
 import { isRecord, str } from "@/common/infrastructure/http/mapping";
 import { catalogStatusConds, deadlineOrderBy } from "@/common/infrastructure/persistence/sqlite/catalog-dates";
 import type {
@@ -429,11 +431,73 @@ export class SqliteNoticeRepository implements NoticeRepository {
     return staleIds.length;
   }
 
+  /** 출처가 이 소스뿐인 무날짜 공고 중 목록에서 사라진 건을 어제 날짜로 닫는다. */
+  async closeUndatedExclusive(source: SourceId, keepExternalIds: readonly string[], today: IsoDate): Promise<number> {
+    const keep = new Set(keepExternalIds);
+    const rows = this.db
+      .select({ id: notices.id, start: notices.applicationStart, source: noticeSources.source, externalId: noticeSources.externalId })
+      .from(notices)
+      .innerJoin(noticeSources, eq(noticeSources.noticeId, notices.id))
+      .where(isNull(notices.applicationEnd))
+      .all();
+    const protectedIds = new Set(rows.filter((row) => row.source !== source || keep.has(row.externalId)).map((row) => row.id));
+    const stale = new Map(rows.filter((row) => !protectedIds.has(row.id)).map((row) => [row.id, row.start]));
+    if (stale.size === 0) return 0;
+    const end = shiftDays(today, -1);
+    const nowIso = new Date().toISOString();
+    this.db.transaction((tx) => {
+      for (const [id, start] of stale) {
+        // 시작일이 어제보다 늦으면 뒤집혀 다시 열리므로 시작일을 비운다.
+        tx.update(notices)
+          .set({ applicationStart: start && start > end ? null : start, applicationEnd: end, updatedAt: nowIso })
+          .where(eq(notices.id, id))
+          .run();
+      }
+    });
+    return stale.size;
+  }
+
+  /** 수집 범위 밖의 공고까지 저장된 원본·제목으로 공급유형과 지역을 고친다. */
+  async repairClassification(): Promise<number> {
+    const ids = this.db.select({ id: notices.id }).from(notices).all().map((row) => row.id);
+    const changed = this.hydrate(ids).flatMap((before) => {
+      let after = normalizeCatalogClassification(before);
+      for (const source of before.sources) {
+        const excerpt = (source.raw as { excerpt?: unknown } | null)?.excerpt;
+        const fixed = typeof excerpt === "string" ? repairSwappedPeriod(before.applicationStart, before.applicationEnd, excerpt) : null;
+        if (fixed) after = { ...after, applicationStart: fixed.start, applicationEnd: fixed.end };
+      }
+      return after !== before && classificationChanged(before, after) ? [after] : [];
+    });
+    if (changed.length === 0) return 0;
+    const nowIso = new Date().toISOString();
+    this.db.transaction((tx) => {
+      for (const n of changed) {
+        tx.update(notices).set({ supplyType: n.supplyType, eligibilityText: n.eligibilityText, applicationStart: n.applicationStart, applicationEnd: n.applicationEnd, updatedAt: nowIso }).where(eq(notices.id, n.id)).run();
+        tx.delete(noticeRegions).where(eq(noticeRegions.noticeId, n.id)).run();
+        const regionRows = new Map<string, { noticeId: string; sido: string; sigungu: string }>();
+        for (const r of [...n.regions, ...n.complexes.flatMap((c) => (c.region ? [c.region] : []))]) {
+          const row = { noticeId: n.id, sido: r.sido, sigungu: r.sigungu ?? "" };
+          regionRows.set(`${row.sido}/${row.sigungu}`, row);
+        }
+        if (regionRows.size > 0) tx.insert(noticeRegions).values([...regionRows.values()]).run();
+        n.complexes.forEach((c, position) => {
+          tx.update(complexes)
+            .set({ sido: c.region?.sido ?? null, sigungu: c.region?.sigungu ?? null })
+            .where(and(eq(complexes.noticeId, n.id), eq(complexes.position, position)))
+            .run();
+        });
+      }
+    });
+    return changed.length;
+  }
+
   /** 지역이 비어 있는 LH 공고에 저장된 CNP_CD_NM 을 표준 시·도로 채운다. */
   async backfillLhRegions(): Promise<number> {
     const rows = this.db
       .select({
         id: notices.id,
+        title: notices.title,
         rawPayload: noticeSources.rawPayload,
       })
       .from(notices)
@@ -449,7 +513,7 @@ export class SqliteNoticeRepository implements NoticeRepository {
     for (const row of rows) {
       const raw = row.rawPayload ? safeParse(row.rawPayload) : null;
       if (!isRecord(raw)) continue;
-      const sidos = parseSidos(str(raw, "CNP_CD_NM"));
+      const sidos = resolveSidos(str(raw, "CNP_CD_NM"), row.title);
       if (sidos.length === 0) continue;
       filled.set(
         row.id,

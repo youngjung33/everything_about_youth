@@ -2,7 +2,7 @@ import * as cheerio from "cheerio";
 import { parseIsoDate, type IsoDate } from "@/common/domain/date";
 import { parseHousingType, parseSupplyType, SUPPLY_TYPE_LABELS, type HousingType, type SupplyType } from "@/features/housing/domain/enums";
 import type { Complex, NoticeDraft } from "@/features/housing/domain/notice";
-import { parseSido, type Region } from "@/common/domain/region";
+import { resolveSidos, type Region } from "@/common/domain/region";
 import { sleep } from "@/common/infrastructure/http/http";
 import type { ApplyhomeKind } from "./applyhome-mapper";
 
@@ -148,7 +148,8 @@ export function parseApplyhomeListHtml(html: string, list: ApplyhomeListKind): A
 /** 공식 목록 행을 공고 초안으로 바꾼다. 접수기간이 없으면 null. */
 export function mapApplyhomeHtmlRow(row: ApplyhomeHtmlRow, ctx: { fetchedAt: string }): NoticeDraft | null {
   if (!row.applicationStart || !row.applicationEnd) return null;
-  const sido = parseSido(row.sidoText);
+  const sidos = resolveSidos(row.sidoText, row.title);
+  const sido = sidos.length === 1 ? sidos[0]! : null;
   const region: Region | null = sido ? { sido, sigungu: null } : null;
   const housingType = housingOf(row);
   const supplyType = supplyOf(row);
@@ -164,7 +165,7 @@ export function mapApplyhomeHtmlRow(row: ApplyhomeHtmlRow, ctx: { fetchedAt: str
   const eligibility = [
     row.category ? `주택 구분: ${row.category}` : null,
     `공급유형: ${SUPPLY_TYPE_LABELS[supplyType]}`,
-    sido ? `청약 지역: ${sido}` : null,
+    sidos.length > 0 ? `청약 지역: ${sidos.join("·")}` : null,
     `접수: ${row.applicationStart} ~ ${row.applicationEnd}`,
     `「${row.title}」 — 자격·순위·서류는 청약홈 공고문에서 확인하세요.`,
   ]
@@ -175,7 +176,7 @@ export function mapApplyhomeHtmlRow(row: ApplyhomeHtmlRow, ctx: { fetchedAt: str
     organization: row.organization,
     supplyType,
     housingTypes: housingType === "other" ? [] : [housingType],
-    regions: region ? [region] : [],
+    regions: sidos.map((s) => ({ sido: s, sigungu: null })),
     applicationStart: row.applicationStart,
     applicationEnd: row.applicationEnd,
     announcementDate: row.announcementDate,

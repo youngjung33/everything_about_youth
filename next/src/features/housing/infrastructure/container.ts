@@ -68,7 +68,7 @@ export function createHousingContainer(common: CommonContainer, overrides: Housi
 
   const allSources: NoticeSourcePort[] = [
     new LhSource({ serviceKey, onWarn }),
-    new MyhomeSource({ serviceKey }),
+    new MyhomeSource({ serviceKey, onWarn }),
     new ApplyhomeSource({ serviceKey, getHtml: fetchText, onWarn }),
     new BoardCrawlerSource(shStrategy, { fetchText, fetchBytes: fetchText.bytes, onWarn }),
     new BoardCrawlerSource(ihStrategy, { fetchText, fetchBytes: fetchText.bytes, onWarn }),
@@ -125,6 +125,9 @@ type GlobalWithContainer = typeof globalThis & { [globalKey]?: HousingContainer 
 /** Next.js 개발 모드의 HMR 에서도 하나만 유지한다. */
 export function getHousingContainer(): HousingContainer {
   const g = globalThis as GlobalWithContainer;
-  if (!g[globalKey]) g[globalKey] = createHousingContainer(getCommonContainer());
+  if (!g[globalKey]) {
+    g[globalKey] = createHousingContainer(getCommonContainer());
+    void g[globalKey].syncNotices.repairStored();
+  }
   return g[globalKey]!;
 }

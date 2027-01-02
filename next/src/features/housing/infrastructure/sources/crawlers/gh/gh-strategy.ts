@@ -1,6 +1,6 @@
 import * as cheerio from "cheerio";
 import { parseIsoDate } from "@/common/domain/date";
-import type { SupplyType } from "@/features/housing/domain/enums";
+import { isYouthOnlyTitle, type SupplyType } from "@/features/housing/domain/enums";
 import type { BoardDetail, BoardRow, BoardStrategy } from "../board-crawler";
 import { parseGhAttachments } from "../board-attachments";
 import { htmlToPlain } from "../board-text";
@@ -109,7 +109,7 @@ export const ghStrategy: BoardStrategy = {
 
   resolveSupplyType(title: string): SupplyType | null {
     if (/경기\s*행복주택/.test(title)) return "happy_housing";
-    if (/매입임대|장기전세/.test(title) && /청년/.test(title)) return "youth_purchase_rental";
+    if (/매입임대|장기전세/.test(title) && isYouthOnlyTitle(title)) return "youth_purchase_rental";
     if (/장기전세/.test(title)) return "long_term_jeonse";
     return null;
   },

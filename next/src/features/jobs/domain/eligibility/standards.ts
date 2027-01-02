@@ -16,6 +16,11 @@ export const YOUTH_MAX_AGE = 39;
 /** 청년 최소 나이 */
 export const YOUTH_MIN_AGE = 19;
 
+/** 청년고용촉진 특별법상 청년 최소 나이 */
+export const JOB_YOUTH_MIN_AGE = 15;
+/** 청년고용촉진 특별법상 공공기관 청년 최대 나이 */
+export const JOB_YOUTH_MAX_AGE = 34;
+
 /** 가구원수를 표 범위(1~8)로 맞춘다. */
 export function clampHouseholdSize(size: number): number {
   return Math.min(MAX_HOUSEHOLD_SIZE, Math.max(1, Math.floor(size)));

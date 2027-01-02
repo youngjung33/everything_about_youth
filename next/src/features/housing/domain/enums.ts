@@ -88,13 +88,40 @@ export const SOURCE_LABELS: Record<SourceId, string> = {
 
 const normalizeText = (v: string) => v.replace(/\s+/g, "");
 
+/** 제목에 함께 있으면 청년 전용 공급으로 보지 않는 대상 계층 */
+const OTHER_TARGET_GROUPS = /신혼|고령|다자녀|일반/;
+
+/** 청년만 대상으로 하는 문구이면 true. ('기숙사형 청년주택', '청년형' 포함) */
+export function isYouthOnlyTitle(text: string | null | undefined): boolean {
+  const t = normalizeText(text ?? "");
+  return t.includes("청년") && !OTHER_TARGET_GROUPS.test(t);
+}
+
+/**
+ * 분류명으로 정한 공급유형을 제목으로 보정한다. (Flutter 와 같은 규칙)
+ * 매입임대·기타이고 제목이 청년 전용이면 청년매입임대, 다른 계층이 섞인 청년매입임대는 매입임대로 둔다.
+ */
+export function refineSupplyType(type: SupplyType, title: string | null | undefined): SupplyType {
+  const t = normalizeText(title ?? "");
+  if (type === "youth_purchase_rental") return t.includes("청년") && OTHER_TARGET_GROUPS.test(t) ? "purchase_rental" : type;
+  if ((type === "purchase_rental" || type === "other") && isYouthOnlyTitle(t)) return "youth_purchase_rental";
+  return type;
+}
+
+/** 출처 분류명을 먼저 보고, 모르면 제목으로 정한 뒤 청년 규칙으로 보정한다. */
+export function resolveSupplyType(category: string | null | undefined, title: string | null | undefined): SupplyType {
+  const fromCategory = parseSupplyType(category);
+  return refineSupplyType(fromCategory === "other" ? parseSupplyType(title) : fromCategory, title);
+}
+
 /** 공급유형 텍스트 → SupplyType */
 export function parseSupplyType(text: string | null | undefined): SupplyType {
   const t = normalizeText(text ?? "");
   if (!t) return "other";
-  if (t.includes("신혼희망타운")) return "newlywed_hope_town";
+  // 신혼희망타운 안의 행복주택은 행복주택으로 본다.
   if (t.includes("행복주택")) return "happy_housing";
-  if (t.includes("청년") && t.includes("매입")) return "youth_purchase_rental";
+  if (t.includes("신혼희망타운")) return "newlywed_hope_town";
+  if (t.includes("매입") && isYouthOnlyTitle(t)) return "youth_purchase_rental";
   if (t.includes("통합공공임대")) return "integrated_public_rental";
   if (t.includes("장기전세")) return "long_term_jeonse";
   if (t.includes("매입임대") || t.includes("다가구매입")) return "purchase_rental";

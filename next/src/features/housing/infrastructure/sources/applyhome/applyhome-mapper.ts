@@ -1,7 +1,7 @@
 import { orderDateRange, parseIsoDate, type IsoDate } from "@/common/domain/date";
 import { parseHousingType, parseSupplyType, SUPPLY_TYPE_LABELS, type HousingType, type SupplyType } from "@/features/housing/domain/enums";
 import type { Complex, NoticeDraft, UnitType } from "@/features/housing/domain/notice";
-import { parseRegionFromAddress, parseSido, type Region } from "@/common/domain/region";
+import { resolveRegionFromAddress, resolveSidos, type Region } from "@/common/domain/region";
 import { manwonToWon, num, str, toNumber, type Json } from "@/common/infrastructure/http/mapping";
 
 /** 청약홈 API 주택군 구분 */
@@ -58,7 +58,8 @@ function resolveSupplyType(kind: ApplyhomeKind, item: Json, title: string): Supp
   if (/신혼희망타운/.test(all)) return "newlywed_hope_town";
   if (kind === "pblPvtRent") return "public_support_rental";
   if (/공공지원/.test(all)) return "public_support_rental";
-  if (kind === "urbty" && /민간임대/.test(secd + dtl)) return "private_rental";
+  // HOUSE_SECD_NM 은 "도시형/오피스텔/생활숙박시설/민간임대" 묶음 이름이라 세부 구분을 본다.
+  if (kind === "urbty" && /민간임대/.test(dtl || (secd.includes("/") ? "" : secd))) return "private_rental";
   if (/임대/.test(rent)) return "private_rental";
   const parsed = parseSupplyType(`${dtl}`);
   if (/국민/.test(dtl)) return "public_sale";
@@ -97,8 +98,10 @@ export function mapApplyhomeDetail(item: Json, kind: ApplyhomeKind, ctx: Applyho
   const pblancNo = str(item, "PBLANC_NO") ?? "";
 
   const address = str(item, "HSSPLY_ADRES");
-  const addrRegion = parseRegionFromAddress(address);
-  const sido = parseSido(str(item, "SUBSCRPT_AREA_CODE_NM")) ?? addrRegion?.sido ?? null;
+  const addrRegion = resolveRegionFromAddress(address);
+  const areaName = str(item, "SUBSCRPT_AREA_CODE_NM");
+  const sidos = resolveSidos(areaName, address, title);
+  const sido = (sidos.length === 1 ? sidos[0] : null) ?? addrRegion?.sido ?? null;
   const region: Region | null = sido ? { sido, sigungu: addrRegion?.sido === sido ? addrRegion.sigungu : null } : null;
 
   const typeText = `${str(item, "HOUSE_SECD_NM") ?? ""} ${str(item, "HOUSE_DTL_SECD_NM") ?? ""}`;
@@ -118,7 +121,7 @@ export function mapApplyhomeDetail(item: Json, kind: ApplyhomeKind, ctx: Applyho
     organization: str(item, "BSNS_MBY_NM", "CNSTRCT_ENTRPS_NM") ?? "사업주체 미상",
     supplyType,
     housingTypes: housingType === "other" ? [] : [housingType],
-    regions: region ? [region] : [],
+    regions: region ? [region] : sidos.map((s) => ({ sido: s, sigungu: null })),
     applicationStart: start,
     applicationEnd: end,
     announcementDate: parseIsoDate(str(item, "RCRIT_PBLANC_DE")),

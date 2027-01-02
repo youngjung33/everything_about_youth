@@ -1,7 +1,7 @@
 import { parseIsoDate } from "@/common/domain/date";
-import { parseHousingType, parseSupplyType, type HousingType } from "@/features/housing/domain/enums";
+import { parseHousingType, resolveSupplyType, type HousingType } from "@/features/housing/domain/enums";
 import type { Complex, NoticeDraft, UnitType } from "@/features/housing/domain/notice";
-import { parseRegionFromAddress, parseSido, type Region } from "@/common/domain/region";
+import { resolveRegionFromAddress, resolveSidos, type Region } from "@/common/domain/region";
 import { num, str, type Json } from "@/common/infrastructure/http/mapping";
 
 /** 매핑 시 공통 메타 */
@@ -35,8 +35,7 @@ export function mapMyhomeItems(items: Json[], ctx: MyhomeMapContext): NoticeDraf
 
     const supplyText = str(head, "suplyTyNm") ?? "";
     const houseText = str(head, "houseTyNm") ?? "";
-    let supplyType = parseSupplyType(supplyText);
-    if (supplyType === "other") supplyType = parseSupplyType(title);
+    const supplyType = resolveSupplyType(supplyText, title);
 
     const complexes: Complex[] = [];
     const regions: Region[] = [];
@@ -44,11 +43,14 @@ export function mapMyhomeItems(items: Json[], ctx: MyhomeMapContext): NoticeDraf
 
     for (const row of rows) {
       const address = str(row, "fullAdres", "rnAdres", "adres", "hsmpAdres");
-      const sido = parseSido(str(row, "brtcNm"));
       const sigungu = str(row, "signguNm");
-      const fromAddr = parseRegionFromAddress(address);
+      const name = str(row, "hsmpNm");
+      const fromAddr = resolveRegionFromAddress(address);
+      const sidos = resolveSidos(str(row, "brtcNm"), sigungu, address, name, title);
+      const sido = sidos.length === 1 ? sidos[0]! : null;
       const region: Region | null = sido ? { sido, sigungu: sigungu ?? fromAddr?.sigungu ?? null } : fromAddr;
       if (region) regions.push(region);
+      else regions.push(...sidos.map((s) => ({ sido: s, sigungu: null })));
 
       const ht = parseHousingType(str(row, "houseTyNm") ?? houseText);
       const housingType: HousingType = ht;
@@ -64,7 +66,6 @@ export function mapMyhomeItems(items: Json[], ctx: MyhomeMapContext): NoticeDraf
       };
       const hasUnit = unit.exclusiveAreaM2 !== null || unit.deposit !== null || unit.monthlyRent !== null;
 
-      const name = str(row, "hsmpNm");
       const existing = complexes.find((c) => c.name === name && c.address === address);
       if (existing) {
         if (hasUnit) existing.units.push(unit);

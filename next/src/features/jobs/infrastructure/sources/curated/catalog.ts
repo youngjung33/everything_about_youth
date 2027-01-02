@@ -31,7 +31,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     hireTypeId: "public_official",
     tags: ["공무원", "9급"],
     summary:
-      "국가직 공무원 시험 일정, 공고, 응시자격·가산점 안내입니다. 연령 상한·학력·필기·면접 일정은 직급·시험 종류마다 다르므로 해당 연도 공고를 기준으로 확인하세요.",
+      "국가직 공무원 시험 일정, 공고, 응시자격·가산점 안내입니다. 일반직 공채는 18세 이상이면 응시할 수 있고 연령 상한은 없습니다. 응시자격과 필기·면접 일정은 직급·시험 종류마다 다르므로 해당 연도 공고를 기준으로 확인하세요.",
     url: "https://gongmuwon.gosi.kr/intro.do",
   },
   {
@@ -48,7 +48,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     slug: "work24-job-list",
     title: "고용24 채용정보(워크넷)",
     organization: "한국고용정보원",
-    hireTypeId: "new_grad",
+    hireTypeId: "other",
     tags: ["신입", "채용"],
     summary:
       "민간·공공 채용공고 검색과 지역·직종 필터를 제공합니다. 청년·신입은 채용형태·경력 요건 필드로 거를 수 있으나, 지원 자격은 공고 본문으로 반드시 검증하세요.",
@@ -82,7 +82,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     tags: ["인턴", "청년"],
     summary:
       "청년인턴·도제·현장실습·취업 연계 프로그램을 한곳에서 찾기 위한 안내 허브입니다. 기간·지원금·선발 인원은 운영 기관·연도별 공고가 다릅니다.",
-    url: "https://www.youthcenter.go.kr",
+    url: "https://yw.work24.go.kr/main.do",
   },
   {
     slug: "local-youth-employ",
@@ -92,7 +92,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     tags: ["지자체", "청년"],
     summary:
       "시·도·군·구에서 운영하는 청년·신입 채용·일경험·공공근로 사업 안내입니다. 거주지·연령·학력 요건과 지원 방법은 관할 지자체 채용·청년정책 페이지에서 확인하세요.",
-    url: "https://www.youthcenter.go.kr",
+    url: "https://www.youthcenter.go.kr/youthPolicy/ythPlcyTotalSearch?query=%EC%9D%BC%EC%9E%90%EB%A6%AC",
   },
 ];
 

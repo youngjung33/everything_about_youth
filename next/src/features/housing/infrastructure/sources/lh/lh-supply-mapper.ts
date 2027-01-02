@@ -1,4 +1,5 @@
-import { parseRegionFromAddress, type Region } from "@/common/domain/region";
+import { resolveRegionFromAddress, type Region } from "@/common/domain/region";
+import { normalizeCatalogClassification } from "@/features/housing/domain/catalog-repair";
 import { isRecord, str, type Json } from "@/common/infrastructure/http/mapping";
 import type { Complex, NoticeDraft, UnitType } from "@/features/housing/domain/notice";
 
@@ -120,7 +121,7 @@ export function mapLhSupply(body: unknown, defaults: { region: Region | null; ho
       complex = {
         name: r.complexName,
         address: r.address,
-        region: parseRegionFromAddress(r.address) ?? defaults.region,
+        region: resolveRegionFromAddress(r.address) ?? defaults.region,
         housingType: defaults.housingType,
         households: null,
         units: [],
@@ -158,11 +159,11 @@ export function applyLhSupply(draft: NoticeDraft, supply: LhSupply): NoticeDraft
   const coveredSido = new Set(specific.map((r) => r.sido));
   const regions = [...specific, ...draft.regions.filter((r) => r.sigungu || !coveredSido.has(r.sido))];
 
-  return {
+  return normalizeCatalogClassification({
     ...draft,
     regions,
     complexes: supply.complexes,
     totalHouseholds: supply.totalHouseholds ?? draft.totalHouseholds,
-  };
+  });
 }
 

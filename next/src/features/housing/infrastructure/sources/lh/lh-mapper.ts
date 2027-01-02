@@ -1,7 +1,7 @@
 import { parseIsoDate, type IsoDate } from "@/common/domain/date";
-import { parseHousingType, parseSupplyType, type HousingType } from "@/features/housing/domain/enums";
+import { parseHousingType, parseSupplyType, refineSupplyType, type HousingType } from "@/features/housing/domain/enums";
 import type { NoticeDraft } from "@/features/housing/domain/notice";
-import { parseSidos } from "@/common/domain/region";
+import { resolveSidos } from "@/common/domain/region";
 import { str, type Json } from "@/common/infrastructure/http/mapping";
 
 /** LH 응답을 공고로 바꿀 때 쓰는 값. */
@@ -13,7 +13,11 @@ export interface LhMapContext {
 
 const LH_APPLY_URL = "https://apply.lh.or.kr";
 
-const NON_HOUSING_TYPES = /어린이집|상가|토지|점포|주차/;
+const NON_HOUSING_TYPES = /어린이집|상가|토지(?!임대부)|점포|주차/;
+/** 주택이 아닌 상위 공고유형코드: 01 토지, 22 상가 */
+const NON_HOUSING_CODES = new Set(["01", "22"]);
+/** 공공분양으로 보는 상위 공고유형코드: 54 이익공유형, 55 지분적립형 */
+const SHARED_SALE_CODES = new Set(["54", "55"]);
 
 function buildLhEligibilityExcerpt(input: {
   item: Json; // LH 상세 응답 한 건
@@ -67,16 +71,19 @@ export function mapLhItem(item: Json, ctx: LhMapContext): NoticeDraft | null {
   const typeName = str(item, "AIS_TP_CD_NM") ?? "";
   const upperName = str(item, "UPP_AIS_TP_NM") ?? "";
   // 주택이 아닌 공고(어린이집·상가·토지 등)는 제외
-  if (NON_HOUSING_TYPES.test(`${typeName} ${upperName}`)) return null;
+  const upperCode = str(item, "UPP_AIS_TP_CD") ?? "";
+  if (NON_HOUSING_CODES.has(upperCode) || NON_HOUSING_TYPES.test(`${typeName} ${upperName}`)) return null;
   let supplyType = parseSupplyType(typeName);
   if (supplyType === "other") supplyType = parseSupplyType(`${typeName} ${title}`);
   // LH 의 '분양주택'은 공공분양이다 (parseSupplyType 은 일반 '분양'을 민간분양으로 해석)
   if (supplyType === "private_sale" && /분양/.test(upperName + typeName)) supplyType = "public_sale";
+  if (SHARED_SALE_CODES.has(upperCode) || /이익공유|지분적립/.test(upperName + typeName)) supplyType = "public_sale";
+  supplyType = refineSupplyType(supplyType, title);
 
   const housing = parseHousingType(`${typeName} ${title}`);
   const housingTypes: HousingType[] = housing === "other" ? [] : [housing];
 
-  const sidos = parseSidos(str(item, "CNP_CD_NM"));
+  const sidos = resolveSidos(str(item, "CNP_CD_NM"), title);
   const end = parseIsoDate(str(item, "CLSG_DT"));
 
   // 상태가 이미 마감/당첨자발표이면 공식 마감일을 유지한 채 마감으로 표시한다.

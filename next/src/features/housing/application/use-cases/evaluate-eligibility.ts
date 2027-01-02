@@ -9,7 +9,7 @@ export class EvaluateEligibility {
   constructor(private readonly clock: Clock) {}
 
   execute(
-    notice: Pick<Notice, "supplyType" | "applicationStart" | "applicationEnd" | "receptionClosed">,
+    notice: Pick<Notice, "supplyType" | "applicationStart" | "applicationEnd" | "receptionClosed"> & Partial<Pick<Notice, "announcementDate">>,
     profile: ApplicantProfile,
   ): EligibilityResult {
     return evaluateEligibility(notice, profile, todayInKst(this.clock.now()));

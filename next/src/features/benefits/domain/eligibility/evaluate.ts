@@ -1,7 +1,7 @@
 import type { IsoDate } from "@/common/domain/date";
 import { getProgramStatus, type BenefitProgram } from "../program";
 import { isProfileEmpty, type ApplicantProfile } from "./applicant";
-import { CATEGORY_RULES, YOUTH_MAX_AGE, YOUTH_MIN_AGE } from "./rules";
+import { CATEGORY_RULES, YOUTH_MAX_AGE, YOUTH_MIN_AGE, curatedRuleFor } from "./rules";
 import { STANDARDS_YEAR, formatWon, incomeLimitWon } from "./standards";
 import type { CategoryId } from "../enums";
 
@@ -60,11 +60,12 @@ function checkIncome(percent: number, profile: ApplicantProfile): Outcome {
  */
 /** 지원자 조건으로 자격을 판정한다. */
 export function evaluateEligibility(
-  program: Pick<BenefitProgram, "categoryId" | "applicationStart" | "applicationEnd" | "regions">,
+  program: Pick<BenefitProgram, "categoryId" | "applicationStart" | "applicationEnd" | "regions"> &
+    Partial<Pick<BenefitProgram, "sources">>,
   profile: ApplicantProfile,
   today: IsoDate,
 ): EligibilityResult {
-  const rule = CATEGORY_RULES[program.categoryId];
+  const rule = curatedRuleFor(program) ?? CATEGORY_RULES[program.categoryId];
   const notes = rule.alwaysCheck ? [rule.alwaysCheck] : [];
   notes.push(BENEFITS_UNJUDGED_NOTE);
   if (rule.incomePercent) {
@@ -100,9 +101,16 @@ export function evaluateEligibility(
       (rule.minAge !== undefined && profile.age < rule.minAge) ||
       (rule.maxAge !== undefined && profile.age > rule.maxAge)
     ) {
-      fails.push(`연령 기준 미충족 (대상: ${range})`);
+      if (rule.softMaxAge !== undefined && rule.maxAge !== undefined && profile.age > rule.maxAge && profile.age <= rule.softMaxAge) {
+        unknowns.push(`연령 예외 확인 필요 (대상: ${range}, ${rule.softAgeReason ?? "예외 기준 있음"})`);
+      } else {
+        fails.push(`연령 기준 미충족 (대상: ${range})`);
+      }
     }
   }
+
+  if (rule.requiresHomeless && profile.isHomeless === false) fails.push("무주택 요건을 충족하지 않습니다");
+  if (rule.requiresHomeless && profile.isHomeless === undefined) unknowns.push("무주택 여부 입력 필요");
 
   if (rule.requiresResidenceMatch && program.regions.length > 0) {
     if (profile.residenceSido === undefined) {
@@ -117,6 +125,8 @@ export function evaluateEligibility(
     fails.push(...income.fails);
     unknowns.push(...income.unknowns);
   }
+
+  if (rule.needsReview) unknowns.push(rule.needsReview);
 
   if (fails.length > 0) return { verdict: "ineligible", reasons: fails, notes };
   if (unknowns.length > 0) return { verdict: "check", reasons: unknowns, notes };

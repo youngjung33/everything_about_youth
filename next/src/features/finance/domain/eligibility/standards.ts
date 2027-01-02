@@ -16,6 +16,17 @@ export const YOUTH_MAX_AGE = 39;
 /** 청년 최소 나이 */
 export const YOUTH_MIN_AGE = 19;
 
+/** 버팀목 전세자금 부부합산 연소득 상한(원). 주택도시기금 안내 기준. */
+export const BUTIMOK_INCOME_WON = 50_000_000;
+/** 버팀목 2자녀 이상 등 예외 연소득 상한(원). */
+export const BUTIMOK_EXCEPTION_INCOME_WON = 60_000_000;
+/** 버팀목 신혼가구 연소득 상한(원). */
+export const BUTIMOK_NEWLYWED_INCOME_WON = 75_000_000;
+/** 청년 주택드림 청약통장 연소득 상한(원). 2026-11-30 상품 기준. */
+export const YOUTH_DREAM_INCOME_WON = 70_000_000;
+/** 주택마련저축 소득공제 총급여 상한(원). */
+export const SAVINGS_DEDUCTION_INCOME_WON = 70_000_000;
+
 /** 가구원수를 표 범위(1~8)로 맞춘다. */
 export function clampHouseholdSize(size: number): number {
   return Math.min(MAX_HOUSEHOLD_SIZE, Math.max(1, Math.floor(size)));

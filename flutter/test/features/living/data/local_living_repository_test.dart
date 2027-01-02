@@ -1,3 +1,4 @@
+import 'package:everything_about_youth/features/living/data/local/living_local_catalog.dart';
 import 'package:everything_about_youth/features/living/data/local/local_living_repository.dart';
 import 'package:everything_about_youth/features/living/domain/applicant_profile.dart';
 import 'package:everything_about_youth/features/living/domain/failures.dart';
@@ -24,6 +25,16 @@ void main() {
     expect(page.items.any((item) => item.url?.contains('PTR00005033') ?? false), isFalse);
     final moveIn = page.items.firstWhere((item) => item.id == 'local_living_move-in-report');
     expect(moveIn.url, contains('CappBizCD=13100000016'));
+  });
+
+  test('잘못된 절차 안내가 남으면 실패한다', () {
+    final text = [
+      for (final e in livingLocalCatalog) ...[e.title, e.summary, for (final s in e.steps) '${s.title} ${s.summary}'],
+    ].join(' ');
+    for (final wrong in ['임대인과 협의', '전출 후 14일', '등기·택배 별도', '임대인 동의(필요 시)']) {
+      expect(text, isNot(contains(wrong)));
+    }
+    expect(text, contains('별도의 전출신고가 없습니다'));
   });
 
   test('없는 안내는 실패한다', () async {

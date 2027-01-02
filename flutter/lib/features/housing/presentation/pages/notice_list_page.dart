@@ -157,7 +157,7 @@ class _Results extends ConsumerWidget {
       error: (error, _) => ErrorView(message: errorMessage(error), onRetry: () => ref.invalidate(noticeListProvider)),
       data: (list) {
         return RefreshIndicator(
-          onRefresh: () => ref.refresh(noticeListProvider.future),
+          onRefresh: () => ref.read(noticeListProvider.notifier).reload(),
           child: ListView.builder(
             controller: scroll,
             physics: const AlwaysScrollableScrollPhysics(),

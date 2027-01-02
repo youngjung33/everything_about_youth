@@ -11,6 +11,7 @@ import { SearchPrograms } from "../application/use-cases/search-programs";
 import { SyncProgramsFromSource } from "../application/use-cases/sync-programs-from-source";
 import { loadBenefitsConfig, type BenefitsConfig } from "./config";
 import { createBenefitsRepositories } from "./create-repositories";
+import { CuratedSource } from "./sources/curated/curated-source";
 import { OntongSource } from "./sources/ontong/ontong-source";
 
 /** 청년 혜택 섹션 의존성 묶음 */
@@ -42,9 +43,15 @@ export function createBenefitsContainer(common: CommonContainer, overrides: Bene
 
   const { programs, savedPrograms, syncRuns } = createBenefitsRepositories(common.persistence);
 
-  const allSources: ProgramSourcePort[] = [new OntongSource({ apiKey: config.ontongApiKey, logger })];
+  const ontong = new OntongSource({ apiKey: config.ontongApiKey, logger });
+  const ontongAvailable = ontong.checkAvailability().available;
+  const allSources: ProgramSourcePort[] = [ontong, new CuratedSource({ ontongAvailable })];
+  // 키 없이 ontong 만 켜 둔 설정에서도 대체 목록이 채워지게 한다.
+  const fallback = !ontongAvailable && config.enabledSources.includes("ontong");
   const active =
-    config.enabledSources.length > 0 ? allSources.filter((s) => config.enabledSources.includes(s.id)) : allSources;
+    config.enabledSources.length > 0
+      ? allSources.filter((s) => config.enabledSources.includes(s.id) || (fallback && s.id === "curated"))
+      : allSources;
 
   return {
     config,

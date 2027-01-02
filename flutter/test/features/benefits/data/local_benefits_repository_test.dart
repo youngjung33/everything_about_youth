@@ -29,13 +29,32 @@ void main() {
       filters: BenefitFilters.initial.copyWith(categoryIds: {'housing'}),
       profile: ApplicantProfile.empty,
     );
+    expect(page.items.map((e) => e.id), ['local_benefits_youth-rent-support']);
+  });
+
+  test('범위를 넘은 페이지는 비어 있다', () async {
+    final repo = LocalBenefitsRepository(saved: _MemorySaved());
+    final page = await repo.searchPrograms(filters: BenefitFilters.initial, profile: ApplicantProfile.empty, page: 9);
     expect(page.items, isEmpty);
   });
 
-  test('온통청년은 네트워크 없이 기관 주소만 보여 준다', () async {
+  test('연령 상한을 넘은 대표 정책은 신청 불가다', () async {
+    final repo = LocalBenefitsRepository(saved: _MemorySaved());
+    final detail = await repo.getProgram('local_benefits_youth-tomorrow-savings', profile: const ApplicantProfile(age: 45));
+    expect(detail.summary.eligibility?.verdict.name, 'ineligible');
+  });
+
+  test('온통청년은 네트워크 없이 대표 정책과 기관 주소를 보여 준다', () async {
     final repo = LocalBenefitsRepository(saved: _MemorySaved());
     final page = await repo.searchPrograms(filters: BenefitFilters.initial, profile: ApplicantProfile.empty);
-    expect(page.items, hasLength(1));
-    expect(page.items.single.url, 'https://www.youthcenter.go.kr');
+    expect(page.items, hasLength(4));
+    expect(page.items.last.url, 'https://www.youthcenter.go.kr');
+  });
+
+  test('대표 정책을 저장하면 관심 목록에 남는다', () async {
+    final repo = LocalBenefitsRepository(saved: _MemorySaved());
+    await repo.saveProgram('local_benefits_youth-rent-support');
+    final saved = await repo.fetchSaved(profile: ApplicantProfile.empty);
+    expect(saved.items.single.title, '청년월세 지원');
   });
 }

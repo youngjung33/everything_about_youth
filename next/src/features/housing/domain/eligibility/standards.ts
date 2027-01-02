@@ -23,6 +23,17 @@ export const MEDIAN_INCOME_100: readonly number[] = [
   2_564_238, 4_199_292, 5_359_036, 6_494_738, 7_556_719, 8_555_952, 9_515_150, 10_474_348,
 ];
 
+/** 2027년 기준 중위소득 100% (원). 1인 ~ 8인. 보건복지부고시 제2026-157호, 8인은 7인 + (7인 − 6인). */
+export const MEDIAN_INCOME_100_2027: readonly number[] = [
+  2_736_042, 4_480_645, 5_718_091, 6_929_885, 8_063_019, 9_129_201, 10_152_665, 11_176_129,
+];
+
+/** 공고일이 속한 해에 적용할 기준 중위소득 연도. 공고일을 모르면 기본 연도. */
+export function medianIncomeYear(announcementDate: string | null | undefined): number {
+  const year = Number(/^(\d{4})-/.exec(announcementDate ?? "")?.[1]);
+  return year >= 2027 ? 2027 : STANDARDS_YEAR;
+}
+
 /** 총자산 기준 (원) */
 export const TOTAL_ASSET_LIMIT_WON = {
   /** 국민임대·통합공공임대·매입임대, 행복주택(신혼부부·한부모·고령자), 청년매입·전세임대 2순위 */
@@ -53,8 +64,9 @@ export function clampHouseholdSize(size: number): number {
 }
 
 /** 가구원수별 기준 소득 100% (원) */
-export function baseIncomeWon(base: IncomeBase, size: number): number {
-  const table = base === "urban_worker" ? URBAN_WORKER_INCOME_100 : MEDIAN_INCOME_100;
+export function baseIncomeWon(base: IncomeBase, size: number, medianYear: number = STANDARDS_YEAR): number {
+  const median = medianYear >= 2027 ? MEDIAN_INCOME_100_2027 : MEDIAN_INCOME_100;
+  const table = base === "urban_worker" ? URBAN_WORKER_INCOME_100 : median;
   return table[clampHouseholdSize(size) - 1]!;
 }
 
@@ -68,9 +80,15 @@ export function smallHouseholdBonusPercent(size: number): number {
  * 소득 상한(월, 원). 공고문 표와 같이 원 단위로 반올림한다.
  * 예) 1인 가구 도시근로자 100% (가산 적용) = 4,576,036원
  */
-export function incomeLimitWon(base: IncomeBase, percent: number, size: number, smallHouseholdBonus: boolean): number {
+export function incomeLimitWon(
+  base: IncomeBase,
+  percent: number,
+  size: number,
+  smallHouseholdBonus: boolean,
+  medianYear: number = STANDARDS_YEAR,
+): number {
   const effective = percent + (smallHouseholdBonus ? smallHouseholdBonusPercent(size) : 0);
-  return Math.round((baseIncomeWon(base, size) * effective) / 100);
+  return Math.round((baseIncomeWon(base, size, medianYear) * effective) / 100);
 }
 
 /** 1,234,567 → "1,234,567원" */

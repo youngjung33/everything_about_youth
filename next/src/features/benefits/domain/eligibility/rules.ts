@@ -11,7 +11,44 @@ export interface CategoryRule {
   requiresResidenceMatch?: boolean; // 거주 지역 일치 필요 여부
   /** 도시근로자 월평균소득 대비 상한(%). 없으면 소득 검증 안 함 */
   incomePercent?: number; // 소득 비율(%)
+  softMaxAge?: number; // maxAge 초과부터 이 나이까지는 확인 필요
+  softAgeReason?: string; // 경계 연령 안내
+  requiresHomeless?: boolean; // 무주택 필수 여부
+  needsReview?: string; // 다른 조건을 충족해도 확인이 필요한 사유
   alwaysCheck?: string; // 항상 확인할 안내
+}
+
+/** 큐레이션 정책별 자격 규칙. 키는 curated slug. */
+export const CURATED_PROGRAM_RULES: Record<string, CategoryRule> = {
+  "national-employment-support": {
+    minAge: 15,
+    maxAge: 69,
+    needsReview: "취업 상태·소득·재산에 따른 참여 유형은 고용24나 고용센터에서 확인이 필요합니다",
+    alwaysCheck: "15~34세 청년은 청년첫취업지원으로 참여할 수 있습니다(병역 기간 가산 최대 37세).",
+  },
+  "youth-rent-support": {
+    minAge: 18,
+    maxAge: 34,
+    softMaxAge: 37,
+    softAgeReason: "군 복무 기간만큼 최대 37세까지 연장 가능",
+    requiresHomeless: true,
+    needsReview: "소득·재산 기준과 모집 기간은 해당 연도 공고에서 확인이 필요합니다",
+    alwaysCheck: "부모와 따로 사는 무주택 청년이 대상입니다.",
+  },
+  "youth-tomorrow-savings": {
+    minAge: 15,
+    maxAge: 39,
+    needsReview: "근로·사업소득, 가구 소득인정액, 모집 기간은 해당 연도 공고에서 확인이 필요합니다",
+    alwaysCheck: "기준 중위소득 50% 이하 가구의 일하는 청년이 대상입니다.",
+  },
+};
+
+/** curated 출처의 slug 로 정책별 규칙을 찾는다. 없으면 undefined. */
+export function curatedRuleFor(item: {
+  sources?: readonly { source: string; externalId: string }[];
+}): CategoryRule | undefined {
+  const slug = item.sources?.find((s) => s.source === "curated")?.externalId;
+  return slug !== undefined && Object.hasOwn(CURATED_PROGRAM_RULES, slug) ? CURATED_PROGRAM_RULES[slug] : undefined;
 }
 
 /** 분야별 일반적인 청년 정책 기준(참고용). */

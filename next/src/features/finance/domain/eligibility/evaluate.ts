@@ -1,7 +1,7 @@
 import type { IsoDate } from "@/common/domain/date";
 import { getSchemeStatus, type FinanceScheme } from "../scheme";
 import { isProfileEmpty, type ApplicantProfile } from "./applicant";
-import { PRODUCT_TYPE_RULES, YOUTH_MAX_AGE, YOUTH_MIN_AGE } from "./rules";
+import { PRODUCT_TYPE_RULES, YOUTH_MAX_AGE, YOUTH_MIN_AGE, curatedRuleFor, type AnnualIncomeRule } from "./rules";
 import { STANDARDS_YEAR, formatWon, incomeLimitWon } from "./standards";
 import type { ProductTypeId } from "../enums";
 
@@ -52,6 +52,43 @@ function checkIncome(percent: number, profile: ApplicantProfile): Outcome {
   return out;
 }
 
+/** 연소득 상한을 판정한다. 예외가 있는 구간은 확인 필요로 둔다. */
+function checkAnnualIncome(rule: AnnualIncomeRule, profile: ApplicantProfile): Outcome {
+  const out: Outcome = { fails: [], unknowns: [] };
+  const newlywed = rule.newlywedLimitWon !== undefined && profile.isNewlywed === true;
+  const limit = newlywed ? rule.newlywedLimitWon! : rule.limitWon;
+  if (profile.monthlyIncomeWon === undefined) {
+    out.unknowns.push(`월 소득 입력 필요 (기준: 연 ${formatWon(limit)} 이하)`);
+    return out;
+  }
+  const annual = profile.monthlyIncomeWon * 12;
+  if (rule.requiresIncome && annual <= 0) {
+    out.unknowns.push("소득 요건 확인 필요 (소득이 있어야 대상이 되며, 세부 요건은 기관 안내 확인)");
+    return out;
+  }
+  if (annual <= limit) return out;
+  const detail = `기준: 연 ${formatWon(limit)} 이하, 입력 환산 연 ${formatWon(annual)}`;
+  if (rule.exceptionLimitWon !== undefined && annual <= rule.exceptionLimitWon) {
+    out.unknowns.push(`소득 예외 대상 확인 필요 (${detail}, ${rule.exceptionReason ?? "예외 기준 있음"})`);
+  } else if (
+    rule.newlywedLimitWon !== undefined &&
+    annual <= rule.newlywedLimitWon &&
+    profile.isNewlywed === undefined &&
+    profile.isMarried !== false
+  ) {
+    out.unknowns.push(`신혼부부 여부 입력 필요 (신혼가구는 연 ${formatWon(rule.newlywedLimitWon)} 이하)`);
+  } else if (rule.personal && (profile.householdSize ?? 1) > 1) {
+    out.unknowns.push(`본인 소득 확인 필요 (${detail}, 가구 합산이 아닌 본인 소득 기준)`);
+  } else {
+    out.fails.push(`소득 기준 초과 (${detail})`);
+  }
+  return out;
+}
+
+/** 판정 입력. curated 출처가 있으면 상품별 규칙을 쓴다. */
+export type EligibilityTarget = Pick<FinanceScheme, "productTypeId" | "applicationStart" | "applicationEnd" | "regions"> &
+  Partial<Pick<FinanceScheme, "mergeKey" | "sources">>;
+
 /**
  * 금융·자금 상품와 신청자 조건으로 신청 가능 여부를 판정한다. (순수 함수)
  *  - 하나라도 명확히 불충족 → ineligible
@@ -59,11 +96,12 @@ function checkIncome(percent: number, profile: ApplicantProfile): Outcome {
  *  - 모두 충족 → eligible
  */
 export function evaluateEligibility(
-  program: Pick<FinanceScheme, "productTypeId" | "applicationStart" | "applicationEnd" | "regions">,
+  program: EligibilityTarget,
   profile: ApplicantProfile,
   today: IsoDate,
 ): EligibilityResult {
-  const rule = PRODUCT_TYPE_RULES[program.productTypeId];
+  const override = curatedRuleFor(program);
+  const rule = override ?? PRODUCT_TYPE_RULES[program.productTypeId];
   const notes = rule.alwaysCheck ? [rule.alwaysCheck] : [];
   notes.push(FINANCE_UNJUDGED_NOTE);
   if (rule.incomePercent) {
@@ -76,7 +114,7 @@ export function evaluateEligibility(
     return { verdict: "ineligible", reasons: ["신청이 마감되었습니다."], notes };
   }
 
-  if (program.productTypeId === "other") {
+  if (!override && program.productTypeId === "other") {
     return { verdict: "check", reasons: ["정책 분류를 알 수 없어 자격을 판정할 수 없습니다."], notes };
   }
 
@@ -99,7 +137,11 @@ export function evaluateEligibility(
       (rule.minAge !== undefined && profile.age < rule.minAge) ||
       (rule.maxAge !== undefined && profile.age > rule.maxAge)
     ) {
-      fails.push(`연령 기준 미충족 (대상: ${range})`);
+      const soft =
+        (rule.softMinAge !== undefined && rule.minAge !== undefined && profile.age < rule.minAge && profile.age >= rule.softMinAge) ||
+        (rule.softMaxAge !== undefined && rule.maxAge !== undefined && profile.age > rule.maxAge && profile.age <= rule.softMaxAge);
+      if (soft) unknowns.push(`연령 예외 확인 필요 (대상: ${range}, ${rule.softAgeReason ?? "예외 기준 있음"})`);
+      else fails.push(`연령 기준 미충족 (대상: ${range})`);
     }
   }
 
@@ -124,9 +166,17 @@ export function evaluateEligibility(
     unknowns.push(...income.unknowns);
   }
 
+  if (rule.annualIncome) {
+    const income = checkAnnualIncome(rule.annualIncome, profile);
+    fails.push(...income.fails);
+    unknowns.push(...income.unknowns);
+  }
+
+  if (rule.needsReview) unknowns.push(rule.needsReview);
+
   if (fails.length > 0) return { verdict: "ineligible", reasons: fails, notes };
   if (unknowns.length > 0) return { verdict: "check", reasons: unknowns, notes };
-  return { verdict: "eligible", reasons: ["입력하신 조건이 일반 청년 정책 기준을 충족합니다."], notes };
+  return { verdict: "eligible", reasons: [rule.eligibleReason ?? "입력하신 조건이 일반 청년 정책 기준을 충족합니다."], notes };
 }
 
 /** 분류에 해당하는 자격 규칙을 고른다. */

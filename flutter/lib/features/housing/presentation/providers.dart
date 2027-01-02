@@ -32,7 +32,17 @@ final housingContainerProvider = Provider<HousingContainer>((ref) {
 
 HousingContainer _container(Ref ref) => ref.watch(housingContainerProvider);
 
-final housingMetaProvider = FutureProvider<HousingMeta>((ref) => _container(ref).loadHousingMeta());
+/// 뒤에서 새 공고를 받으면 다시 읽는다.
+HousingContainer _catalog(Ref ref) {
+  final container = _container(ref);
+  final sub = container.refreshable?.updates.listen((_) {
+    if (ref.mounted) ref.invalidateSelf();
+  });
+  if (sub != null) ref.onDispose(sub.cancel);
+  return container;
+}
+
+final housingMetaProvider = FutureProvider<HousingMeta>((ref) => _catalog(ref).loadHousingMeta());
 
 /// 지원자 프로필 입력값과 저장 상태(Riverpod).
 class ProfileNotifier extends Notifier<ApplicantProfile> {
@@ -78,11 +88,23 @@ final filtersProvider = NotifierProvider<FiltersNotifier, HousingFilters>(Filter
 class NoticeListController extends AsyncNotifier<NoticeListState> {
   @override
   Future<NoticeListState> build() async {
-    final list = _container(ref).paginatedNoticeList;
+    final list = _catalog(ref).paginatedNoticeList;
     return list.loadFirstPage(
       filters: ref.watch(filtersProvider),
       profile: ref.watch(profileProvider),
     );
+  }
+
+  /// 당겨서 새로고침. 로컬 모드는 게시판을 다시 수집한다.
+  Future<void> reload() async {
+    final catalog = ref.read(housingContainerProvider).refreshable;
+    if (catalog != null) {
+      await catalog.refresh();
+      await Future<void>.delayed(Duration.zero);
+    } else {
+      ref.invalidateSelf();
+    }
+    if (ref.mounted) await future;
   }
 
   Future<void> loadMore() async {
@@ -112,7 +134,7 @@ final noticeListProvider = AsyncNotifierProvider<NoticeListController, NoticeLis
 
 final noticeDetailProvider = FutureProvider.family<NoticeDetail, String>((ref, id) {
   final profile = ref.watch(profileProvider);
-  return _container(ref).getNoticeDetail(id, profile: profile);
+  return _catalog(ref).getNoticeDetail(id, profile: profile);
 });
 
 /// SavedNotices 상태를 갱신하는 Riverpod Notifier.
@@ -175,7 +197,7 @@ final housingRecentViewsProvider = NotifierProvider<HousingRecentViewsNotifier, 
 );
 
 final housingScheduleNoticesProvider = FutureProvider<({String today, List<NoticeSummary> items})>(
-  (ref) => _container(ref).loadScheduleNotices(profile: ref.watch(profileProvider)),
+  (ref) => _catalog(ref).loadScheduleNotices(profile: ref.watch(profileProvider)),
 );
 
 final similarNoticesProvider = FutureProvider.family<List<NoticeSummary>, String>((ref, id) async {
@@ -188,8 +210,9 @@ final similarNoticesProvider = FutureProvider.family<List<NoticeSummary>, String
 });
 
 final savedNoticeListProvider = FutureProvider<SavedNoticeList>((ref) async {
+  final load = _catalog(ref).loadSavedNoticeSummaries;
   final ids = await ref.watch(savedNoticesProvider.future);
-  final list = await _container(ref).loadSavedNoticeSummaries(
+  final list = await load(
     ids: ids,
     profile: ref.watch(profileProvider),
     isMember: ref.watch(authModeProvider).isMember,

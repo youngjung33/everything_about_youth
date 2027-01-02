@@ -26,7 +26,6 @@ export interface CuratedCatalogEntry {
 const MOVE_IN_URL = "https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=13100000016"; // 정부24 전입신고
 const FIXED_DATE_URL = "https://www.gov.kr/main?CappBizCD=30500000005&a=AA020InfoSidoCappViewApp"; // 정부24 확정일자
 const COPY_URL = "https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=13100000015"; // 정부24 등·초본
-const BUILDING_URL = "https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15000000098"; // 정부24 건축물대장
 const IROS_URL = "https://www.iros.go.kr/index.jsp"; // 인터넷등기소
 const POSTAL_URL = "https://service.epost.go.kr/front.RetrieveAddressMoveInfo.postal"; // 우체국 주거이전
 const SEOUL_WASTE_URL = "https://news.seoul.go.kr/env/archives/564022"; // 서울시 분리배출 안내
@@ -40,17 +39,17 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     procedureTypeId: "move_in",
     tags: ["전입", "주민센터", "정부24"],
     summary:
-      "새 거주지로 옮긴 뒤 14일 이내 전입신고를 해야 합니다. 임대차 계약·확정일자·전입신고 순서를 맞추면 임대차 보호에 유리합니다. 관할 주민센터 또는 정부24에서 신청할 수 있습니다.",
+      "새 거주지로 옮긴 뒤 14일 이내 전입신고를 해야 합니다. 입주한 날 전입신고와 확정일자를 함께 받아 두면 보증금 보호에 유리합니다. 관할 주민센터 또는 정부24에서 신청할 수 있습니다.",
     url: MOVE_IN_URL,
     steps: [
       {
-        title: "이사 전: 계약·확정일자 확인",
-        summary: "임대차 계약서 특약, 등기부등본, 확정일자(또는 전입신고) 순서를 계약서와 맞춥니다.",
-        url: FIXED_DATE_URL,
+        title: "입주 전: 계약서·등기 확인",
+        summary: "잔금 전에 계약서 특약과 등기부등본의 권리 변동을 다시 확인합니다.",
+        url: IROS_URL,
       },
       {
         title: "전입신고 서류 준비",
-        summary: "신분증, 임대차계약서 사본, 임대인 동의(필요 시) 등을 준비합니다.",
+        summary: "방문 신고는 신분증, 온라인 신고는 인증 수단을 준비합니다. 다른 사람의 세대에 합가하면 그 세대주의 확인이 필요합니다.",
         url: MOVE_IN_URL,
       },
       {
@@ -67,7 +66,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     procedureTypeId: "lease",
     tags: ["확정일자", "전세", "월세"],
     summary:
-      "전·월세 계약 후 확정일자를 받으면 대항력·우선변제권 요건(전입신고 + 확정일자)을 갖출 수 있습니다. 주민센터 또는 등기소에서 받을 수 있으며, 계약 금액·기간과 계약서 내용이 일치해야 합니다.",
+      "입주와 전입신고를 마치면 다음 날부터 대항력이 생기고, 여기에 확정일자까지 갖추면 우선변제권이 생깁니다. 주민센터 또는 등기소에서 받을 수 있으며, 계약 금액·기간과 계약서 내용이 일치해야 합니다.",
     url: FIXED_DATE_URL,
     steps: [
       {
@@ -99,8 +98,8 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     steps: [
       {
         title: "등기부등본·건축물대장 열람",
-        summary: "소유자, 근저당, 가압류·경매 여부를 확인합니다.",
-        url: BUILDING_URL,
+        summary: "등기부등본에서 소유자·근저당·가압류를, 건축물대장에서 위반건축물 여부와 용도를 확인합니다.",
+        url: IROS_URL,
       },
       {
         title: "계약 특약 검토",
@@ -109,8 +108,8 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
       },
       {
         title: "전세보증금 반환보증(선택)",
-        summary: "HUG 등 전세보증금 반환보증 가입 여부를 임대인과 협의합니다.",
-        url: null,
+        summary: "HUG 등 전세보증금 반환보증은 임대인 동의 없이 임차인이 가입할 수 있습니다. 계약 전에 가입 가능한 주택인지 확인합니다.",
+        url: "https://www.khug.or.kr/hug/web/ig/dr/igdr000001.jsp",
       },
     ],
   },
@@ -152,12 +151,12 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     url: null,
     steps: [
       {
-        title: "전기 사용 시작·해지",
-        summary: "한전(또는 지역 전기) 고객센터·앱에서 이전지 해지·신주소 사용 신청.",
+        title: "전기요금 정산·명의 변경",
+        summary: "한전 고객센터(123)나 한전ON에서 이전 집 요금을 정산하고 새 집 명의를 변경합니다. 아파트는 관리사무소에서 처리합니다.",
         url: null,
       },
       {
-        title: "도시가스·LPG",
+        title: "도시가스",
         summary: "지역 도시가스사에 연락해 안전점검·명의 변경을 신청합니다.",
         url: null,
       },
@@ -175,17 +174,17 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     procedureTypeId: "registry",
     tags: ["등본", "초본", "주민센터", "정부24"],
     summary:
-      "전입·이사 때 등본·초본이 필요합니다. 관할 주민센터 방문 또는 정부24·무인발급기에서 발급할 수 있으며, 용도·수령 방법을 확인하세요.",
+      "이사 후 주소 증명이 필요할 때 등본·초본을 발급합니다. 가까운 주민센터, 정부24, 무인발급기에서 발급할 수 있습니다.",
     url: COPY_URL,
     steps: [
       {
         title: "발급 용도 확인",
-        summary: "가족관계·주소 확인 등 필요한 증명 종류(등본·초본)를 정합니다.",
+        summary: "세대 구성 확인은 등본, 개인 주소 변동 이력 확인은 초본으로 정합니다.",
         url: null,
       },
       {
         title: "정부24·주민센터 신청",
-        summary: "본인 인증 후 발급·수령 방법(출력·방문·우편)을 선택합니다.",
+        summary: "본인 인증 후 발급·수령 방법(출력·전자문서지갑·방문)을 선택합니다.",
         url: COPY_URL,
       },
       {
@@ -202,7 +201,7 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     procedureTypeId: "waste",
     tags: ["종량제", "재활용", "대형폐기물"],
     summary:
-      "이사 후 거주지 **관할 구·군·시** 종량제 봉투 규격·배출 요일·대형폐기물 신고 방법이 다릅니다. 관할 지자체 홈페이지 또는 120 다산콜센터로 확인하세요.",
+      "이사 후 거주지 관할 구·군·시 종량제 봉투 규격·배출 요일·대형폐기물 신고 방법이 다릅니다. 관할 지자체 홈페이지나 지역 민원 콜센터(120 등)로 확인하세요.",
     url: null,
     steps: [
       {
@@ -224,54 +223,54 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
   },
   {
     slug: "move-out-report",
-    title: "전출신고 (이사 나갈 때)",
+    title: "이사 나갈 때 전출 처리 (별도 전출신고 없음)",
     organization: "행정안전부·주민센터",
     procedureTypeId: "move_in",
     tags: ["전출", "주민센터", "정부24"],
     summary:
-      "전입신고를 하면 이전 주소의 전출이 함께 처리됩니다. 전입지에서 전입신고와 순서가 겹치지 않게 관할 주민센터 또는 정부24 안내를 확인하세요.",
+      "국내 이사에는 별도의 전출신고가 없습니다. 새 집에 전입한 날부터 14일 이내에 전입신고만 하면 이전 주소의 전출이 자동으로 처리됩니다.",
     url: MOVE_IN_URL,
     steps: [
       {
-        title: "이사 일정과 신고 시점",
-        summary: "전출·전입 신고 순서(옛 주소 → 새 주소)를 정부24·주민센터 안내와 맞춥니다.",
+        title: "전출신고가 필요 없는지 확인",
+        summary: "이전 주소지 주민센터에 따로 신고하지 않습니다. 해외 이주는 별도 절차를 따릅니다.",
         url: MOVE_IN_URL,
       },
       {
-        title: "서류·동행",
-        summary: "신분증, 임대차 종료 확인(해당 시) 등 필요 서류를 준비합니다.",
+        title: "이사 전 보증금 반환 확인",
+        summary: "보증금을 돌려받기 전에 전입신고를 옮기면 대항력을 잃을 수 있으니, 받지 못했다면 임차권등기명령을 먼저 확인합니다.",
         url: null,
       },
       {
-        title: "전입지 전입신고 예약",
-        summary: "전출 후 14일 이내 전입신고 계획을 세웁니다.",
+        title: "전입 후 14일 이내 전입신고",
+        summary: "새 집에 전입한 날부터 14일 이내에 새 주소지 주민센터나 정부24에서 전입신고를 합니다.",
         url: MOVE_IN_URL,
       },
     ],
   },
   {
     slug: "postal-relocation",
-    title: "우체국 이전서비스 (우편물·택배)",
+    title: "우체국 주거이전서비스 (우편물)",
     organization: "우정사업본부",
     procedureTypeId: "other",
     tags: ["우편", "이사", "e-priority"],
     summary:
-      "이사 후 3개월 동안 구 주소로 오는 우편을 새 주소로 받습니다. 전입신고 때 신청을 빠뜨렸거나 기간을 더 쓰려면 우체국 주거이전 안내에서 신청합니다.",
+      "이전 주소로 오는 일반우편·등기우편을 새 주소로 받습니다. 전입신고 때 신청을 빠뜨렸거나 기간을 더 쓰려면 우체국 주거이전 안내에서 신청합니다.",
     url: POSTAL_URL,
     steps: [
       {
         title: "신청 기간",
-        summary: "기본 3개월이며, 연장이 필요하면 우체국 안내에서 추가 신청합니다.",
+        summary: "3개월 단위로 신청하며, 같은 권역은 최초 3개월 무료, 다른 권역은 유료입니다. 연장은 종료 전에 신청합니다.",
         url: POSTAL_URL,
       },
       {
-        title: "온라인·방문 신청",
-        summary: "본인 인증 후 새 주소·시작일을 입력합니다.",
+        title: "신청 방법",
+        summary: "전입신고 때 함께 신청하거나, 전입신고를 마친 뒤 인터넷우체국·우체국 창구에서 신청합니다.",
         url: POSTAL_URL,
       },
       {
-        title: "등기·택배 별도",
-        summary: "등기우편·일부 택배는 이전서비스 대상이 아닐 수 있어 발송인 연락이 필요합니다.",
+        title: "민간 택배·법원 송달 별도 처리",
+        summary: "민간 택배는 대상이 아니므로 쇼핑몰 배송지를 직접 바꿉니다. 소송 중이면 법원에 송달장소를 따로 신고합니다.",
         url: null,
       },
     ],
@@ -283,11 +282,11 @@ export const CURATED_CATALOG: CuratedCatalogEntry[] = [
     procedureTypeId: "waste",
     tags: ["서울", "종량제", "대형폐기물"],
     summary:
-      "서울 거주 기준 종량제 봉투 규격·배출 요일·대형폐기물 인터넷 신고 방법을 안내합니다. 관할 구청 환경과나 120으로 자치구별 세부를 확인하세요.",
+      "서울 거주 기준 종량제 봉투 규격·배출 요일·대형폐기물 인터넷 신고 방법을 안내합니다. 관할 구청 청소 담당 부서나 120 다산콜센터로 자치구별 세부를 확인하세요.",
     url: SEOUL_WASTE_URL,
     steps: [
       {
-        title: "자치구 환경과 안내",
+        title: "자치구 배출 안내",
         summary: "거주 구청 종량제 규격·요일·시간대를 확인합니다.",
         url: SEOUL_WASTE_URL,
       },

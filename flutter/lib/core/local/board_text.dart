@@ -362,7 +362,7 @@ bool _isMyhomePlaceholderPeriod(String text, ({String? start, String? end}) peri
     final afterSep = rest.substring(sep + 1, (sep + 81).clamp(0, rest.length));
     final full = _fullDate.firstMatch(afterSep);
     if (full != null && full.start < 20 && !_dateIsSince(afterSep, full.end)) {
-      end = parseIsoDate(full.group(0));
+      end = _fixEndYear(start, parseIsoDate(full.group(0)), afterSep.substring(full.end));
     } else {
       final short = _shortYearDate.firstMatch(afterSep);
       if (short != null && short.start < 20 && !_dateIsSince(afterSep, short.end)) {
@@ -390,6 +390,21 @@ bool _isMyhomePlaceholderPeriod(String text, ({String? start, String? end}) peri
   final withSchedule = !schedule || ordered.end == null ? ordered : _extendScheduleEnd(body, idx, ordered);
   if (label != '신청접수' || withSchedule.start == null) return withSchedule;
   return _expandLabeledDates(body, idx, withSchedule);
+}
+
+/// 마감 연도를 잘못 적어 시작보다 앞서면, 적힌 요일이 맞는 해로 고친다.
+String? _fixEndYear(String start, String? end, String after) {
+  if (end == null || end.compareTo(start) >= 0) return end;
+  final mark = RegExp(r'^\s*[.일]?\s*\(\s*([월화수목금토일])').firstMatch(after)?.group(1);
+  if (mark == null) return end;
+  final weekday = '월화수목금토일'.indexOf(mark) + 1;
+  if (DateTime.parse(end).weekday == weekday) return end;
+  final year = int.parse(start.substring(0, 4));
+  for (final y in [year, year + 1]) {
+    final fixed = parseIsoDate('$y${end.substring(4)}');
+    if (fixed != null && fixed.compareTo(start) >= 0 && DateTime.parse(fixed).weekday == weekday) return fixed;
+  }
+  return end;
 }
 
 ({String? start, String? end}) _extendScheduleEnd(String body, int idx, ({String? start, String? end}) period) {
@@ -485,11 +500,12 @@ int? extractHouseholds(String text) {
 }
 
 /// 본문에서 최소 보증금(원)을 읽는다. 만 원 단위면 원으로 바꾼다.
-int? extractMinDepositWon(String text) => _minWon(text, RegExp(r'(?:임대)?보증금\s*[:：]?\s*([\d,]+)\s*(만\s*원|만원|원)?'));
+int? extractMinDepositWon(String text) =>
+    _minWon(text, RegExp(r'(?:임대)?보증금\s*[:：]?\s*([\d,]+)\s*(천\s*만\s*원|백\s*만\s*원|만\s*원|천\s*원|원)'), floor: 1000000);
 
 /// 본문에서 최소 월임대료(원)를 읽는다.
 int? extractMinMonthlyRentWon(String text) =>
-    _minWon(text, RegExp(r'(?:월\s*)?(?:임대료|월세)\s*[:：]?\s*([\d,]+)\s*(만\s*원|만원|원)?'));
+    _minWon(text, RegExp(r'(?:월\s*)?(?:임대료|월세)\s*[:：]?\s*([\d,]+)\s*(만\s*원|천\s*원|원)'), floor: 20000);
 
 /// 본문에서 전용면적 최소·최대(㎡)를 읽는다.
 ({double? min, double? max}) extractAreaRange(String text) {
@@ -497,7 +513,7 @@ int? extractMinMonthlyRentWon(String text) =>
   final body = compactText(text);
   for (final match in RegExp(r'(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2|제곱미터)').allMatches(body)) {
     final n = double.tryParse(match.group(1)!);
-    if (n == null || n <= 5 || n >= 180) continue;
+    if (n == null || n < 10 || n >= 180) continue;
     final before = body.substring((match.start - 8).clamp(0, body.length), match.start);
     if (before.contains('계약')) continue;
     final after = body.substring(match.end).trimLeft();
@@ -509,14 +525,21 @@ int? extractMinMonthlyRentWon(String text) =>
   return (min: values.first, max: values.last);
 }
 
-int? _minWon(String text, RegExp pattern) {
+final _notPriceBefore = RegExp(r'전환|증액|감액|상향|하향|추가|인상|인하|차액|지원|최대|한도|예시');
+final _notPriceAfter = RegExp(r'^\s*(?:단위|당|씩|을\s*(?:전환|증액|감액)|를\s*(?:전환|증액|감액)|증액|감액|인상|인하|지원|한도|이하|이상|초과|미만)');
+
+int? _minWon(String text, RegExp pattern, {required int floor}) {
   int? min;
-  for (final match in pattern.allMatches(compactText(text))) {
+  final body = compactText(text);
+  for (final match in pattern.allMatches(body)) {
     final raw = int.tryParse(match.group(1)!.replaceAll(',', ''));
     if (raw == null || raw <= 0) continue;
-    final unit = match.group(2) ?? '';
-    final won = unit.contains('만') ? raw * 10000 : raw;
-    if (won < 10000) continue;
+    // 상호전환 단위·지원 한도 같은 금액은 임대 조건이 아니다.
+    if (_notPriceBefore.hasMatch(body.substring((match.start - 12).clamp(0, body.length), match.start))) continue;
+    if (_notPriceAfter.hasMatch(body.substring(match.end, (match.end + 10).clamp(0, body.length)))) continue;
+    final unit = match.group(2)!.replaceAll(' ', '');
+    final won = raw * (const {'천만원': 10000000, '백만원': 1000000, '만원': 10000, '천원': 1000}[unit] ?? 1);
+    if (won < floor) continue;
     if (min == null || won < min) min = won;
   }
   return min;
@@ -548,6 +571,7 @@ String? extractEligibilityExcerpt(String text, {int maxLength = 300}) {
     final label = match.group(0)!;
     final after = body.substring(match.end);
     if (label.replaceAll(RegExp(r'\s+'), '') == '입주자격' && after.isNotEmpty && RegExp(r'^[가-힣]').hasMatch(after)) continue;
+    if (RegExp(r'^\s*(?:유지|충족\s*시|상실)').hasMatch(after)) continue;
     final rest = after.replaceFirst(RegExp(r'^\s*[:：]?\s*'), '');
     if (rest.length < 10) continue;
     final captured = body.substring(match.start);
@@ -663,9 +687,9 @@ String _normalize(String? text) => (text ?? '').replaceAll(RegExp(r'\s+'), '');
 String parseSupplyType(String? text) {
   final t = _normalize(text);
   if (t.isEmpty) return 'other';
-  if (t.contains('신혼희망타운')) return 'newlywed_hope_town';
   if (t.contains('행복주택')) return 'happy_housing';
-  if (t.contains('청년') && t.contains('매입')) return 'youth_purchase_rental';
+  if (t.contains('신혼희망타운')) return 'newlywed_hope_town';
+  if (t.contains('매입') && t.contains('청년') && !RegExp(r'신혼|고령|다자녀|일반').hasMatch(t)) return 'youth_purchase_rental';
   if (t.contains('통합공공임대')) return 'integrated_public_rental';
   if (t.contains('장기전세')) return 'long_term_jeonse';
   if (t.contains('매입임대') || t.contains('다가구매입')) return 'purchase_rental';

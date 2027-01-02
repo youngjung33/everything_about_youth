@@ -1,6 +1,6 @@
 import { SourceSkippedError, type NoticeSourcePort, type SourceAvailability, type SourceContext } from "@/features/housing/application/ports/notice-source";
 import { todayInKst, type IsoDate } from "@/common/domain/date";
-import { parseHousingType, parseSupplyType, type SourceId, type SupplyType } from "@/features/housing/domain/enums";
+import { parseHousingType, parseSupplyType, refineSupplyType, type SourceId, type SupplyType } from "@/features/housing/domain/enums";
 import type { NoticeDraft } from "@/features/housing/domain/notice";
 import type { Region, Sido } from "@/common/domain/region";
 import {
@@ -74,6 +74,13 @@ function shiftDays(date: IsoDate, days: number): IsoDate {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
+}
+
+/** 공사별 규칙 → 제목 → 본문 앞부분 순으로 공급유형을 정하고 청년 규칙으로 보정한다. */
+export function resolveBoardSupplyType(strategy: Pick<BoardStrategy, "resolveSupplyType">, title: string, text: string): SupplyType {
+  let supplyType = strategy.resolveSupplyType?.(title) ?? parseSupplyType(title);
+  if (supplyType === "other") supplyType = parseSupplyType(`${title} ${text.slice(0, 400)}`);
+  return refineSupplyType(supplyType, title);
 }
 
 /** 게시판 크롤러 수집 소스. */
@@ -189,8 +196,7 @@ export class BoardCrawlerSource implements NoticeSourcePort {
     // 접수기간을 알 수 없는 글은 오래되었으면 이미 끝난 것으로 보고 버린다.
     if (!end && !start && row.postedDate && row.postedDate < undatedCutoff) return null;
 
-    let supplyType = strategy.resolveSupplyType?.(row.title) ?? parseSupplyType(row.title);
-    if (supplyType === "other") supplyType = parseSupplyType(`${row.title} ${detail.text.slice(0, 400)}`);
+    const supplyType = resolveBoardSupplyType(strategy, row.title, detail.text);
 
     const housing = parseHousingType(row.title);
     const sigungu = row.sigungu ?? strategy.guessSigungu?.(row.title) ?? null;

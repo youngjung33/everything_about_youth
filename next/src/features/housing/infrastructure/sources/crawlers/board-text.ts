@@ -99,6 +99,34 @@ function firstPeriodDate(segment: string): { start: number; end: number; iso: Is
   return { start: match.index, end: match.index + match[0].length, iso };
 }
 
+const WEEKDAYS = "일월화수목금토";
+const WEEKDAY_AFTER_DATE = /^\s*[.일]?\s*[(（\[]?\s*([일월화수목금토])\s*(?:요일)?\s*[)）\]]/;
+
+/**
+ * 마감이 시작보다 앞서고, 적힌 요일이 시작 연도(또는 다음 해)의 같은 월·일과 맞으며 시작일 이후이면
+ * 연도 오기로 보고 고친다. 아니면 원래 마감일을 돌려준다.
+ */
+export function correctEndYear(start: IsoDate, end: IsoDate, afterEnd: string): IsoDate {
+  if (end >= start) return end;
+  const weekday = WEEKDAY_AFTER_DATE.exec(afterEnd)?.[1];
+  if (!weekday) return end;
+  const startYear = Number(start.slice(0, 4));
+  for (const year of [startYear, startYear + 1]) {
+    const candidate = parseIsoDate(`${year}${end.slice(4)}`);
+    if (!candidate || candidate < start) continue;
+    if (WEEKDAYS[new Date(`${candidate}T00:00:00Z`).getUTCDay()] === weekday) return candidate;
+  }
+  return end;
+}
+
+/** 연도 오기 때문에 시작·마감이 뒤바뀌어 저장된 기간을 원문으로 바로잡는다. 해당하지 않으면 null. */
+export function repairSwappedPeriod(start: IsoDate | null, end: IsoDate | null, excerpt: string): { start: IsoDate; end: IsoDate } | null {
+  if (!start || !end || !excerpt) return null;
+  const fixed = extractApplicationPeriod(excerpt);
+  if (fixed.start !== end || !fixed.end || fixed.end.slice(4) !== start.slice(4) || fixed.end === start) return null;
+  return { start: fixed.start, end: fixed.end };
+}
+
 function extendScheduleEnd(
   body: string,
   idx: number,
@@ -162,16 +190,23 @@ function periodAfterLabel(body: string, idx: number, label: string): { start: Is
   const rest = segment.slice(m1.end);
   const sep = findDateRangeSep(rest);
   let end: IsoDate | null = start;
+  let typoEnd: IsoDate | null = null; // 연도를 고치기 전의 마감일
   if (sep >= 0) {
     end = null;
     const afterSep = rest.slice(sep + 1, sep + 81);
+    const fixEnd = (parsed: IsoDate | null, match: RegExpExecArray) => {
+      if (!parsed) return parsed;
+      const fixed = correctEndYear(start, parsed, afterSep.slice(match.index + match[0].length));
+      if (fixed !== parsed) typoEnd = parsed;
+      return fixed;
+    };
     const full = FULL_DATE.exec(afterSep);
     if (full && full.index !== undefined && full.index < 20 && !dateIsSince(afterSep, full.index + full[0].length)) {
-      end = parseIsoDate(full[0]);
+      end = fixEnd(parseIsoDate(full[0]), full);
     } else {
       const short = SHORT_YEAR_DATE.exec(afterSep);
       if (short && short.index !== undefined && short.index < 20 && !dateIsSince(afterSep, short.index + short[0].length)) {
-        end = parseIsoDate(`20${short[1]}-${short[2]}-${short[3]}`);
+        end = fixEnd(parseIsoDate(`20${short[1]}-${short[2]}-${short[3]}`), short);
       } else {
         const [sy, sm] = start.split("-").map(Number) as [number, number];
         const partial = PARTIAL_DATE.exec(afterSep);
@@ -192,7 +227,7 @@ function periodAfterLabel(body: string, idx: number, label: string): { start: Is
   const ordered = orderDateRange(start, end);
   const withSchedule = !schedule || ordered.end == null ? ordered : extendScheduleEnd(body, idx, ordered);
   if (label !== "신청접수" || withSchedule.start == null) return withSchedule;
-  return expandLabeledDates(body, idx, withSchedule);
+  return expandLabeledDates(body, idx, withSchedule, typoEnd);
 }
 
 /** 라벨이 더 긴 단어의 일부이거나 청약 접수가 아닌 안내이면 건너뛴다. */
@@ -249,6 +284,7 @@ function expandLabeledDates(
   body: string,
   idx: number,
   period: { start: IsoDate | null; end: IsoDate | null },
+  ignored: IsoDate | null = null,
 ): { start: IsoDate | null; end: IsoDate | null } {
   const slice = body.slice(idx, idx + 420);
   const stop = /서류심사|자격심사|서류제출|서류접수기간|당첨|합격자발표|대상자발표|입주가능일/.exec(slice);
@@ -267,6 +303,7 @@ function expandLabeledDates(
     if (date) seen.add(date);
   }
   for (const date of seen) {
+    if (date === ignored) continue;
     if (start == null || date < start) start = date;
     if (end == null || date > end) end = date;
   }
